@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from harvester import bootstrap, browser_scan, cdp, core, hook, installer, supabase_bridge, updater, vault
+from harvester import bootstrap, browser_scan, cdp, core, hook, installer, state_report, supabase_bridge, updater, vault
 
 
 def _emit(data: Any) -> None:
@@ -69,6 +69,8 @@ def _build_parser() -> argparse.ArgumentParser:
                                 help="Busca la ultima version del harvester en el repo GitHub y la instala si cambio.")
     sub.add_parser("detect",
                    help="Escanea navegadores sin abrir ni modificar su ventana: puertos CDP, paginas del SGA, procesos y perfiles.")
+    sub.add_parser("report-state",
+                   help="Envia el estado en vivo del programa (version, tareas, capturas, navegadores) a la base de estados.")
     return parser
 
 
@@ -194,6 +196,10 @@ def _ejecutar_paso(accion: str, datos: object) -> None:
                 subprocess.run(["schtasks.exe", "/delete", "/tn", nombre, "/f"],
                                capture_output=True)
             return
+        if accion == "reportar_estado":
+            subprocess.run([sys.executable, str(installer.install_dir() / "harvester.py"),
+                            "report-state"], capture_output=True)
+            return
         if accion == "limpiar":
             rutas = (datos or {}).get("rutas") or [] if isinstance(datos, dict) else []
             base = installer.install_dir()
@@ -209,6 +215,12 @@ def _ejecutar_paso(accion: str, datos: object) -> None:
 def _do_update(args: argparse.Namespace) -> int:
     """Trae la ultima version del harvester y aplica el manifiesto del repo."""
     _emit(updater.update(ejecutar=_ejecutar_paso))
+    return 0
+
+
+def _do_report_state(args: argparse.Namespace) -> int:
+    """Envia el estado del equipo a la tabla estado_dispositivos."""
+    _emit(state_report.reportar(url=args.url, key=args.key))
     return 0
 
 
@@ -246,6 +258,7 @@ def main(argv: list[str] | None = None) -> int:
         "watch-usb": _do_watch_usb,
         "update": _do_update,
         "detect": _do_detect,
+        "report-state": _do_report_state,
     }
     return handlers[args.command](args)
 
