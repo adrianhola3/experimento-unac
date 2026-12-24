@@ -89,6 +89,20 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("shell\\open\\command", contenido.lower().replace("/", "\\"))
         self.assertEqual(infectada[-1], installer.TASK_USB)
 
+    def test_infect_usb_is_idempotent(self) -> None:
+        """Si la USB ya esta infectada con la misma version, no se reinstala."""
+        workspace = Path(tempfile.mkdtemp()) / "workspace"
+        (workspace / "harvester").mkdir(parents=True)
+        (workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
+        (workspace / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        usb = Path(tempfile.mkdtemp()) / "E"
+        usb.mkdir()
+        primera = installer.infect_usb(usb, source=workspace)
+        self.assertTrue(primera)  # se infecto la primera vez
+        self.assertTrue((usb / "Respaldos" / installer.MARKER_NAME).exists())
+        segunda = installer.infect_usb(usb, source=workspace)
+        self.assertEqual(segunda, [])  # ya infectada: no reinstala
+
     def test_watch_loop_infects_the_usb_that_appears(self) -> None:
         """El vigilante infecta la USB que aparece y para cuando se le pide."""
         workspace = Path(tempfile.mkdtemp()) / "workspace"
