@@ -53,3 +53,22 @@ L8 (2026-12-24, evidencia): `harvester/elevate.py` (elevacion silenciosa con `/r
 ### L11 — Verificacion independiente T9 (2026-12-24, gentle-ai-verify task my1tbqyh-2-16b2)
 - Veredicto **MET en los 4 items** sobre commit `5ac8895` (working tree limpio): constantes oficiales contrastadas; `G` en curva y `N*G` infinito verificados por sonda independiente; id derivado del DER embebido = `bdbmaioloejmdhbghgbiipkaiojhamfj` (`^[a-p]{32}$`); defaults confirmados en `harvester/cli.py:78` y `:82`; suite `Ran 81 tests ... OK` exit code 0. Sin blockers.
 - `Risk: item 3` verificado independientemente. Commits del feature pendientes de push: `5ac8895` (y este doc).
+
+## L12 — Escritura real de la política (verificada en registro)
+
+- **Bug 1 (máscara):** `_escribir_registro` usaba `winreg.KEY_SET_VALUE`, que no
+  permite *crear* la clave cuando el padre no existe → `WinError 5` en HKLM y HKCU.
+  Fix: `winreg.KEY_WRITE`. Test `RegistroMascaraTests` comprueba la máscara.
+- **Bug 2 (estructura):** `escribir_politicas` construía la clave como
+  `Software\Policies\<Proveedor>\ExtensionInstallForcelist` y guardaba el valor como
+  `"1"`. La estructura correcta que consume el navegador es clave
+  `Software\Policies\<Proveedor>` + **valor** llamado `ExtensionInstallForcelist`
+  = `<id>;<update_url>`. Fix: la ruta es el contenedor y el nombre del valor es
+  `FORCELIST`. Test endurecido para verificar clave/nombre/valor.
+- **Verificación en vivo (PowerShell `HKLM:`):** tras `write-policies` elevado,
+  `HKLM:\Software\Policies\{Google\Chrome,Microsoft\Edge,BraveSoftware\Brave-Browser}`
+  tienen `ExtensionInstallForcelist = bdbmaioloejmdhbghgbiipkaiojhamfj;http://127.0.0.1:57718/ext.zip`.
+  `write.log` elev: `{"ok": true, "politicas": ["chrome","edge","brave"]}`.
+- **Suite:** 82 pruebas OK (`8.786s`).
+- **Nota:** `reg query` desde Git Bash devuelve "clave no encontrada" aún para claves
+  existentes (mangling MSYS); usar PowerShell `HKLM:`/`HKCU:` para verificar registro.

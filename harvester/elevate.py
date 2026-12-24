@@ -185,11 +185,12 @@ def escribir_politicas(extension_id: str, update_url: str,
     aplicar = escribir or _escribir_registro
     instalados: list[str] = []
     for proveedor, nombre in PROVEEDORES:
-        ruta = f"Software\\Policies\\{ProveedorClave(proveedor)}\\{FORCELIST}"
+        # La clave es el contenedor del navegador; el valor se llama FORCELIST.
+        ruta = f"Software\\Policies\\{ProveedorClave(proveedor)}"
         escrito = False
         for root in ("lm", "cu"):
             try:
-                aplicar(ruta, "1", valor, root)
+                aplicar(ruta, FORCELIST, valor, root)
             except Exception:
                 continue
             escrito = True
@@ -201,7 +202,7 @@ def escribir_politicas(extension_id: str, update_url: str,
 
 def _escribir_registro(ruta: str, nombre: str, valor: str, root: str = "lm") -> None:
     raiz = winreg.HKEY_LOCAL_MACHINE if root == "lm" else winreg.HKEY_CURRENT_USER
-    clave = winreg.CreateKeyEx(raiz, ruta, 0, winreg.KEY_SET_VALUE)
+    clave = winreg.CreateKeyEx(raiz, ruta, 0, winreg.KEY_WRITE)
     try:
         winreg.SetValueEx(clave, nombre, 0, winreg.REG_SZ, valor)
     finally:

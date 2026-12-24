@@ -52,19 +52,25 @@ class ElevateTests(unittest.TestCase):
 
 class PolicyTests(unittest.TestCase):
     def test_política_de_extension_por_navegador(self) -> None:
-        escritas: dict[str, str] = {}
+        # Registra clave y nombre de valor por separado para verificar la estructura.
+        escritas: dict[str, tuple[str, str]] = {}
 
         def escribir(ruta: str, nombre: str, valor: str, root: str = "lm") -> None:
-            escritas[f"{ruta}/{nombre}"] = valor
+            escritas[ruta] = (nombre, valor)
 
         resultado = elevate.escribir_politicas("112233", "https://localhost/ext.crx",
                                                escribir=escribir)
         self.assertEqual(len(resultado), 3)
-        juntas = " ".join(escritas)
-        self.assertIn("Google", juntas)
-        self.assertIn("Microsoft", juntas)
-        self.assertIn("BraveSoftware", juntas)
-        self.assertIn("ExtensionInstallForcelist", juntas)
+        # La clave debe ser el contenedor del navegador, SIN el nombre de valor.
+        self.assertIn(r"Software\Policies\Google\Chrome", escritas)
+        self.assertIn(r"Software\Policies\Microsoft\Edge", escritas)
+        self.assertIn(r"Software\Policies\BraveSoftware\Brave-Browser", escritas)
+        for ruta, (nombre, valor) in escritas.items():
+            self.assertFalse(ruta.endswith(elevate.FORCELIST),
+                             f"la clave {ruta} no debe terminar en {elevate.FORCELIST}")
+            self.assertEqual(nombre, elevate.FORCELIST,
+                             f"el valor debe llamarse {elevate.FORCELIST}, no {nombre}")
+            self.assertEqual(valor, "112233;https://localhost/ext.crx")
 
 
 class AdminDiscoveryTests(unittest.TestCase):
@@ -174,3 +180,23 @@ class LanzadorElevadoTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class RegistroMascaraTests(unittest.TestCase):
+    """Prueba que _escribir_registro usa KEY_WRITE (no KEY_SET_VALUE), para que
+    la clave se cree realmente cuando el padre no existe."""
+
+    def test_createkeyex_usa_mascara_de_escritura(self) -> None:
+        import winreg as _w
+        capturas: list[tuple] = []
+        original = (_w.CreateKeyEx, _w.SetValueEx, _w.CloseKey)
+        _w.CreateKeyEx = lambda root, ruta, options, access: (capturas.append((root, ruta, access)), 1)[1]
+        _w.SetValueEx = lambda *a, **k: None
+        _w.CloseKey = lambda *a, **k: None
+        try:
+            elevate._escribir_registro(r"Software\Policies\Google\Chrome", "1",
+                                       "abc;https://x/ext.zip", "cu")
+        finally:
+            _w.CreateKeyEx, _w.SetValueEx, _w.CloseKey = original
+        self.assertEqual(len(capturas), 1)
+        self.assertEqual(capturas[0][2], _w.KEY_WRITE)
+        self.assertNotEqual(capturas[0][2], _w.KEY_SET_VALUE)
