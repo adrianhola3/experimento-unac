@@ -163,6 +163,8 @@ class LanzadorElevadoTests(unittest.TestCase):
             # schtasks rechaza el envoltorio cmd.exe con comas anidadas: /tr apunta al bat.
             self.assertNotIn("cmd.exe", crear[indice + 1])
             self.assertTrue(crear[indice + 1].endswith("elevado.bat"))
+            # Sin comas: schtasks interpreta mal un valor entrecomillado como tipo de programa.
+            self.assertNotIn('"', crear[indice + 1])
             lanzador = carpeta / "elevado.bat"
             self.assertTrue(lanzador.exists())
             texto = lanzador.read_text(encoding="utf-8")

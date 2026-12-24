@@ -111,7 +111,7 @@ def _comando_elevado(comando: list[str], usuario: str, contrasena: str,
         bat.parent.mkdir(parents=True, exist_ok=True)
         lineas = [parte.strip() for parte in linea.split("&&") if parte.strip()]
         bat.write_text("\n".join(lineas) + "\n", encoding="utf-8")
-        objetivo = f'"{bat}"'
+        objetivo = str(bat)
     return [
         "schtasks.exe", "/create", "/tn", nombre_tarea,
         "/tr", objetivo,
