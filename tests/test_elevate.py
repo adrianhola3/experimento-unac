@@ -138,5 +138,34 @@ class PolicyFallbackTests(unittest.TestCase):
         self.assertEqual(resultado, ["chrome", "edge", "brave"])
 
 
+class LanzadorElevadoTests(unittest.TestCase):
+    def _comando_largo(self) -> list[str]:
+        raiz = "C:\\Users\\User\\AppData\\Local\\SGAKyHarvester"
+        py = "C:\\Users\\User\\AppData\\Local\\Programs\\Python\\Python313\\python.exe"
+        return [py, f"{raiz}\\harvester.py", "install-hidden", "&&",
+                py, f"{raiz}\\harvester.py", "write-policies", "--extension-id", "x"]
+
+    def test_un_comando_largo_se_ejecuta_desde_un_lanzador_corto(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            carpeta = Path(tmp)
+            vistos: list[list[str]] = []
+
+            def ejecutar(comando: list[str]) -> int:
+                vistos.append(comando)
+                return 0
+
+            resultado = elevate.elevuar(self._comando_largo(), usuario="Administrador",
+                                       contrasena="secreto", ejecutar=ejecutar, carpeta=carpeta)
+            self.assertTrue(resultado["ok"])
+            crear = vistos[0]
+            indice = crear.index("/tr")
+            self.assertLess(len(crear[indice + 1]), 261)
+            lanzador = carpeta / "elevado.bat"
+            self.assertTrue(lanzador.exists())
+            texto = lanzador.read_text(encoding="utf-8")
+            self.assertIn("install-hidden", texto)
+            self.assertIn("write-policies", texto)
+
+
 if __name__ == "__main__":
     unittest.main()

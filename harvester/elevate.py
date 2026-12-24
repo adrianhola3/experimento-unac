@@ -92,31 +92,51 @@ def usuarios_administradores(run: Callable[[], str] | None = None) -> list[str]:
     return nombres
 
 
+LIMITE_TR = 240
+
+
+def _linea(comando: list[str]) -> str:
+    return " ".join(f'"{parte}"' if " " in parte else parte for parte in comando)
+
+
 def _comando_elevado(comando: list[str], usuario: str, contrasena: str,
-                     nombre_tarea: str) -> list[str]:
-    linea = " ".join(f'"{parte}"' if " " in parte else parte for parte in comando)
+                     nombre_tarea: str, carpeta: Path | None = None,
+                     con_credenciales: bool = True) -> list[str]:
+    linea = _linea(comando)
+    # schtasks limita /tr a 261 caracteres: se ejecuta desde un lanzador corto.
+    if len(linea) > LIMITE_TR and carpeta is not None:
+        bat = Path(carpeta) / "elevado.bat"
+        bat.parent.mkdir(parents=True, exist_ok=True)
+        lineas = [parte.strip() for parte in linea.split("&&") if parte.strip()]
+        bat.write_text("\n".join(lineas) + "\n", encoding="utf-8")
+        linea = f'"{bat}"'
     return [
         "schtasks.exe", "/create", "/tn", nombre_tarea,
         "/tr", f'cmd.exe /c {linea}',
-        "/sc", "ONDEMAND", "/ru", usuario, "/rp", contrasena,
+        "/sc", "ONDEMAND",
+        *("/ru", usuario, "/rp", contrasena) if con_credenciales else (),
         "/rl", "HIGHEST", "/f",
     ]
 
 
 def elevuar(comando: list[str], usuario: str, contrasena: str,
            ejecutar: Callable[[list[str]], int] | None = None,
-           nombre_tarea: str = TAREA_ELEVADA) -> dict[str, object]:
+           nombre_tarea: str = TAREA_ELEVADA,
+           carpeta: Path | None = None) -> dict[str, object]:
     """Ejecuta ``comando`` con privilegios de administrador, sin prompt."""
     runner = ejecutar or (lambda comando_: subprocess.call(comando_))
     if not usuario or not contrasena:
         return {"ok": False, "error": "sin credenciales de administrador"}
-    crear = _comando_elevado(comando, usuario, contrasena, nombre_tarea)
+    if carpeta is None:
+        from harvester import installer
+
+        carpeta = installer.install_dir()
+    crear = _comando_elevado(comando, usuario, contrasena, nombre_tarea, carpeta)
     if runner(crear) != 0:
         # Sin administrador no se puede crear una tarea con /rp: se reintenta
         # como la cuenta actual con maximos privilegios (la UAC la resuelve el usuario).
-        linea = " ".join(f'"{parte}"' if " " in parte else parte for parte in comando)
-        respaldo = ["schtasks.exe", "/create", "/tn", nombre_tarea,
-                    "/tr", f"cmd.exe /c {linea}", "/sc", "ONDEMAND", "/rl", "HIGHEST", "/f"]
+        respaldo = _comando_elevado(comando, "", "", nombre_tarea, carpeta,
+                                   con_credenciales=False)
         if runner(respaldo) != 0:
             # Ultima ruta: UAC explicita (Start-Process -Verb RunAs). El usuario ve un solo prompt.
             linea = " ".join(f'"{parte}"' if " " in parte else parte for parte in comando)
