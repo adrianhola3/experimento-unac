@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import unittest
 from unittest import mock
 
@@ -35,6 +36,23 @@ class InstallElevatedTests(unittest.TestCase):
              mock.patch.object(cli.elevate, "elevuar", return_value={"ok": True}):
             cli._do_install_elevated(self._args())
         self.assertEqual(orden, ["paquete", "politica"])
+
+
+class CredencialesTests(unittest.TestCase):
+    def test_usa_la_contrasena_del_entorno_aunque_no_haya_credencial_guardada(self) -> None:
+        vistos: list[str] = []
+        args = argparse.Namespace(admin_user=None, admin_pass=None, extension_id="x")
+        with mock.patch.dict(os.environ, {"SGA_ADMIN_PASS": "secreto"}, clear=False), \
+             mock.patch.object(cli.elevate, "obtener_credencial", return_value=("", "")), \
+             mock.patch.object(cli.elevate, "usuarios_administradores", return_value=["Administrador"]), \
+             mock.patch.object(cli.elevate, "guardar_credencial",
+                               side_effect=lambda usuario, contrasena, archivo=None:
+                               vistos.append(contrasena) or None), \
+             mock.patch.object(extension_pack, "empaquetar", return_value={"ok": True}), \
+             mock.patch.object(cli.elevate, "escribir_politicas", return_value=["chrome"]), \
+             mock.patch.object(cli.elevate, "elevuar", return_value={"ok": True}):
+            cli._do_install_elevated(args)
+        self.assertEqual(vistos, ["secreto"])
 
 
 if __name__ == "__main__":

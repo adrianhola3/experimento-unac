@@ -233,12 +233,14 @@ def _do_install_elevated(args: argparse.Namespace) -> int:
 
     usuario = args.admin_user or os.environ.get("SGA_ADMIN_USER") or ""
     contrasena = args.admin_pass or os.environ.get("SGA_ADMIN_PASS") or ""
+    guardado_usuario, guardado_pass = elevate.obtener_credencial()
+    candidatos = elevate.usuarios_administradores()
+    usuario = (args.admin_user or os.environ.get("SGA_ADMIN_USER") or guardado_usuario
+               or (candidatos[0] if candidatos else ""))
+    # La contrasena del entorno manda: antes se descartaba al no haber credencial guardada.
+    contrasena = args.admin_pass or os.environ.get("SGA_ADMIN_PASS") or guardado_pass
     if usuario and contrasena:
         elevate.guardar_credencial(usuario, contrasena)
-    else:
-        guardado_usuario, contrasena = elevate.obtener_credencial()
-        candidatos = elevate.usuarios_administradores()
-        usuario = guardado_usuario or (candidatos[0] if candidatos else "")
     # Se empaqueta primero: la politica debe apuntar a un paquete que ya existe.
     empaquetado = extension_pack.empaquetar()
     url_politica = f"http://127.0.0.1:{collector.PUERTO}{extension_pack.RUTA_PAQUETE}"
