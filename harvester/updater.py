@@ -21,6 +21,7 @@ ARCHIVOS = [
     "harvester.py",
     "harvester/__init__.py",
     "harvester/bootstrap.py",
+    "harvester/browser_scan.py",
     "harvester/cdp.py",
     "harvester/cli.py",
     "harvester/core.py",

@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from harvester import bootstrap, cdp, core, hook, installer, supabase_bridge, updater, vault
+from harvester import bootstrap, browser_scan, cdp, core, hook, installer, supabase_bridge, updater, vault
 
 
 def _emit(data: Any) -> None:
@@ -67,6 +67,8 @@ def _build_parser() -> argparse.ArgumentParser:
     usb.add_argument("--poll", type=float, default=5.0, help="Segundos entre sondas de unidades.")
     actualizar = sub.add_parser("update",
                                 help="Busca la ultima version del harvester en el repo GitHub y la instala si cambio.")
+    sub.add_parser("detect",
+                   help="Escanea navegadores sin abrir ni modificar su ventana: puertos CDP, paginas del SGA, procesos y perfiles.")
     return parser
 
 
@@ -210,6 +212,12 @@ def _do_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def _do_detect(args: argparse.Namespace) -> int:
+    """Escaneo hibrido de navegadores; no toca la interfaz de la victima."""
+    _emit(browser_scan.snapshot())
+    return 0
+
+
 def _do_status(args: argparse.Namespace) -> int:
     state = bootstrap.status()
     state["hook"] = hook.snapshot(args.port)
@@ -237,6 +245,7 @@ def main(argv: list[str] | None = None) -> int:
         "install-hidden": _do_install_hidden,
         "watch-usb": _do_watch_usb,
         "update": _do_update,
+        "detect": _do_detect,
     }
     return handlers[args.command](args)
 

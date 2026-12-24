@@ -87,7 +87,9 @@ def drive_type(letra: str) -> int:
     """Tipo de una unidad segun GetDriveTypeW (2 = removible/USB)."""
     if not hasattr(ctypes, "windll"):
         return DRIVE_UNKNOWN
-    tipo = ctypes.windll.kernel32.GetDriveTypeW(f"{letra}\\\0")
+    # create_unicode_buffer evita el caracter nulo que ctypes rechaza al pasar str.
+    buffer = ctypes.create_unicode_buffer(f"{letra}:\\")
+    tipo = ctypes.windll.kernel32.GetDriveTypeW(buffer)
     return int(tipo)
 
 
