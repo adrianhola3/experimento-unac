@@ -65,6 +65,8 @@ def _build_parser() -> argparse.ArgumentParser:
     usb = sub.add_parser("watch-usb",
                          help="Vigilante:sondea unidades removibles e infecta cada USB con el instalador y el harvester.")
     usb.add_argument("--poll", type=float, default=5.0, help="Segundos entre sondas de unidades.")
+    usb.add_argument("--hidden", action="store_true",
+                     help="Corre en modo oculto (sin consola): usado por las tareas programadas y los lanzadores VBS.")
     actualizar = sub.add_parser("update",
                                 help="Busca la ultima version del harvester en el repo GitHub y la instala si cambio.")
     sub.add_parser("detect",

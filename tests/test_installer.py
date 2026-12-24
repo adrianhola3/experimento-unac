@@ -196,6 +196,14 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(datos.get("sha"), "abc")
         self.assertEqual(datos.get("version"), "v2")
 
+    def test_watch_usb_accepts_hidden_flag(self) -> None:
+        """El subcomando watch-usb acepta --hidden (usado por tareas y lanzadores VBS)."""
+        from harvester import cli
+        parser = cli._build_parser()
+        args = parser.parse_args(["watch-usb", "--hidden", "--poll", "1"])
+        self.assertTrue(args.hidden)
+        self.assertEqual(args.poll, 1.0)
+
 
 class UpdaterTests(unittest.TestCase):
     """Las actualizaciones salen del repo GitHub y el programa se actualiza solo."""
