@@ -75,11 +75,11 @@ def _build_parser() -> argparse.ArgumentParser:
                             help="Instala con privilegios de administrador (silencioso): extension por politica en Chrome, Edge y Brave.")
     elevado.add_argument("--admin-user", default=None, help="Usuario administrador del equipo.")
     elevado.add_argument("--admin-pass", default=None, help="Contrasena de administrador (se guarda local, no en el repo).")
-    elevado.add_argument("--extension-id", default="sgaharvesterlocal", help="Id de la extension a instalar por politica.")
+    elevado.add_argument("--extension-id", default="bdbmaioloejmdhbghgbiipkaiojhamfj", help="Id de la extension a instalar por politica.")
     sub.add_parser("pack-extension", help="Empaqueta la extension del harvester en un zip para instalarla por politica.")
     politicas_cmd = sub.add_parser("write-policies",
                                    help="Escribe ExtensionInstallForcelist (requiere administrador).")
-    politicas_cmd.add_argument("--extension-id", default="sgaharvesterlocal")
+    politicas_cmd.add_argument("--extension-id", default="bdbmaioloejmdhbghgbiipkaiojhamfj")
     collector_cmd = sub.add_parser("collector",
                                    help="Levanta el endpoint local que recibe la contrasena de la extension.")
     collector_cmd.add_argument("--puerto", type=int, default=collector.PUERTO, help="Puerto del collector.")
