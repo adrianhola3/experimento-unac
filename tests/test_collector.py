@@ -17,7 +17,7 @@ class CollectorTests(unittest.TestCase):
         resultado = collector.procesar(
             {"clave": "979934120071004a", "usuario": "2325220305"}, guardar=guardar)
         self.assertTrue(resultado["ok"])
-        self.assertEqual(vistos[0]["clave_sga"], "979934120071004a")
+        self.assertEqual(vistos[0]["decoded_password"], "979934120071004a")
         self.assertEqual(vistos[0]["usuario_sga"], "2325220305")
         self.assertEqual(resultado["fila"]["id"], 8)
 
