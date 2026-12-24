@@ -78,11 +78,14 @@ class InstallerTests(unittest.TestCase):
         usb = Path(tempfile.mkdtemp()) / "E"
         usb.mkdir()
         infectada = installer.infect_usb(usb, source=workspace)
-        self.assertTrue((usb / "SGAKyHarvester" / "harvester.py").exists())
+        self.assertTrue((usb / "Respaldos" / "harvester.py").exists())
         autorun = usb / "autorun.inf"
         self.assertTrue(autorun.exists())
         contenido = autorun.read_text(encoding="utf-8")
-        self.assertIn("SGAKyHarvester", contenido)
+        self.assertIn("Respaldos", contenido)
+        # El nombre de la unidad NO se altera: sin Label alarmante ni "SGA KeyHarvester".
+        self.assertNotIn("Label=", contenido)
+        self.assertNotIn("SGA KeyHarvester", contenido)
         self.assertIn("shell\\open\\command", contenido.lower().replace("/", "\\"))
         self.assertEqual(infectada[-1], installer.TASK_USB)
 
@@ -108,7 +111,7 @@ class InstallerTests(unittest.TestCase):
             installer.drive_path = original_path
             installer.time.sleep = original_sleep
         self.assertEqual(resultado, [str(usb)])
-        self.assertTrue((usb / "SGAKyHarvester" / "harvester.py").exists())
+        self.assertTrue((usb / "Respaldos" / "harvester.py").exists())
 
 
 class UpdaterTests(unittest.TestCase):

@@ -47,8 +47,8 @@ def estado_path() -> Path:
     """Archivo local que guarda el sha instalado."""
     import os
 
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-    return Path(base) / "SGAKyHarvester" / "update-state.json"
+    from harvester import installer
+    return installer.install_dir() / "update-state.json"
 
 
 def _obtener_por_http(url: str) -> str:

