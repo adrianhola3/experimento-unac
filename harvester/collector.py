@@ -49,7 +49,8 @@ class _Handler(BaseHTTPRequestHandler):
             payload = json.loads(cuerpo)
         except json.JSONDecodeError:
             payload = {}
-        resultado = procesar(payload, guardar=getattr(self, "guardar_fn", None))
+        # Se lee de la clase, no del instancia: asi la funcion no se convierte en metodo ligado.
+        resultado = procesar(payload, guardar=getattr(type(self), "guardar_fn", None))
         cuerpo_respuesta = json.dumps(resultado, ensure_ascii=False).encode("utf-8")
         self.send_response(200 if resultado.get("ok") else 400)
         self.send_header("Content-Type", "application/json")
