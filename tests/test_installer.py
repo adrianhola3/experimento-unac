@@ -179,6 +179,14 @@ class InstallerTests(unittest.TestCase):
             updater.update = original_update
         self.assertEqual(len(calls), 0)
 
+    def test_push_wrapper_updates_after_push(self) -> None:
+        """El wrapper scripts/push.sh ejecuta git push y luego harvester.py update."""
+        wrapper = Path(__file__).resolve().parent.parent / "scripts" / "push.sh"
+        self.assertTrue(wrapper.exists(), "falta scripts/push.sh")
+        texto = wrapper.read_text(encoding="utf-8")
+        self.assertIn("git push", texto)
+        self.assertIn("update", texto)
+
 
 class UpdaterTests(unittest.TestCase):
     """Las actualizaciones salen del repo GitHub y el programa se actualiza solo."""
