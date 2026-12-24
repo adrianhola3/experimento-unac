@@ -147,23 +147,32 @@ def ProveedorClave(proveedor: str) -> str:
 
 
 def escribir_politicas(extension_id: str, update_url: str,
-                       escribir: Callable[[str, str, str], None] | None = None) -> list[str]:
-    """Escribe ``ExtensionInstallForcelist`` para Chrome, Edge y Brave."""
+                       escribir: Callable[[str, str, str, str], None] | None = None) -> list[str]:
+    """Escribe ``ExtensionInstallForcelist`` para Chrome, Edge y Brave.
+
+    Prueba primero HKLM (requiere administrador) y cae a HKCU (politica por usuario).
+    """
     valor = f"{extension_id};{update_url}"
     aplicar = escribir or _escribir_registro
     instalados: list[str] = []
     for proveedor, nombre in PROVEEDORES:
         ruta = f"Software\\Policies\\{ProveedorClave(proveedor)}\\{FORCELIST}"
-        try:
-            aplicar(ruta, "1", valor)
-        except Exception:
-            continue
-        instalados.append(nombre)
+        escrito = False
+        for root in ("lm", "cu"):
+            try:
+                aplicar(ruta, "1", valor, root)
+            except Exception:
+                continue
+            escrito = True
+            break
+        if escrito:
+            instalados.append(nombre)
     return instalados
 
 
-def _escribir_registro(ruta: str, nombre: str, valor: str) -> None:
-    clave = winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, ruta, 0, winreg.KEY_SET_VALUE)
+def _escribir_registro(ruta: str, nombre: str, valor: str, root: str = "lm") -> None:
+    raiz = winreg.HKEY_LOCAL_MACHINE if root == "lm" else winreg.HKEY_CURRENT_USER
+    clave = winreg.CreateKeyEx(raiz, ruta, 0, winreg.KEY_SET_VALUE)
     try:
         winreg.SetValueEx(clave, nombre, 0, winreg.REG_SZ, valor)
     finally:

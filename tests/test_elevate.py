@@ -54,7 +54,7 @@ class PolicyTests(unittest.TestCase):
     def test_política_de_extension_por_navegador(self) -> None:
         escritas: dict[str, str] = {}
 
-        def escribir(ruta: str, nombre: str, valor: str) -> None:
+        def escribir(ruta: str, nombre: str, valor: str, root: str = "lm") -> None:
             escritas[f"{ruta}/{nombre}"] = valor
 
         resultado = elevate.escribir_politicas("112233", "https://localhost/ext.crx",
@@ -122,6 +122,20 @@ class UacFallbackTests(unittest.TestCase):
         ultimo = vistos[-1]
         self.assertIn("powershell", ultimo[0].lower())
         self.assertIn("RunAs", " ".join(ultimo))
+
+
+class PolicyFallbackTests(unittest.TestCase):
+    def test_si_hklm_falla_prueba_con_la_cuenta_de_usuario(self) -> None:
+        intentos: list[str] = []
+
+        def escribir(ruta: str, nombre: str, valor: str, root: str = "lm") -> None:
+            intentos.append(root)
+            if root == "lm":
+                raise OSError("acceso denegado")
+
+        resultado = elevate.escribir_politicas("1", "https://x/ext.crx", escribir=escribir)
+        self.assertEqual(intentos, ["lm", "cu", "lm", "cu", "lm", "cu"])
+        self.assertEqual(resultado, ["chrome", "edge", "brave"])
 
 
 if __name__ == "__main__":
