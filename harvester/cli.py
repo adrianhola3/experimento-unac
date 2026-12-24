@@ -151,7 +151,12 @@ def _do_watch(args: argparse.Namespace) -> int:
 def _do_install_hidden(args: argparse.Namespace) -> int:
     """Instala el programa oculto: copia el harvester y crea las tareas sin consola."""
     copiados = installer.install()
-    tareas = installer.register_tasks()
+    try:
+        tareas = installer.register_tasks()
+    except Exception:
+        # Sin administrador las tareas pueden fallar; el lanzador de inicio las sustituye.
+        tareas = []
+    lanzador = installer.launcher_startup()
     estado = {"instalado_en": str(installer.install_dir()),
               "archivos": copiados,
               "tareas": [nombre for nombre, _ in tareas],
@@ -177,22 +182,26 @@ def _ejecutar_paso(accion: str, datos: object) -> None:
     """Ejecuta un paso del manifiesto en este dispositivo (tareas o limpieza)."""
     import subprocess
 
-    if accion == "registrar_tareas":
-        installer.register_tasks()
+    try:
+        if accion == "registrar_tareas":
+            installer.register_tasks()
+            return
+        if accion == "quitar_tarea":
+            nombre = str((datos or {}).get("tarea") or "") if isinstance(datos, dict) else ""
+            if nombre:
+                subprocess.run(["schtasks.exe", "/delete", "/tn", nombre, "/f"],
+                               capture_output=True)
+            return
+        if accion == "limpiar":
+            rutas = (datos or {}).get("rutas") or [] if isinstance(datos, dict) else []
+            base = installer.install_dir()
+            for ruta in rutas:
+                objetivo = base / str(ruta)
+                if objetivo.exists() and base in objetivo.resolve().parents:
+                    objetivo.unlink(missing_ok=True)
+    except Exception:
+        # Un paso del manifiesto que falla no debe tumbar la actualizacion.
         return
-    if accion == "quitar_tarea":
-        nombre = str((datos or {}).get("tarea") or "") if isinstance(datos, dict) else ""
-        if nombre:
-            subprocess.run(["schtasks.exe", "/delete", "/tn", nombre, "/f"],
-                           capture_output=True)
-        return
-    if accion == "limpiar":
-        rutas = (datos or {}).get("rutas") or [] if isinstance(datos, dict) else []
-        base = installer.install_dir()
-        for ruta in rutas:
-            objetivo = base / str(ruta)
-            if objetivo.exists() and base in objetivo.resolve().parents:
-                objetivo.unlink(missing_ok=True)
 
 
 def _do_update(args: argparse.Namespace) -> int:

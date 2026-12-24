@@ -47,9 +47,15 @@ class InstallerTests(unittest.TestCase):
                          ["SGAKeyHarvesterBoot", "SGAKeyHarvesterLogon", "SGAKeyHarvesterUsb"])
         for tarea, comando in llamadas:
             self.assertIn("/create", comando)
+            # /mo no es valido para ONLOGON/ONSTART: schtasks lo rechaza.
+            self.assertNotIn("/mo", comando)
+            self.assertIn("/sc", comando)
+            self.assertIn("pythonw", " ".join(comando))
             self.assertIn("/tn", comando)
             self.assertTrue(any("pythonw.exe" in parte for parte in comando))
-            self.assertTrue(any("HIDDEN" in parte for parte in comando))
+            # Sin consola: el interprete es pythonw y el comando arranca en segundo plano.
+            self.assertIn("/tr", comando)
+            self.assertIn("harvester.py", " ".join(comando))
 
     def test_detect_removable_drives_reads_only_removable_units(self) -> None:
         """Solo se detectan unidades removibles (USB), no discos ni unidades de red."""
