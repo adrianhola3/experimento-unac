@@ -56,6 +56,9 @@ class InstallerTests(unittest.TestCase):
             # Sin consola: el interprete es pythonw y el comando arranca en segundo plano.
             self.assertIn("/tr", comando)
             self.assertIn("harvester.py", " ".join(comando))
+            # Cada tarea ejecuta su subcomando real (no harvester.py sin args):
+            # report-state al iniciar/arrancar, watch-usb --hidden para el vigilante.
+            self.assertIn(installer.TAREA_COMANDOS[tarea], " ".join(comando))
 
     def test_detect_removable_drives_reads_only_removable_units(self) -> None:
         """Solo se detectan unidades removibles (USB), no discos ni unidades de red."""

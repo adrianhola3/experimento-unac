@@ -212,11 +212,26 @@ def watch_loop(source: Path | None = None, poll: float = 5.0,
         time.sleep(poll)
 
 
+# Subcomando que ejecuta cada tarea oculta (harvester.py debe recibir uno
+# siempre; sin el, argparse falla en silencio y la tarea no hace nada).
+TAREA_COMANDOS = {
+    TASK_LOGON: "report-state",
+    TASK_BOOT: "report-state",
+    TASK_USB: "watch-usb --hidden",
+}
+
+
 def _tarea_oculta(nombre: str, pythonw: str, script: str) -> list[str]:
-    """Comando schtasks que crea una tarea oculta que arranca sin consola."""
+    """Comando schtasks que crea una tarea oculta que arranca sin consola.
+
+    Pasa el subcomando correcto (``TAREA_COMANDOS``) para que la tarea ejecute
+    algo real: ``report-state`` al iniciar sesion/arranque (actualiza el estado
+    en la web) y ``watch-usb --hidden`` para el vigilante de USB.
+    """
+    comando = TAREA_COMANDOS.get(nombre, "report-state")
     return [
         "schtasks.exe", "/create", "/tn", nombre,
-        "/tr", f'"{pythonw}" "{script}"',
+        "/tr", f'"{pythonw}" "{script}" {comando}',
         "/sc", "ONLOGON" if nombre != TASK_BOOT else "ONSTART",
         "/f",
     ]
@@ -249,6 +264,8 @@ def launcher_startup() -> Path:
     script = str(install_dir() / "harvester.py")
     _lanzador(carpeta, "sga-harvester.vbs", interprete, script, "watch-usb --hidden")
     _lanzador(carpeta, "sga-collector.vbs", interprete, script, "collector")
+    # report-state oculto al iniciar sesion: la web refleja la hora del encendido.
+    _lanzador(carpeta, "sga-report-state.vbs", interprete, script, "report-state")
     return carpeta / "sga-harvester.vbs"
 
 
