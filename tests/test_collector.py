@@ -38,3 +38,28 @@ class CollectorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class FormaDePayloadTests(unittest.TestCase):
+    """La captura de la extension debe llegar con la forma que espera el puente."""
+
+    def test_la_contrasena_tipeada_se_guarda_con_la_forma_del_puente(self) -> None:
+        vistos: list[dict[str, str]] = []
+
+        def guardar(datos: dict[str, str]) -> dict[str, object]:
+            vistos.append(datos)
+            return {"id": 1}
+
+        resultado = collector.procesar({"clave": "979934120071004a", "usuario": "2325220305"},
+                                       guardar=guardar)
+        self.assertTrue(resultado["ok"])
+        self.assertEqual(set(vistos[0]), {"device_name", "timestamp", "username", "decoded_password"})
+        self.assertEqual(vistos[0]["username"], "2325220305")
+        self.assertEqual(vistos[0]["decoded_password"], "979934120071004a")
+        self.assertTrue(vistos[0]["device_name"])
+        self.assertTrue(vistos[0]["timestamp"])
+
+    def test_el_equipo_desconocido_se_resuelve_con_el_nombre_de_la_maquina(self) -> None:
+        vistos: list[dict[str, str]] = []
+        collector.procesar({"clave": "aGk=", "usuario": "ana", "device_name": "LAPTOP-01"},
+                           guardar=lambda datos: vistos.append(datos) or {"id": 2})
+        self.assertEqual(vistos[0]["device_name"], "LAPTOP-01")

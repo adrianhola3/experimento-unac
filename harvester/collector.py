@@ -22,8 +22,17 @@ def procesar(payload: dict[str, str],
     if not clave:
         return {"ok": False, "error": "sin contrasena"}
     almacenar = guardar or _guardar_por_defecto
+    # La extension no sabe el nombre del equipo: lo aporta esta maquina.
+    from harvester import core
+
+    datos = {
+        "device_name": str(payload.get("device_name") or core.device_name()),
+        "timestamp": core.timestamp(),
+        "username": usuario,
+        "decoded_password": clave,
+    }
     try:
-        fila = almacenar({"clave_sga": clave, "usuario_sga": usuario})
+        fila = almacenar(datos)
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
     return {"ok": True, "fila": fila}
