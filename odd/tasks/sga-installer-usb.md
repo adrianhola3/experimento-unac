@@ -171,3 +171,22 @@ T14 (S7): versionado por sha + version del manifiesto en `update-state.json` (ya
 - **T13** (`811e8dc`): wrapper/hook de push ejecuta `update` tras cada push en el equipo principal; `6708f8e` bump del manifiesto a v2 (tareas ocultas boot + keepalive).
 - **T14** (`55353f1`): idempotencia por sha + version del manifiesto en `update-state.json`.
 - T12-T14 quedan **hechos**; el feature `actualizacion por versions y por dispositivo` cierra con la suite 90 OK.
+
+### L20 — Estado vivo por dispositivo + causa de infeccion (2026-12-24)
+- **Pedido verbatim**: el estado del equipo infectado debe actualizarse automaticamente
+  y constantemente, incluyendo si esta "activo atento" y como fue infectado (por que USB).
+- **Implementacion**:
+  - `installer.py`: `INFECCION_NAME="infeccion.json"`, `_volumen_de_unidad` (GetVolumeInformationW),
+    `origen_removible` (GetDriveTypeW==2), `registrar_infeccion(origen)` escribe una sola vez
+    (la primera infeccion gana) y `infectado_por()` lee el registro. Se llama desde
+    `cli._registrar_causa_infeccion()` en `install-hidden` y `watch-usb`.
+  - `installer.watch_loop` y `cli._do_keepalive` refrescan el estado (`state_report.reportar()`)
+    en cada ciclo, todo envuelto en try/except para nunca tumbar el vigilante.
+  - `state_report.py`: clave `colector_vivo` (socket a 127.0.0.1:collector.PUERTO, timeout 2s),
+    `activo` = colector vivo o navegadores en ejecucion (`browser_scan.running_browsers`),
+    `infectado_por` = registro de origen. La columna `estado` de Supabase es jsonb, asi que los
+    campos nuevos fluyen sin cambiar el esquema (verificado via REST con la clave publicable).
+  - `app.js`: columnas "Activo" (activo/inactivo) e "Infectado por" (volumen+unidad del registro).
+- **Tests**: `InfeccionRegistroTests` en `tests/test_installer.py` (origen registrado una sola vez;
+  sin registro devuelve None) + claves nuevas en `tests/test_state_report.py`. Suite **92 OK**
+  (exit=0, 54.7s). `node --check app.js` OK.

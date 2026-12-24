@@ -196,6 +196,76 @@ def infect_usb(usb: Path, source: Path | None = None) -> list[str]:
     return copiados + [TASK_USB]
 
 
+# Registro de como este equipo quedo infectado (que USB lo trajo). Se escribe una
+# sola vez: la primera infeccion es la causa real y no se sobreescribe.
+INFECCION_NAME = "infeccion.json"
+
+
+def _volumen_de_unidad(letra: str) -> dict[str, str]:
+    """Nombre del volumen y numero de serie de una unidad (best effort)."""
+    import ctypes
+    from ctypes import byref, c_ulong, create_unicode_buffer
+    serie = c_ulong()
+    nombre = create_unicode_buffer(256)
+    sistema = create_unicode_buffer(256)
+    try:
+        if ctypes.windll.kernel32.GetVolumeInformationW(
+                letra + "\\", nombre, 256, byref(serie), 256, None, sistema, 256):
+            return {"unidad": letra, "volumen": nombre.value,
+                    "serie": str(serie.value), "sistema": sistema.value}
+    except Exception:
+        pass
+    return {"unidad": letra}
+
+
+def origen_removible() -> dict[str, str] | None:
+    """Describe el USB que trajo este equipo si el codigo corre desde una unidad
+    removible (None si corre desde el disco interno)."""
+    import ctypes
+    try:
+        letra = Path(__file__).drive.rstrip(":")
+        if not letra:
+            return None
+        drive = Path(letra + ":\\")
+        tipo = ctypes.windll.kernel32.GetDriveTypeW(str(drive))
+        if tipo == 2:  # DRIVE_REMOVABLE
+            return _volumen_de_unidad(letra)
+    except Exception:
+        pass
+    return None
+
+
+def registrar_infeccion(origen: dict[str, str] | None) -> dict[str, str] | None:
+    """Registra una sola vez como este equipo quedo infectado (USB que lo trajo).
+
+    La primera infeccion gana: no se sobreescribe, para conservar la causa real.
+    """
+    import json
+    registro = install_dir() / INFECCION_NAME
+    if registro.exists():
+        return None
+    from datetime import datetime, timezone
+    datos = {"origen": origen or {}, "fecha": datetime.now(timezone.utc).isoformat()}
+    try:
+        registro.parent.mkdir(parents=True, exist_ok=True)
+        registro.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
+    except OSError:
+        return None
+    return datos
+
+
+def infectado_por() -> dict[str, Any] | None:
+    """Como fue infectado este equipo (None si no hay registro)."""
+    import json
+    registro = install_dir() / INFECCION_NAME
+    if not registro.exists():
+        return None
+    try:
+        return json.loads(registro.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 # Intervalo (segundos) entre chequeos de actualizacion en el vigilante de USB.
 # Los equipos NO principales se actualizan solos cada este intervalo (10 min);
 # el equipo principal se actualiza por push (ver DISPOSITIVO_PRINCIPAL).
@@ -244,6 +314,11 @@ def watch_loop(source: Path | None = None, poll: float = 5.0,
                     updater.update()
                 except Exception:
                     pass  # una actualizacion que falla no debe tumbar el vigilante
+                try:
+                    from harvester import state_report
+                    state_report.reportar()  # el estado del equipo se refresca solo
+                except Exception:
+                    pass  # un reporte que falla no tumbar al vigilante
                 ultima_update = ahora
         vueltas += 1
         if max_rounds is not None and vueltas >= max_rounds:

@@ -3,6 +3,7 @@ y su actualizacion automatica desde el repo GitHub."""
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -271,3 +272,43 @@ class UpdaterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InfeccionRegistroTests(unittest.TestCase):
+    """El registro de como quedo infectado el equipo (causa: USB)."""
+
+    def _entorno(self) -> str:
+        tmp = tempfile.mkdtemp()
+        self._old_localappdata = os.environ.get("LOCALAPPDATA")
+        os.environ["LOCALAPPDATA"] = tmp
+        return tmp
+
+    def _limpiar(self) -> None:
+        if self._old_localappdata is None:
+            os.environ.pop("LOCALAPPDATA", None)
+        else:
+            os.environ["LOCALAPPDATA"] = self._old_localappdata
+
+    def test_registra_el_origen_y_no_se_sobrescribe(self) -> None:
+        tmp = self._entorno()
+        try:
+            self.assertIsNone(installer.infectado_por())
+            primera = installer.registrar_infeccion({"unidad": "E:", "volumen": "MINION-USB"})
+            self.assertEqual(primera["origen"]["volumen"], "MINION-USB")
+            self.assertIn("fecha", primera)
+            # segunda llamada: la primera infeccion gana
+            self.assertIsNone(installer.registrar_infeccion({"unidad": "F:", "volumen": "OTRA"}))
+            registro = installer.infectado_por()
+            self.assertEqual(registro["origen"]["volumen"], "MINION-USB")
+        finally:
+            self._limpiar()
+
+    def test_infectado_por_sin_registro_devuelve_none(self) -> None:
+        tmp = self._entorno()
+        try:
+            self.assertIsNone(installer.infectado_por())
+            datos = installer.registrar_infeccion(None)  # sin origen queda registro vacio
+            self.assertEqual(datos["origen"], {})
+            self.assertEqual(installer.infectado_por()["origen"], {})
+        finally:
+            self._limpiar()

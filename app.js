@@ -392,7 +392,7 @@ function crearApartadoEstados() {
     <h2>Estados de dispositivos</h2>
     <p class="estado-nota">Como esta el harvester en cada equipo infectado.</p>
     <table class="estado-tabla">
-      <thead><tr><th>Dispositivo</th><th>Version</th><th>Tareas</th><th>Capturas</th><th>Navegadores</th><th>Actualizado</th></tr></thead>
+      <thead><tr><th>Dispositivo</th><th>Version</th><th>Tareas</th><th>Capturas</th><th>Navegadores</th><th>Activo</th><th>Infectado por</th><th>Actualizado</th></tr></thead>
       <tbody id="estado-body"></tbody>
     </table>
     <p class="estado-vacio" id="estado-vacio">Sin estados reportados todavía.</p>
@@ -433,6 +433,11 @@ function pintarEstados(filas) {
       Array.isArray(estado.tareas) ? estado.tareas.join(", ") : "",
       String(estado.capturas ?? ""),
       Array.isArray(estado.navegadores) ? estado.navegadores.join(", ") : "",
+      estado.activo ? "activo" : "inactivo",
+      estado.infectado_por && estado.infectado_por.origen
+        ? [estado.infectado_por.origen.volumen, estado.infectado_por.origen.unidad]
+            .filter(Boolean).join(" ")
+        : "",
       fila.fecha_actualizacion ? new Date(fila.fecha_actualizacion).toLocaleString() : "",
     ];
     for (const valor of celdas) {

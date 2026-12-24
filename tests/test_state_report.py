@@ -11,7 +11,8 @@ class StateReportTests(unittest.TestCase):
         estado = state_report.estado_actual()
         self.assertTrue(estado["dispositivo_id"])
         for clave in ("version", "tareas", "lanzador", "usbs_infectadas", "capturas",
-                      "navegadores", "puertos_cdp"):
+                      "navegadores", "puertos_cdp", "colector_vivo", "activo",
+                      "infectado_por"):
             self.assertIn(clave, estado)
 
     def test_reportar_envia_a_la_tabla_de_estados(self) -> None:

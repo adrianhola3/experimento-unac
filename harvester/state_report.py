@@ -25,6 +25,16 @@ def dispositivo_id() -> str:
     return os.environ.get("COMPUTERNAME") or socket.gethostname() or "desconocido"
 
 
+def colector_vivo() -> bool:
+    """True si el recolector de capturas esta escuchando en su puerto."""
+    from harvester import collector
+    try:
+        with socket.create_connection(("127.0.0.1", collector.PUERTO), timeout=2):
+            return True
+    except OSError:
+        return False
+
+
 def _tareas_presentes() -> list[str]:
     presentes: list[str] = []
     for nombre in (installer.TASK_LOGON, installer.TASK_BOOT, installer.TASK_USB, installer.TASK_KEEPALIVE):
@@ -57,6 +67,9 @@ def estado_actual() -> dict[str, Any]:
         "puertos_cdp": browser_scan.scan_cdp_ports(),
         "instalado_en": str(installer.install_dir()),
         "ultima_senal": datetime.now(timezone.utc).isoformat(),
+        "colector_vivo": colector_vivo(),
+        "activo": bool(colector_vivo() or browser_scan.running_browsers()),
+        "infectado_por": installer.infectado_por(),
     }
 
 
