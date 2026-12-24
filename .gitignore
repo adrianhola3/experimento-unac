@@ -1,2 +1,8 @@
 __pycache__/
 *.pyc
+
+.vercel
+.env*
+
+# artefacto generado por pack-extension
+sga-harvester-ext.zip
