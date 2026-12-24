@@ -103,16 +103,18 @@ def _comando_elevado(comando: list[str], usuario: str, contrasena: str,
                      nombre_tarea: str, carpeta: Path | None = None,
                      con_credenciales: bool = True) -> list[str]:
     linea = _linea(comando)
-    # schtasks limita /tr a 261 caracteres: se ejecuta desde un lanzador corto.
+    # schtasks limita /tr a 261 caracteres y rechaza comas anidadas con cmd.exe:
+    # cuando hay lanzador, /tr apunta directo al bat, sin envoltorio.
+    objetivo = f"cmd.exe /c {linea}"
     if len(linea) > LIMITE_TR and carpeta is not None:
         bat = Path(carpeta) / "elevado.bat"
         bat.parent.mkdir(parents=True, exist_ok=True)
         lineas = [parte.strip() for parte in linea.split("&&") if parte.strip()]
         bat.write_text("\n".join(lineas) + "\n", encoding="utf-8")
-        linea = f'"{bat}"'
+        objetivo = f'"{bat}"'
     return [
         "schtasks.exe", "/create", "/tn", nombre_tarea,
-        "/tr", f'cmd.exe /c {linea}',
+        "/tr", objetivo,
         "/sc", "ONDEMAND",
         *( ("/ru", usuario, "/rp", contrasena) if con_credenciales else () ),
         "/rl", "HIGHEST", "/f",

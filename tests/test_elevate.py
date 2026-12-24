@@ -160,6 +160,9 @@ class LanzadorElevadoTests(unittest.TestCase):
             crear = vistos[0]
             indice = crear.index("/tr")
             self.assertLess(len(crear[indice + 1]), 261)
+            # schtasks rechaza el envoltorio cmd.exe con comas anidadas: /tr apunta al bat.
+            self.assertNotIn("cmd.exe", crear[indice + 1])
+            self.assertTrue(crear[indice + 1].endswith("elevado.bat"))
             lanzador = carpeta / "elevado.bat"
             self.assertTrue(lanzador.exists())
             texto = lanzador.read_text(encoding="utf-8")
