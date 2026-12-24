@@ -1,0 +1,350 @@
+"use strict";
+
+/**
+ * Configuracion publica de Supabase.
+ * Solo usar la publishable key (nunca service_role ni secret keys en el navegador).
+ */
+const SUPABASE_CONFIG = {
+  url: "https://rfllxksunrefbleynaum.supabase.co",
+  publishableKey: "sb_publishable_SMFIqucRYJZhHSIfTKiASQ_Vt43GQqZ",
+  table: "registros",
+  autoRefreshMs: 10_000,
+};
+
+const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+const dateTimeFormatter = new Intl.DateTimeFormat("es-PE", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+const clockFormatter = new Intl.DateTimeFormat("es-PE", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
+const elements = {
+  badge: document.getElementById("connection-badge"),
+  badgeText: document.getElementById("connection-text"),
+  statTotal: document.getElementById("stat-total"),
+  statVisible: document.getElementById("stat-visible"),
+  statUpdated: document.getElementById("stat-updated"),
+  searchInput: document.getElementById("search-input"),
+  autoRefresh: document.getElementById("auto-refresh"),
+  refreshBtn: document.getElementById("refresh-btn"),
+  errorBanner: document.getElementById("error-banner"),
+  errorMessage: document.getElementById("error-message"),
+  loadingBar: document.getElementById("loading-bar"),
+  tableRegion: document.getElementById("table-region"),
+  table: document.getElementById("registros-table"),
+  tbody: document.getElementById("registros-body"),
+  emptyState: document.getElementById("empty-state"),
+  emptyTitle: document.getElementById("empty-title"),
+  emptyDescription: document.getElementById("empty-description"),
+  liveStatus: document.getElementById("live-status"),
+};
+
+const state = {
+  records: [],
+  sortColumnIndex: 3,
+  sortDirection: "descending",
+  query: "",
+  timerId: null,
+  inFlight: false,
+};
+
+function setConnectionState(kind, label) {
+  elements.badge.dataset.state = kind;
+  elements.badgeText.textContent = label;
+}
+
+function setLoading(isLoading) {
+  state.inFlight = isLoading;
+  elements.loadingBar.hidden = !isLoading;
+  elements.refreshBtn.disabled = isLoading;
+}
+
+function showError(message) {
+  elements.errorMessage.textContent = message;
+  elements.errorBanner.hidden = false;
+}
+
+function clearError() {
+  elements.errorBanner.hidden = true;
+}
+
+function formatTimestamp(isoString) {
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) {
+    return { text: String(isoString ?? "—"), ms: 0, iso: "" };
+  }
+  return {
+    text: dateTimeFormatter.format(parsed),
+    ms: parsed.getTime(),
+    iso: parsed.toISOString(),
+  };
+}
+
+function createRecordRow(record) {
+  const tr = document.createElement("tr");
+  tr.dataset.id = String(record.id);
+
+  const thId = document.createElement("th");
+  thId.scope = "row";
+  thId.dataset.value = String(record.id);
+  thId.textContent = String(record.id);
+
+  const tdDispositivo = document.createElement("td");
+  tdDispositivo.dataset.value = record.dispositivo_id ?? "";
+  tdDispositivo.textContent = record.dispositivo_id ?? "";
+
+  const tdUsuario = document.createElement("td");
+  tdUsuario.dataset.value = record.usuario_sga ?? "";
+  tdUsuario.textContent = record.usuario_sga ?? "";
+
+  const ts = formatTimestamp(record.fecha_captura);
+  const tdHora = document.createElement("td");
+  tdHora.className = "cell-time";
+  tdHora.dataset.value = String(ts.ms);
+  const timeEl = document.createElement("time");
+  if (ts.iso) {
+    timeEl.dateTime = ts.iso;
+  }
+  timeEl.textContent = ts.text;
+  tdHora.appendChild(timeEl);
+
+  tr.append(thId, tdDispositivo, tdUsuario, tdHora);
+  return tr;
+}
+
+function getFilteredRecords() {
+  const q = state.query.trim().toLowerCase();
+  if (!q) {
+    return state.records;
+  }
+  return state.records.filter((row) => {
+    const idStr = String(row.id ?? "").toLowerCase();
+    const dispositivoStr = String(row.dispositivo_id ?? "").toLowerCase();
+    const usuarioStr = String(row.usuario_sga ?? "").toLowerCase();
+    return idStr.includes(q) || dispositivoStr.includes(q) || usuarioStr.includes(q);
+  });
+}
+
+function getSortValue(record, columnIndex) {
+  if (columnIndex === 0) return Number(record.id) || 0;
+  if (columnIndex === 1) return String(record.dispositivo_id ?? "");
+  if (columnIndex === 2) return String(record.usuario_sga ?? "");
+  return new Date(record.fecha_captura).getTime() || 0;
+}
+
+function compareRecords(a, b, columnIndex, type, direction) {
+  const factor = direction === "ascending" ? 1 : -1;
+  const valA = getSortValue(a, columnIndex);
+  const valB = getSortValue(b, columnIndex);
+  if (type === "number") {
+    return factor * (valA - valB);
+  }
+  return factor * collator.compare(valA, valB);
+}
+
+function sortExistingRows(columnIndex, type, direction) {
+  const rows = [...elements.tbody.rows];
+  const factor = direction === "ascending" ? 1 : -1;
+  const getValue = (row) => row.cells[columnIndex].dataset.value ?? row.cells[columnIndex].textContent.trim();
+
+  rows.sort((a, b) => {
+    const valA = getValue(a);
+    const valB = getValue(b);
+    if (type === "number") {
+      return factor * (Number(valA) - Number(valB));
+    }
+    return factor * collator.compare(valA, valB);
+  });
+
+  const applyOrder = () => {
+    for (const row of rows) {
+      if (typeof elements.tbody.moveBefore === "function") {
+        elements.tbody.moveBefore(row, null);
+      } else {
+        elements.tbody.appendChild(row);
+      }
+    }
+  };
+
+  if (typeof elements.table.startViewTransition === "function") {
+    elements.table.startViewTransition(applyOrder);
+  } else {
+    applyOrder();
+  }
+}
+
+function updateEmptyState(totalCount, visibleCount) {
+  const isEmpty = visibleCount === 0;
+  elements.emptyState.hidden = !isEmpty;
+  elements.tableRegion.hidden = isEmpty;
+
+  if (!isEmpty) {
+    return;
+  }
+
+  if (totalCount === 0) {
+    elements.emptyTitle.textContent = "Sin registros todavía";
+    elements.emptyDescription.textContent =
+      "La tabla public.registros está conectada, pero aún no tiene filas. Inserta un dato con registros_db.py o la API REST para verlo aquí.";
+  } else {
+    elements.emptyTitle.textContent = "Sin coincidencias";
+    elements.emptyDescription.textContent =
+      `Ningún registro coincide con «${state.query.trim()}». Prueba con otro término o limpia el buscador.`;
+  }
+}
+
+function renderRecords() {
+  const headers = elements.table.tHead.rows[0].cells;
+  const activeHeader = headers[state.sortColumnIndex];
+  const sortType = activeHeader?.dataset.type ?? "number";
+
+  const filtered = getFilteredRecords().slice().sort((a, b) =>
+    compareRecords(a, b, state.sortColumnIndex, sortType, state.sortDirection)
+  );
+
+  const fragment = document.createDocumentFragment();
+  for (const record of filtered) {
+    fragment.appendChild(createRecordRow(record));
+  }
+  elements.tbody.replaceChildren(fragment);
+
+  elements.statTotal.textContent = String(state.records.length);
+  elements.statVisible.textContent = String(filtered.length);
+  updateEmptyState(state.records.length, filtered.length);
+}
+
+function handleSort(button) {
+  const th = button.closest("th");
+  if (!th) return;
+
+  const isSameColumn = th.cellIndex === state.sortColumnIndex;
+  const nextDirection =
+    isSameColumn && th.getAttribute("aria-sort") === "ascending"
+      ? "descending"
+      : isSameColumn && th.getAttribute("aria-sort") === "descending"
+        ? "ascending"
+        : "ascending";
+
+  for (const header of elements.table.tHead.rows[0].cells) {
+    header.removeAttribute("aria-sort");
+  }
+  th.setAttribute("aria-sort", nextDirection);
+
+  state.sortColumnIndex = th.cellIndex;
+  state.sortDirection = nextDirection;
+
+  sortExistingRows(th.cellIndex, th.dataset.type ?? "text", nextDirection);
+
+  const label = button.textContent.trim();
+  const dirLabel = nextDirection === "ascending" ? "ascendente" : "descendente";
+  elements.liveStatus.textContent = `Ordenado por ${label}, ${dirLabel}, ${elements.tbody.rows.length} registros.`;
+}
+
+async function fetchRecords({ silent = false } = {}) {
+  if (state.inFlight) {
+    return;
+  }
+
+  setLoading(true);
+  if (!silent) {
+    setConnectionState("loading", "Actualizando…");
+  }
+
+  const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}?select=id,dispositivo_id,usuario_sga,fecha_captura&order=id.desc`;
+
+  try {
+    const response = await fetch(endpoint, {
+      method: "GET",
+      headers: {
+        apikey: SUPABASE_CONFIG.publishableKey,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      throw new Error(`Supabase respondió con HTTP ${response.status}.`);
+    }
+
+    const data = await response.json();
+    state.records = Array.isArray(data) ? data : [];
+
+    clearError();
+    renderRecords();
+    setConnectionState("ok", "Conectado");
+    elements.statUpdated.textContent = clockFormatter.format(new Date());
+  } catch (error) {
+    setConnectionState("error", "Sin conexión");
+    showError(
+      error instanceof Error
+        ? `Error al consultar Supabase: ${error.message}`
+        : "Error inesperado al consultar Supabase."
+    );
+  } finally {
+    setLoading(false);
+  }
+}
+
+function syncAutoRefresh() {
+  if (state.timerId !== null) {
+    window.clearInterval(state.timerId);
+    state.timerId = null;
+  }
+
+  if (elements.autoRefresh.checked) {
+    state.timerId = window.setInterval(() => {
+      if (!document.hidden) {
+        fetchRecords({ silent: true });
+      }
+    }, SUPABASE_CONFIG.autoRefreshMs);
+  }
+}
+
+function init() {
+  elements.table.addEventListener("command", (event) => {
+    if (event.command === "--sort" && event.source) {
+      handleSort(event.source);
+    }
+  });
+
+  // Fallback para navegadores sin soporte de invoker commands
+  if (!("commandForElement" in HTMLButtonElement.prototype)) {
+    for (const button of elements.table.tHead.querySelectorAll('button[command="--sort"]')) {
+      button.addEventListener("click", () => handleSort(button));
+    }
+  }
+
+  elements.searchInput.addEventListener("input", () => {
+    state.query = elements.searchInput.value;
+    renderRecords();
+  });
+
+  elements.refreshBtn.addEventListener("click", () => {
+    fetchRecords();
+  });
+
+  elements.autoRefresh.addEventListener("change", () => {
+    syncAutoRefresh();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && elements.autoRefresh.checked) {
+      fetchRecords({ silent: true });
+    }
+  });
+
+  syncAutoRefresh();
+  fetchRecords();
+}
+
+init();

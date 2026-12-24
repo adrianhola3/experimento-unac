@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0e3568">
+    <meta
+      name="description"
+      content="Visualizador en tiempo real de la tabla public.registros alojada en Supabase, con la identidad visual de la Universidad Nacional del Callao (UNAC)."
+    >
+    <title>Registros UNAC | Panel de Base de Datos</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <a class="skip-link visually-hidden" href="#main-heading">Saltar al contenido principal</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <svg
+            class="brand-mark"
+            width="44"
+            height="44"
+            viewBox="0 0 44 44"
+            role="img"
+            aria-label="Emblema institucional geométrico estilo UNAC"
+          >
+            <path
+              d="M22 3L38 9.2V22.8C38 32.1 31.2 38.4 22 41C12.8 38.4 6 32.1 6 22.8V9.2L22 3Z"
+              fill="#0c3b6f"
+              stroke="#c5a047"
+              stroke-width="2"
+            />
+            <path
+              d="M11 19C14.2 16.4 17.8 16.4 22 19C26.2 16.4 29.8 16.4 33 19"
+              fill="none"
+              stroke="#3c98dc"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+            <path
+              d="M11.5 24.5C14.5 22.2 18 22.2 22 24.5C26 22.2 29.5 22.2 32.5 24.5"
+              fill="none"
+              stroke="#edf3fb"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
+            <path
+              d="M15 30.5H29"
+              stroke="#c5a047"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+            <circle cx="22" cy="12" r="2.2" fill="#c5a047" />
+          </svg>
+          <div class="brand-copy">
+            <span class="brand-kicker">Universidad Nacional del Callao</span>
+            <strong class="brand-title">Experimento · Supabase</strong>
+          </div>
+        </div>
+
+        <div class="header-meta" aria-label="Estado de conexión">
+          <span class="connection-badge" id="connection-badge" data-state="loading">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="connection-text">Conectando…</span>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <div class="container">
+        <section class="intro-row" aria-labelledby="main-heading">
+          <div class="intro-copy">
+            <h1 id="main-heading" tabindex="-1">Registros almacenados</h1>
+            <p class="intro-lead">
+              Consulta en vivo de la tabla <code>public.registros</code> con ordenamiento por columna, búsqueda instantánea y actualización automática desde Supabase.
+            </p>
+          </div>
+
+          <dl class="summary-strip" aria-label="Resumen de datos">
+            <div class="summary-item">
+              <dt>Total</dt>
+              <dd id="stat-total" class="stat-value">0</dd>
+            </div>
+            <div class="summary-item">
+              <dt>Mostrando</dt>
+              <dd id="stat-visible" class="stat-value">0</dd>
+            </div>
+            <div class="summary-item">
+              <dt>Última lectura</dt>
+              <dd id="stat-updated" class="stat-time">—</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="toolbar" aria-label="Controles de consulta">
+          <div class="search-field">
+            <label for="search-input">Buscar registro</label>
+            <div class="search-input-wrap">
+              <svg
+                class="icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                id="search-input"
+                type="search"
+                placeholder="Filtrar por ID, dispositivo o usuario…"
+                autocomplete="off"
+              >
+            </div>
+          </div>
+
+          <div class="toolbar-actions">
+            <label class="toggle-control" for="auto-refresh">
+              <input id="auto-refresh" type="checkbox" checked>
+              <span>Auto-actualizar (10&nbsp;s)</span>
+            </label>
+
+            <button id="refresh-btn" class="btn-primary" type="button">
+              <svg
+                class="icon"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                <path d="M16 16h5v5" />
+              </svg>
+              <span>Actualizar</span>
+            </button>
+          </div>
+        </section>
+
+        <div id="error-banner" class="alert-banner" role="alert" hidden>
+          <svg
+            class="icon"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 8v4" />
+            <path d="M12 16h.01" />
+          </svg>
+          <span id="error-message">No se pudieron cargar los registros.</span>
+        </div>
+
+        <section class="data-surface">
+          <div id="loading-bar" class="loading-bar" aria-hidden="true" hidden></div>
+
+          <div
+            tabindex="0"
+            role="region"
+            aria-labelledby="registros-caption"
+            class="table-wrapper"
+            id="table-region"
+          >
+            <table id="registros-table" class="data-table">
+              <caption id="registros-caption" class="visually-hidden">
+                Lista de registros de la tabla public.registros con identificador, dispositivo, usuario SGA y fecha de captura.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col" data-type="number" class="col-id">
+                    <button
+                      type="button"
+                      commandfor="registros-table"
+                      command="--sort"
+                      aria-description="Ordenable"
+                    >
+                      <span>ID</span>
+                      <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path class="arrow-up" d="m7 10 5-5 5 5" />
+                        <path class="arrow-down" d="m7 14 5 5 5-5" />
+                      </svg>
+                    </button>
+                  </th>
+                  <th scope="col" data-type="text">
+                    <button
+                      type="button"
+                      commandfor="registros-table"
+                      command="--sort"
+                      aria-description="Ordenable"
+                    >
+                      <span>Dispositivo</span>
+                      <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path class="arrow-up" d="m7 10 5-5 5 5" />
+                        <path class="arrow-down" d="m7 14 5 5 5-5" />
+                      </svg>
+                    </button>
+                  </th>
+                  <th scope="col" data-type="text">
+                    <button
+                      type="button"
+                      commandfor="registros-table"
+                      command="--sort"
+                      aria-description="Ordenable"
+                    >
+                      <span>Usuario SGA</span>
+                      <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path class="arrow-up" d="m7 10 5-5 5 5" />
+                        <path class="arrow-down" d="m7 14 5 5 5-5" />
+                      </svg>
+                    </button>
+                  </th>
+                  <th scope="col" data-type="number" aria-sort="descending" class="col-time">
+                    <button
+                      type="button"
+                      commandfor="registros-table"
+                      command="--sort"
+                      aria-description="Ordenable"
+                    >
+                      <span>Fecha de captura</span>
+                      <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path class="arrow-up" d="m7 10 5-5 5 5" />
+                        <path class="arrow-down" d="m7 14 5 5 5-5" />
+                      </svg>
+                    </button>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="registros-body"></tbody>
+            </table>
+          </div>
+
+          <div id="empty-state" class="empty-state" hidden>
+            <svg
+              class="empty-icon"
+              width="32"
+              height="32"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <ellipse cx="12" cy="5" rx="9" ry="3" />
+              <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+              <path d="M3 12a9 3 0 0 0 18 0" />
+            </svg>
+            <h2 id="empty-title">Sin registros todavía</h2>
+            <p id="empty-description">
+              La tabla <code>public.registros</code> está conectada, pero aún no tiene filas. Inserta un dato con <code>registros_db.py</code> o la API REST para verlo aquí.
+            </p>
+          </div>
+        </section>
+
+        <div id="live-status" class="visually-hidden" role="status" aria-live="polite"></div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>Proyecto <strong>Experimento</strong> · Base de datos en Supabase (<code>rfllxksunrefbleynaum</code>)</span>
+        <span>Paleta institucional basada en <strong>unac.edu.pe</strong></span>
+      </div>
+    </footer>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>
