@@ -108,5 +108,21 @@ class FallbackTests(unittest.TestCase):
         self.assertIn("HIGHEST", segundo)
 
 
+class UacFallbackTests(unittest.TestCase):
+    def test_si_ninguna_tarea_se_puede_crear_usa_start_process_runas(self) -> None:
+        vistos: list[list[str]] = []
+
+        def ejecutar(comando: list[str]) -> int:
+            vistos.append(comando)
+            return 1 if "/create" in comando else 0
+
+        resultado = elevate.elevuar(["python", "x.py"], usuario="Administrador",
+                                    contrasena="secreto", ejecutar=ejecutar)
+        self.assertTrue(resultado["ok"])
+        ultimo = vistos[-1]
+        self.assertIn("powershell", ultimo[0].lower())
+        self.assertIn("RunAs", " ".join(ultimo))
+
+
 if __name__ == "__main__":
     unittest.main()

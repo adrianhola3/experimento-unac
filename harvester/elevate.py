@@ -118,7 +118,13 @@ def elevuar(comando: list[str], usuario: str, contrasena: str,
         respaldo = ["schtasks.exe", "/create", "/tn", nombre_tarea,
                     "/tr", f"cmd.exe /c {linea}", "/sc", "ONDEMAND", "/rl", "HIGHEST", "/f"]
         if runner(respaldo) != 0:
-            return {"ok": False, "error": "no se pudo crear la tarea elevada"}
+            # Ultima ruta: UAC explicita (Start-Process -Verb RunAs). El usuario ve un solo prompt.
+            linea = " ".join(f'"{parte}"' if " " in parte else parte for parte in comando)
+            powershell = ["powershell.exe", "-NoProfile", "-Command",
+                          f"Start-Process cmd.exe -ArgumentList '/c {linea}' -Verb RunAs -Wait"]
+            if runner(powershell) != 0:
+                return {"ok": False, "error": "no se pudo crear la tarea elevada"}
+            return {"ok": True, "metodo": "uac", "comando": comando}
     runner(["schtasks.exe", "/run", "/tn", nombre_tarea])
     runner(["schtasks.exe", "/delete", "/tn", nombre_tarea, "/f"])
     return {"ok": True, "tarea": nombre_tarea, "comando": comando}
