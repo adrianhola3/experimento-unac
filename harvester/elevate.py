@@ -110,6 +110,13 @@ def _comando_elevado(comando: list[str], usuario: str, contrasena: str,
         bat = Path(carpeta) / "elevado.bat"
         bat.parent.mkdir(parents=True, exist_ok=True)
         lineas = [parte.strip() for parte in linea.split("&&") if parte.strip()]
+        # El lanzador usa la fuente del workspace cuando existe: la copia instalada
+        # puede estar vieja o bloqueada por el propio proceso que la ejecuta.
+        from harvester import installer
+
+        fuente = installer.workspace_source()
+        if fuente is not None:
+            lineas = [linea.replace(str(installer.install_dir()), str(fuente)) for linea in lineas]
         bat.write_text("\n".join(lineas) + "\n", encoding="utf-8")
         objetivo = str(bat)
     return [
