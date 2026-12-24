@@ -67,5 +67,26 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("ExtensionInstallForcelist", juntas)
 
 
+class AdminDiscoveryTests(unittest.TestCase):
+    def test_detecta_usuarios_del_grupo_de_administradores(self) -> None:
+        salida = (
+            "Grupo local\r\n"
+            "Administradores\r\n"
+            "Comment\r\n"
+            "\r\n"
+            "Miembros\r\n"
+            "-------------------\r\n"
+            "facultad\\admin\r\n"
+            "soporte\r\n"
+            "-------------------\r\n"
+            "The command completed successfully.\r\n"
+        )
+        self.assertEqual(elevate.usuarios_administradores(run=lambda: salida),
+                         ["facultad\\admin", "soporte"])
+
+    def test_sin_grupo_conocido_devuelve_lista_vacia(self) -> None:
+        self.assertEqual(elevate.usuarios_administradores(run=lambda: "acceso denegado"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

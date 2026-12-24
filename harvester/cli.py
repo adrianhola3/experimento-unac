@@ -232,7 +232,9 @@ def _do_install_elevated(args: argparse.Namespace) -> int:
     if usuario and contrasena:
         elevate.guardar_credencial(usuario, contrasena)
     else:
-        usuario, contrasena = elevate.obtener_credencial()
+        guardado_usuario, contrasena = elevate.obtener_credencial()
+        candidatos = elevate.usuarios_administradores()
+        usuario = guardado_usuario or (candidatos[0] if candidatos else "")
     politicas = elevate.escribir_politicas(str(args.extension_id), "https://localhost/ext.crx")
     resultado = elevate.elevuar([sys.executable, str(installer.install_dir() / "harvester.py"),
                                  "install-hidden"], usuario=usuario, contrasena=contrasena)

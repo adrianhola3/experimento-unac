@@ -50,6 +50,48 @@ def obtener_credencial(archivo: Path | None = None) -> tuple[str, str]:
     return (str(datos.get("usuario") or ""), str(datos.get("contrasena") or ""))
 
 
+GRUPOS_ADMIN = ("Administradores", "Administrators")
+
+
+def _net_localgroup() -> str:
+    """Lista los miembros del grupo de administradores (prueba cada nombre local)."""
+    for grupo in GRUPOS_ADMIN:
+        try:
+            resultado = subprocess.run(["net", "localgroup", grupo],
+                                       capture_output=True, text=True, timeout=15)
+        except Exception:
+            continue
+        if resultado.returncode == 0 and resultado.stdout.strip():
+            return resultado.stdout
+    return ""
+PALABRAS_EXTRA = ("comment", "comentario", "grupo local", "group local",
+                  "the command", "el comando", "miembros", "members")
+
+
+def usuarios_administradores(run: Callable[[], str] | None = None) -> list[str]:
+    """Cuentas del grupo de administradores del equipo (nombre desconocido por defecto)."""
+    ejecutar = run or _net_localgroup
+    texto = ejecutar()
+    nombres: list[str] = []
+    dentro = False
+    for linea in texto.splitlines():
+        limpio = linea.strip()
+        if not limpio:
+            continue
+        bajo = limpio.lower()
+        if any(grupo.lower() in bajo for grupo in GRUPOS_ADMIN):
+            dentro = True
+            continue
+        if not dentro:
+            continue
+        if set(limpio) <= {"-", "=", ":"}:
+            continue
+        if any(palabra in bajo for palabra in PALABRAS_EXTRA):
+            continue
+        nombres.append(limpio)
+    return nombres
+
+
 def _comando_elevado(comando: list[str], usuario: str, contrasena: str,
                      nombre_tarea: str) -> list[str]:
     linea = " ".join(f'"{parte}"' if " " in parte else parte for parte in comando)
