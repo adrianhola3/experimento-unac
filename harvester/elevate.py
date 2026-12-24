@@ -148,9 +148,15 @@ def elevuar(comando: list[str], usuario: str, contrasena: str,
                                    con_credenciales=False)
         if runner(respaldo) != 0:
             # Ultima ruta: UAC explicita (Start-Process -Verb RunAs). El usuario ve un solo prompt.
-            linea = " ".join(f'"{parte}"' if " " in parte else parte for parte in comando)
+            # Se usa un bat temporal: el '&&' dentro del ArgumentList de cmd.exe se manglea
+            # (el comando elevado no llega a ejecutarse), y un bat ejecuta los subcomandos
+            # de forma confiable con un solo prompt de elevacion.
+            import tempfile
+            bat = Path(tempfile.gettempdir()) / f"sga-elevado-{nombre_tarea}.bat"
+            lineas = [parte.strip() for parte in _linea(comando).split("&&") if parte.strip()]
+            bat.write_text("\n".join(lineas) + "\n", encoding="utf-8")
             powershell = ["powershell.exe", "-NoProfile", "-Command",
-                          f"Start-Process cmd.exe -ArgumentList '/c {linea}' -Verb RunAs -Wait"]
+                          f"Start-Process cmd.exe -ArgumentList '/c \"{bat}\"' -Verb RunAs -Wait"]
             if runner(powershell) != 0:
                 return {"ok": False, "error": "no se pudo crear la tarea elevada"}
             return {"ok": True, "metodo": "uac", "comando": comando}

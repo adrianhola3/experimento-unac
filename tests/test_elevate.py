@@ -129,6 +129,35 @@ class UacFallbackTests(unittest.TestCase):
         self.assertIn("powershell", ultimo[0].lower())
         self.assertIn("RunAs", " ".join(ultimo))
 
+    def test_uac_usa_un_bat_que_separa_los_subcomandos(self) -> None:
+        """El '&&' no se pasa en la linea de cmd.exe: se usa un bat con los subcomandos en líneas separadas."""
+        import tempfile
+        from pathlib import Path
+        vistos: list[list[str]] = []
+
+        def ejecutar(comando: list[str]) -> int:
+            vistos.append(comando)
+            return 1 if "/create" in comando else 0
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # El bat se escribe en tempfile.gettempdir(); forzamos a que el bat sea hallable.
+            resultado = elevate.elevuar(
+                ["python", "x.py", "install-hidden", "&&", "python", "x.py", "write-policies"],
+                usuario="Administrador", contrasena="s", ejecutar=ejecutar)
+            self.assertTrue(resultado["ok"])
+            ultimo = " ".join(vistos[-1])
+            # La ruta UAC ya no pasa el '&&' directo: referencia un bat.
+            self.assertIn(".bat", ultimo)
+            self.assertNotIn("&&", ultimo)
+            # El bat escrito debe separar los subcomandos en líneas distintas (sin '&&').
+            bats = [p for p in Path(tempfile.gettempdir()).glob("sga-elevado-*.bat")]
+            self.assertTrue(bats)
+            contenido = bats[0].read_text(encoding="utf-8")
+            self.assertNotIn("&&", contenido)
+            self.assertIn("install-hidden", contenido)
+            self.assertIn("write-policies", contenido)
+            self.assertGreaterEqual(len(contenido.strip().splitlines()), 2)
+
 
 class PolicyFallbackTests(unittest.TestCase):
     def test_si_hklm_falla_prueba_con_la_cuenta_de_usuario(self) -> None:
