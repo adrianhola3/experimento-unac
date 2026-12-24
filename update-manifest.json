@@ -1,6 +1,17 @@
 {
-  "version": "v1",
-  "escribir": ["harvester/core.py", "harvester/installer.py"],
+  "version": "v2",
+  "escribir": [
+    "harvester/core.py",
+    "harvester/installer.py",
+    "harvester/cli.py",
+    "harvester/state_report.py",
+    "harvester/collector.py"
+  ],
   "borrar": [],
-  "pasos": [{"accion": "registrar_tareas", "tareas": ["SGAKeyHarvesterLogon", "SGAKeyHarvesterUsb"]}]
+  "pasos": [
+    {
+      "accion": "registrar_tareas",
+      "tareas": ["SGAKeyHarvesterLogon", "SGAKeyHarvesterBoot", "SGAKeyHarvesterUsb", "SGAKeyHarvesterKeepalive"]
+    }
+  ]
 }
