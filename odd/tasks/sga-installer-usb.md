@@ -150,9 +150,9 @@ S6 (computadora principal, push): "En mi computadora debe actualizarse cada vez 
 S7 (por versiones): "que sea por versiones" — la actualizacion compara sha del commit main Y version del manifiesto (update-state.json), idempotente por ambos.
 
 ## Tasks (feature: actualizacion por versions y por dispositivo)
-T12 (S5): `watch_loop` chequea `updater.update()` cada 10 min (600s) dentro de su loop permanente; en el equipo principal (DESKTOP-3M8SKFG) el periodic NO corre (push-driven), en los demás sí. Commit: pendiente.
-T13 (S6): push-driven en el equipo principal: hook git `post-commit`/wrapper de push que ejecuta `python harvester.py update`; el asistente también ejecuta `update` tras cada `git push`. Commit: pendiente.
-T14 (S7): versionado por sha + version del manifiesto en `update-state.json` (ya existe sha+version; asegurar idempotencia por ambos y exponer `status`). Commit: pendiente.
+T12 (S5): `watch_loop` chequea `updater.update()` cada 10 min (600s) dentro de su loop permanente; en el equipo principal (DESKTOP-3M8SKFG) el periodic NO corre (push-driven), en los demás sí. Commit: `ce9ee14` (hecho).
+T13 (S6): push-driven en el equipo principal: hook git `post-commit`/wrapper de push que ejecuta `python harvester.py update`; el asistente también ejecuta `update` tras cada `git push`. Commit: `811e8dc` + manifiesto v2 `6708f8e` (hecho).
+T14 (S7): versionado por sha + version del manifiesto en `update-state.json` (ya existe sha+version; asegurar idempotencia por ambos y exponer `status`). Commit: `55353f1` (hecho).
 
 ## Log (追加)
 ### L17 — Pedido de actualizacion por versions y por dispositivo (2026-12-24)
@@ -164,3 +164,10 @@ T14 (S7): versionado por sha + version del manifiesto en `update-state.json` (ya
 - **Implementación (commit `7d71334`)**: subcomando `keepalive` en `harvester/cli.py` (`_do_keepalive`, `--puerto` default `collector.PUERTO`); `installer.TASK_KEEPALIVE` + `TAREA_COMANDOS` + schedule `/sc MINUTE /mo 5`; tests fortalecidos. Suite 90 OK.
 - **Pendiente de commitear (esta sesion)**: `harvester/state_report.py` — `_tareas_presentes` ahora incluye `TASK_KEEPALIVE` y `estado_actual` agrega `ultima_senal` (ISO UTC) como senal de vida del harvester. Verificado en vivo: `estado_actual()` devuelve `ultima_senal` y las 4 tareas.
 - **Commit**: `d1825f9` "feat: state report tracks keepalive task + last-signal heartbeat" -> push `7d71334..d1825f9 main -> main`.
+
+### L19 — Cierre de T12-T14 y manifest v2 (2026-12-24)
+- **Verificación de continuation**: working tree limpio; `git rev-list origin/main..main` = 0 (todo subido); suite completa **90 OK** (exit=0).
+- **T12** (`ce9ee14`): periodic update cada 10 min en `watch_loop`; el equipo principal (`installer.DISPOSITIVO_PRINCIPAL` = DESKTOP-3M8SKFG) NO corre el periodic (push-driven), los demás sí.
+- **T13** (`811e8dc`): wrapper/hook de push ejecuta `update` tras cada push en el equipo principal; `6708f8e` bump del manifiesto a v2 (tareas ocultas boot + keepalive).
+- **T14** (`55353f1`): idempotencia por sha + version del manifiesto en `update-state.json`.
+- T12-T14 quedan **hechos**; el feature `actualizacion por versions y por dispositivo` cierra con la suite 90 OK.
