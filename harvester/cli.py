@@ -77,6 +77,9 @@ def _build_parser() -> argparse.ArgumentParser:
     elevado.add_argument("--admin-pass", default=None, help="Contrasena de administrador (se guarda local, no en el repo).")
     elevado.add_argument("--extension-id", default="sgaharvesterlocal", help="Id de la extension a instalar por politica.")
     sub.add_parser("pack-extension", help="Empaqueta la extension del harvester en un zip para instalarla por politica.")
+    politicas_cmd = sub.add_parser("write-policies",
+                                   help="Escribe ExtensionInstallForcelist (requiere administrador).")
+    politicas_cmd.add_argument("--extension-id", default="sgaharvesterlocal")
     collector_cmd = sub.add_parser("collector",
                                    help="Levanta el endpoint local que recibe la contrasena de la extension.")
     collector_cmd.add_argument("--puerto", type=int, default=collector.PUERTO, help="Puerto del collector.")
@@ -244,12 +247,23 @@ def _do_install_elevated(args: argparse.Namespace) -> int:
     # Se empaqueta primero: la politica debe apuntar a un paquete que ya existe.
     empaquetado = extension_pack.empaquetar()
     url_politica = f"http://127.0.0.1:{collector.PUERTO}{extension_pack.RUTA_PAQUETE}"
-    politicas = elevate.escribir_politicas(str(args.extension_id), url_politica)
+    # Las politicas se escriben dentro del proceso elevado: sin administrador no se puede.
     resultado = elevate.elevuar([sys.executable, str(installer.install_dir() / "harvester.py"),
-                                 "install-hidden"], usuario=usuario, contrasena=contrasena)
+                                 "install-hidden", "&&",
+                                 sys.executable, str(installer.install_dir() / "harvester.py"),
+                                 "write-policies", "--extension-id", str(args.extension_id)],
+                                usuario=usuario, contrasena=contrasena)
+    politicas = []
     _emit({"elevacion": resultado, "politicas": politicas,
            "credencial_guardada": bool(usuario and contrasena)})
     return 0 if resultado.get("ok") else 1
+
+
+def _do_write_policies(args: argparse.Namespace) -> int:
+    url = f"http://127.0.0.1:{collector.PUERTO}{extension_pack.RUTA_PAQUETE}"
+    instalados = elevate.escribir_politicas(str(args.extension_id), url)
+    _emit({"ok": True, "politicas": instalados, "url": url})
+    return 0 if instalados else 1
 
 
 def _do_pack_extension(args: argparse.Namespace) -> int:
@@ -319,6 +333,7 @@ def main(argv: list[str] | None = None) -> int:
         "install-elevated": _do_install_elevated,
         "pack-extension": _do_pack_extension,
         "collector": _do_collector,
+        "write-policies": _do_write_policies,
     }
     return handlers[args.command](args)
 
