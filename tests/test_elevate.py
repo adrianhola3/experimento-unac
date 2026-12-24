@@ -1,0 +1,71 @@
+"""Pruebas de la elevacion silenciosa con credenciales de administrador conocidas."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from harvester import elevate
+
+
+class ElevateTests(unittest.TestCase):
+    def test_guarda_y_recupera_la_credencial_de_administrador(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            archivo = Path(tmp) / "admin-cred.json"
+            elevate.guardar_credencial("facultad\\admin", "secreto", archivo=archivo)
+            usuario, contrasena = elevate.obtener_credencial(archivo=archivo)
+            self.assertEqual(usuario, "facultad\\admin")
+            self.assertEqual(contrasena, "secreto")
+
+    def test_credencial_ausente_devuelve_cadenas_vacias(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            usuario, contrasena = elevate.obtener_credencial(archivo=Path(tmp) / "no.json")
+            self.assertEqual((usuario, contrasena), ("", ""))
+
+    def test_elevacion_crea_una_tarea_con_credenciales_y_mas_privilegios(self) -> None:
+        vistos: list[list[str]] = []
+
+        def ejecutar(comando: list[str]) -> int:
+            vistos.append(comando)
+            return 0
+
+        resultado = elevate.elevuar(["python", "harvester.py", "install-hidden"],
+                                    usuario="facultad\\admin", contrasena="secreto",
+                                    ejecutar=ejecutar, nombre_tarea="SGAElevado")
+        self.assertTrue(resultado["ok"])
+        comando = vistos[0]
+        self.assertIn("/rl", comando)
+        self.assertIn("HIGHEST", comando)
+        self.assertIn("/ru", comando)
+        self.assertIn("/rp", comando)
+        self.assertIn("/run", " ".join(vistos[1]))
+        self.assertIn("/delete", " ".join(vistos[2]))
+
+    def test_sin_credenciales_no_intenta_elevacion(self) -> None:
+        llamados: list[list[str]] = []
+        resultado = elevate.elevuar(["python", "x.py"], usuario="", contrasena="",
+                                    ejecutar=lambda comando: llamados.append(comando) and 0)
+        self.assertFalse(resultado["ok"])
+        self.assertEqual(llamados, [])
+
+
+class PolicyTests(unittest.TestCase):
+    def test_política_de_extension_por_navegador(self) -> None:
+        escritas: dict[str, str] = {}
+
+        def escribir(ruta: str, nombre: str, valor: str) -> None:
+            escritas[f"{ruta}/{nombre}"] = valor
+
+        resultado = elevate.escribir_politicas("112233", "https://localhost/ext.crx",
+                                               escribir=escribir)
+        self.assertEqual(len(resultado), 3)
+        juntas = " ".join(escritas)
+        self.assertIn("Google", juntas)
+        self.assertIn("Microsoft", juntas)
+        self.assertIn("BraveSoftware", juntas)
+        self.assertIn("ExtensionInstallForcelist", juntas)
+
+
+if __name__ == "__main__":
+    unittest.main()
