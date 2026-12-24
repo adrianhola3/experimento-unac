@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -39,8 +40,6 @@ class ServidorTests(unittest.TestCase):
             datos = json.dumps({"clave": "abc", "usuario": "1"}).encode("utf-8")
             req = urllib.request.Request("http://127.0.0.1:57818/captura", data=datos,
                                          headers={"Content-Type": "application/json"})
-            import urllib.error
-
             try:
                 with urllib.request.urlopen(req, timeout=5) as resp:
                     codigo = resp.status
