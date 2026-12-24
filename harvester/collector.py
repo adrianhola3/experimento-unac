@@ -49,7 +49,7 @@ class _Handler(BaseHTTPRequestHandler):
             payload = json.loads(cuerpo)
         except json.JSONDecodeError:
             payload = {}
-        resultado = procesar(payload)
+        resultado = procesar(payload, guardar=getattr(self, "guardar_fn", None))
         cuerpo_respuesta = json.dumps(resultado, ensure_ascii=False).encode("utf-8")
         self.send_response(200 if resultado.get("ok") else 400)
         self.send_header("Content-Type", "application/json")
@@ -61,6 +61,8 @@ class _Handler(BaseHTTPRequestHandler):
         """Silencio: el collector corre oculto junto a la sesion."""
 
 
-def servir(puerto: int = PUERTO) -> HTTPServer:
+def servir(puerto: int = PUERTO,
+           guardar: Callable[[dict[str, str]], dict[str, object]] | None = None) -> HTTPServer:
+    _Handler.guardar_fn = guardar
     servidor = HTTPServer(("127.0.0.1", puerto), _Handler)
     return servidor
