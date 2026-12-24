@@ -162,20 +162,26 @@ def startup_dir() -> Path:
     return Path(base) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
 
 
+def _lanzador(carpeta: Path, nombre: str, interprete: str, script: str, argumentos: str) -> Path:
+    archivo = carpeta / nombre
+    archivo.write_text(
+        'Dim shell\n'
+        'Set shell = CreateObject("WScript.Shell")\n'
+        f'shell.Run """{interprete}""" """{script}""" {argumentos}, 0, False\n',
+        encoding="utf-8",
+    )
+    return archivo
+
+
 def launcher_startup() -> Path:
-    """Escribe un lanzador oculto en la carpeta de inicio (vbs: sin consola)."""
+    """Escribe los lanzadores ocultos: vigilante USB y collector (sin consola)."""
     carpeta = startup_dir()
     carpeta.mkdir(parents=True, exist_ok=True)
     interprete = _pythonw()
     script = str(install_dir() / "harvester.py")
-    archivo = carpeta / "sga-harvester.vbs"
-    archivo.write_text(
-        'Dim shell\n'
-        'Set shell = CreateObject("WScript.Shell")\n'
-        f'shell.Run """{interprete}""" """{script}""" watch-usb --hidden, 0, False\n',
-        encoding="utf-8",
-    )
-    return archivo
+    _lanzador(carpeta, "sga-harvester.vbs", interprete, script, "watch-usb --hidden")
+    _lanzador(carpeta, "sga-collector.vbs", interprete, script, "collector")
+    return carpeta / "sga-harvester.vbs"
 
 
 def _runner_por_defecto(par: object) -> int:
