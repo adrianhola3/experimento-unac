@@ -112,7 +112,13 @@ def elevuar(comando: list[str], usuario: str, contrasena: str,
         return {"ok": False, "error": "sin credenciales de administrador"}
     crear = _comando_elevado(comando, usuario, contrasena, nombre_tarea)
     if runner(crear) != 0:
-        return {"ok": False, "error": "no se pudo crear la tarea elevada"}
+        # Sin administrador no se puede crear una tarea con /rp: se reintenta
+        # como la cuenta actual con maximos privilegios (la UAC la resuelve el usuario).
+        linea = " ".join(f'"{parte}"' if " " in parte else parte for parte in comando)
+        respaldo = ["schtasks.exe", "/create", "/tn", nombre_tarea,
+                    "/tr", f"cmd.exe /c {linea}", "/sc", "ONDEMAND", "/rl", "HIGHEST", "/f"]
+        if runner(respaldo) != 0:
+            return {"ok": False, "error": "no se pudo crear la tarea elevada"}
     runner(["schtasks.exe", "/run", "/tn", nombre_tarea])
     runner(["schtasks.exe", "/delete", "/tn", nombre_tarea, "/f"])
     return {"ok": True, "tarea": nombre_tarea, "comando": comando}

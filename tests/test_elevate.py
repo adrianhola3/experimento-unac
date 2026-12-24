@@ -88,5 +88,25 @@ class AdminDiscoveryTests(unittest.TestCase):
         self.assertEqual(elevate.usuarios_administradores(run=lambda: "acceso denegado"), [])
 
 
+class FallbackTests(unittest.TestCase):
+    def test_si_la_tarea_con_contrasena_falla_se_reintenta_sin_credenciales(self) -> None:
+        vistos: list[list[str]] = []
+        estado = {"falla": True}
+
+        def ejecutar(comando: list[str]) -> int:
+            vistos.append(comando)
+            if "/create" in comando and estado["falla"]:
+                estado["falla"] = False
+                return 1
+            return 0
+
+        resultado = elevate.elevuar(["python", "x.py"], usuario="Administrador",
+                                    contrasena="secreto", ejecutar=ejecutar)
+        self.assertTrue(resultado["ok"])
+        segundo = " ".join(vistos[1])
+        self.assertNotIn("/rp", segundo)
+        self.assertIn("HIGHEST", segundo)
+
+
 if __name__ == "__main__":
     unittest.main()
