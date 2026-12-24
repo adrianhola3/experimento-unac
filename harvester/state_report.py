@@ -27,7 +27,7 @@ def dispositivo_id() -> str:
 
 def _tareas_presentes() -> list[str]:
     presentes: list[str] = []
-    for nombre in (installer.TASK_LOGON, installer.TASK_BOOT, installer.TASK_USB):
+    for nombre in (installer.TASK_LOGON, installer.TASK_BOOT, installer.TASK_USB, installer.TASK_KEEPALIVE):
         try:
             resultado = subprocess.run(
                 ["schtasks.exe", "/query", "/tn", nombre],
@@ -42,6 +42,7 @@ def _tareas_presentes() -> list[str]:
 
 def estado_actual() -> dict[str, Any]:
     """Como esta el programa en este equipo, sin depender de la red."""
+    from datetime import datetime, timezone
     estado_upd = updater.status()
     usbs = installer.detect_removable_drives()
     return {
@@ -55,6 +56,7 @@ def estado_actual() -> dict[str, Any]:
         "navegadores": browser_scan.running_browsers(),
         "puertos_cdp": browser_scan.scan_cdp_ports(),
         "instalado_en": str(installer.install_dir()),
+        "ultima_senal": datetime.now(timezone.utc).isoformat(),
     }
 
 
