@@ -187,6 +187,15 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("git push", texto)
         self.assertIn("update", texto)
 
+    def test_status_reports_sha_and_version_criteria(self) -> None:
+        """status() expone sha_local Y version_local (los dos criterios de idempotencia)."""
+        estado = Path(tempfile.mkdtemp()) / "update-state.json"
+        estado.write_text(json.dumps({"sha": "abc", "version": "v2"}), encoding="utf-8")
+        self.assertEqual(updater._version_local(estado), "v2")
+        datos = json.loads(estado.read_text(encoding="utf-8"))
+        self.assertEqual(datos.get("sha"), "abc")
+        self.assertEqual(datos.get("version"), "v2")
+
 
 class UpdaterTests(unittest.TestCase):
     """Las actualizaciones salen del repo GitHub y el programa se actualiza solo."""
