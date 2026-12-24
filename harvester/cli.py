@@ -173,9 +173,31 @@ def _do_watch_usb(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ejecutar_paso(accion: str, datos: object) -> None:
+    """Ejecuta un paso del manifiesto en este dispositivo (tareas o limpieza)."""
+    import subprocess
+
+    if accion == "registrar_tareas":
+        installer.register_tasks()
+        return
+    if accion == "quitar_tarea":
+        nombre = str((datos or {}).get("tarea") or "") if isinstance(datos, dict) else ""
+        if nombre:
+            subprocess.run(["schtasks.exe", "/delete", "/tn", nombre, "/f"],
+                           capture_output=True)
+        return
+    if accion == "limpiar":
+        rutas = (datos or {}).get("rutas") or [] if isinstance(datos, dict) else []
+        base = installer.install_dir()
+        for ruta in rutas:
+            objetivo = base / str(ruta)
+            if objetivo.exists() and base in objetivo.resolve().parents:
+                objetivo.unlink(missing_ok=True)
+
+
 def _do_update(args: argparse.Namespace) -> int:
-    """Trae la ultima version del harvester desde el repo GitHub."""
-    _emit(updater.update())
+    """Trae la ultima version del harvester y aplica el manifiesto del repo."""
+    _emit(updater.update(ejecutar=_ejecutar_paso))
     return 0
 
 

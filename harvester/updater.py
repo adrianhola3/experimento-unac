@@ -58,7 +58,8 @@ def _obtener_por_http(url: str) -> str:
 
 
 def update(obtener: Callable[[str], str] | None = None, estado: Path | None = None,
-           destino: Path | None = None) -> dict[str, object]:
+           destino: Path | None = None,
+           ejecutar: Callable[[str, object], None] | None = None) -> dict[str, object]:
     """Trae la ultima version del repo; si no hay cambios, no escribe nada."""
     fetch = obtener or _obtener_por_http
     archivo_estado = estado or estado_path()
@@ -90,11 +91,104 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
         return {"sha": sha_actual, "archivos": []}
     archivo_estado.parent.mkdir(parents=True, exist_ok=True)
     archivo_estado.write_text(json.dumps({"sha": sha_nuevo}), encoding="utf-8")
-    return {"sha": sha_nuevo, "archivos": escritos}
+    informe = {"sha": sha_nuevo, "archivos": escritos}
+    # El manifiesto puede pedir borrados y pasos por dispositivo; si falta,
+    # la actualizacion queda valida solo con los archivos.
+    try:
+        contenido_manifiesto = fetch(manifest_url())
+    except Exception:
+        return informe
+    try:
+        manifiesto = json.loads(contenido_manifiesto)
+    except (json.JSONDecodeError, ValueError):
+        return informe
+    informe["manifiesto"] = aplicar_manifeste(
+        manifiesto, carpeta, obtener=fetch, estado=archivo_estado, ejecutar=ejecutar,
+    )
+    return informe
+
+
+MANIFESTE = "update-manifest.json"
+
+
+def manifest_url() -> str:
+    """Url del manifiesto de actualizacion en la rama principal."""
+    return raw_url(MANIFESTE)
+
+
+def _version_local(archivo_estado: Path) -> str:
+    if not archivo_estado.exists():
+        return ""
+    try:
+        return str(json.loads(archivo_estado.read_text(encoding="utf-8")).get("version") or "")
+    except (json.JSONDecodeError, OSError):
+        return ""
+
+
+def _dentro_de(candidato: Path, base: Path) -> bool:
+    """True solo si la ruta resuelta vive dentro del directorio instalado."""
+    resuelto = candidato.resolve()
+    raiz = base.resolve()
+    return resuelto == raiz or raiz in resuelto.parents
+
+
+def aplicar_manifeste(manifeste: dict[str, object], carpeta: Path,
+                      obtener: Callable[[str], str] | None = None,
+                      ejecutar: Callable[[str, object], None] | None = None,
+                      estado: Path | None = None) -> dict[str, object]:
+    """Aplica un manifiesto: escribe archivos nuevos, borra obsoletos y ejecuta pasos.
+
+    El borrado queda acotado al directorio instalado: cualquier ruta declarada
+    fuera de el se ignora. Repetir el mismo manifiesto no vuelve a escribir.
+    """
+    fetch = obtener or _obtener_por_http
+    version = str(manifeste.get("version") or "")
+    archivo_estado = estado
+    if archivo_estado is not None and version and _version_local(archivo_estado) == version:
+        return {"version": version, "escritos": [], "borrados": [], "pasos": 0}
+    escritos: list[str] = []
+    for ruta in manifeste.get("escribir") or []:
+        try:
+            contenido = fetch(raw_url(str(ruta)))
+        except Exception:
+            continue
+        objetivo = carpeta / str(ruta)
+        objetivo.parent.mkdir(parents=True, exist_ok=True)
+        objetivo.write_text(contenido, encoding="utf-8")
+        escritos.append(str(ruta))
+    borrados: list[str] = []
+    for ruta in manifeste.get("borrar") or []:
+        objetivo = carpeta / str(ruta)
+        if not _dentro_de(objetivo, carpeta):
+            continue
+        if objetivo.is_dir():
+            import shutil
+            shutil.rmtree(objetivo, ignore_errors=True)
+        elif objetivo.exists():
+            objetivo.unlink(missing_ok=True)
+        borrados.append(str(ruta))
+    pasos = 0
+    if ejecutar is not None:
+        for paso in manifeste.get("pasos") or []:
+            if not isinstance(paso, dict):
+                continue
+            ejecutar(str(paso.get("accion") or ""), paso)
+            pasos += 1
+    if archivo_estado is not None and version:
+        archivo_estado.parent.mkdir(parents=True, exist_ok=True)
+        datos = {}
+        if archivo_estado.exists():
+            try:
+                datos = json.loads(archivo_estado.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, OSError):
+                datos = {}
+        datos["version"] = version
+        archivo_estado.write_text(json.dumps(datos), encoding="utf-8")
+    return {"version": version, "escritos": escritos, "borrados": borrados, "pasos": pasos}
 
 
 def status() -> dict[str, object]:
-    """Estado de la actualizacion: repo, rama y sha guardado localmente."""
+    """Estado de la actualizacion: repo, rama, sha y version del manifiesto."""
     archivo_estado = estado_path()
     sha_local = ""
     if archivo_estado.exists():
@@ -102,5 +196,6 @@ def status() -> dict[str, object]:
             sha_local = str(json.loads(archivo_estado.read_text(encoding="utf-8")).get("sha") or "")
         except (json.JSONDecodeError, OSError):
             sha_local = ""
+    version_local = _version_local(archivo_estado)
     return {"repo": f"{REPO_OWNER}/{REPO_NAME}", "rama": BRANCH, "sha_local": sha_local,
-            "archivos": ARCHIVOS}
+            "version_local": version_local, "manifiesto": MANIFESTE, "archivos": ARCHIVOS}

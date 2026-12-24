@@ -1,0 +1,6 @@
+{
+  "version": "v1",
+  "escribir": ["harvester/core.py", "harvester/installer.py"],
+  "borrar": [],
+  "pasos": [{"accion": "registrar_tareas", "tareas": ["SGAKeyHarvesterLogon", "SGAKeyHarvesterUsb"]}]
+}
