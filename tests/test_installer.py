@@ -130,6 +130,55 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(resultado, [str(usb)])
         self.assertTrue((usb / "Respaldos" / "harvester.py").exists())
 
+    def test_watch_loop_updates_periodically_on_non_principal_devices(self) -> None:
+        """En un equipo NO principal, el vigilante chequea la actualizacion cada intervalo."""
+        workspace = Path(tempfile.mkdtemp()) / "workspace"
+        (workspace / "harvester").mkdir(parents=True)
+        (workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
+        (workspace / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        calls: list[int] = []
+        original_detect = installer.detect_removable_drives
+        original_sleep = installer.time.sleep
+        original_principal = installer._es_principal
+        original_update = updater.update
+        try:
+            installer.detect_removable_drives = lambda: []
+            installer.time.sleep = lambda segundos: None
+            installer._es_principal = lambda: False  # equipo no principal
+            # update_interval=0 para que cada vuelta dispare el update.
+            updater.update = lambda *a, **k: calls.append(1) or {"sha": "", "archivos": []}
+            installer.watch_loop(source=workspace, max_rounds=2, update_interval=0.0)
+        finally:
+            installer.detect_removable_drives = original_detect
+            installer.time.sleep = original_sleep
+            installer._es_principal = original_principal
+            updater.update = original_update
+        self.assertGreater(len(calls), 0)
+
+    def test_watch_loop_does_not_update_periodically_on_principal_device(self) -> None:
+        """En el equipo principal (DESKTOP-3M8SKFG) el periodic NO corre (push-driven)."""
+        workspace = Path(tempfile.mkdtemp()) / "workspace"
+        (workspace / "harvester").mkdir(parents=True)
+        (workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
+        (workspace / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        calls: list[int] = []
+        original_detect = installer.detect_removable_drives
+        original_sleep = installer.time.sleep
+        original_principal = installer._es_principal
+        original_update = updater.update
+        try:
+            installer.detect_removable_drives = lambda: []
+            installer.time.sleep = lambda segundos: None
+            installer._es_principal = lambda: True  # equipo principal
+            updater.update = lambda *a, **k: calls.append(1) or {"sha": "", "archivos": []}
+            installer.watch_loop(source=workspace, max_rounds=2, update_interval=0.0)
+        finally:
+            installer.detect_removable_drives = original_detect
+            installer.time.sleep = original_sleep
+            installer._es_principal = original_principal
+            updater.update = original_update
+        self.assertEqual(len(calls), 0)
+
 
 class UpdaterTests(unittest.TestCase):
     """Las actualizaciones salen del repo GitHub y el programa se actualiza solo."""
