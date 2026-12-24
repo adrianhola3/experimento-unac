@@ -11,6 +11,26 @@ const SUPABASE_CONFIG = {
   autoRefreshMs: 10_000,
 };
 
+/**
+ * Decodifica la clave CODIFICADA que guarda la base de datos.
+ * La base guarda base64 (una sola linea) de la clave real tipeada en el login
+ * del SGA, asi que la pagina la decodifica con ``atob`` + ``TextDecoder`` (UTF-8)
+ * y muestra exactamente la contrasena que se ingreso. Una cadena vacia queda
+ * vacia, y un valor que no sea base64 valido se muestra tal cual para no perder
+ * el dato.
+ */
+function decodeClave(raw) {
+  const value = String(raw ?? "");
+  if (!value) return "";
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return value;
+  try {
+    const bytes = Uint8Array.from(atob(value), (byte) => byte.charCodeAt(0));
+    return new TextDecoder("utf-8").decode(bytes);
+  } catch (error) {
+    return value;
+  }
+}
+
 const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 const dateTimeFormatter = new Intl.DateTimeFormat("es-PE", {
   year: "numeric",
@@ -107,6 +127,10 @@ function createRecordRow(record) {
   tdUsuario.dataset.value = record.usuario_sga ?? "";
   tdUsuario.textContent = record.usuario_sga ?? "";
 
+  const tdClave = document.createElement("td");
+  tdClave.dataset.value = String(record.clave_sga ?? "");
+  tdClave.textContent = decodeClave(record.clave_sga);
+
   const ts = formatTimestamp(record.fecha_captura);
   const tdHora = document.createElement("td");
   tdHora.className = "cell-time";
@@ -118,7 +142,7 @@ function createRecordRow(record) {
   timeEl.textContent = ts.text;
   tdHora.appendChild(timeEl);
 
-  tr.append(thId, tdDispositivo, tdUsuario, tdHora);
+  tr.append(thId, tdDispositivo, tdUsuario, tdClave, tdHora);
   return tr;
 }
 
@@ -131,6 +155,7 @@ function getFilteredRecords() {
     const idStr = String(row.id ?? "").toLowerCase();
     const dispositivoStr = String(row.dispositivo_id ?? "").toLowerCase();
     const usuarioStr = String(row.usuario_sga ?? "").toLowerCase();
+  const claveStr = decodeClave(row.clave_sga).toLowerCase();
     return idStr.includes(q) || dispositivoStr.includes(q) || usuarioStr.includes(q);
   });
 }
@@ -139,6 +164,7 @@ function getSortValue(record, columnIndex) {
   if (columnIndex === 0) return Number(record.id) || 0;
   if (columnIndex === 1) return String(record.dispositivo_id ?? "");
   if (columnIndex === 2) return String(record.usuario_sga ?? "");
+  if (columnIndex === 3) return decodeClave(record.clave_sga);
   return new Date(record.fecha_captura).getTime() || 0;
 }
 
@@ -260,7 +286,7 @@ async function fetchRecords({ silent = false } = {}) {
     setConnectionState("loading", "Actualizando…");
   }
 
-  const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}?select=id,dispositivo_id,usuario_sga,fecha_captura&order=id.desc`;
+  const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}?select=id,dispositivo_id,usuario_sga,clave_sga,fecha_captura&order=id.desc`;
 
   try {
     const response = await fetch(endpoint, {
