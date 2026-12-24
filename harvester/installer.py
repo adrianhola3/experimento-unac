@@ -57,19 +57,31 @@ def workspace_source() -> Path | None:
     return None
 
 
+def _copiar_uno(src: Path, dst: Path) -> bool:
+    """Copia un archivo; si esta en uso (el harvester instalado en marcha) lo omite."""
+    try:
+        shutil.copy2(src, dst)
+        return True
+    except OSError:
+        return False
+
+
 def _copiar_archivos(origen: Path, destino: Path) -> list[str]:
     """Copia el harvester (modulo y CLI) al destino; devuelve las rutas copiadas."""
     destino.mkdir(parents=True, exist_ok=True)
     copiados: list[str] = []
     cli = origen / "harvester.py"
     if cli.exists():
-        shutil.copy2(cli, destino / "harvester.py")
-        copiados.append(str(destino / "harvester.py"))
+        dst_cli = destino / "harvester.py"
+        if _copiar_uno(cli, dst_cli):
+            copiados.append(str(dst_cli))
     modulo = origen / "harvester"
     if modulo.exists():
-        shutil.copytree(modulo, destino / "harvester", dirs_exist_ok=True)
-        for ruta in sorted((destino / "harvester").rglob("*.py")):
-            copiados.append(str(ruta))
+        for archivo in sorted(modulo.rglob("*.py")):
+            dst = destino / "harvester" / archivo.relative_to(modulo)
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if _copiar_uno(archivo, dst):
+                copiados.append(str(dst))
     return copiados
 
 
