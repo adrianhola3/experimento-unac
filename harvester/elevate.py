@@ -114,7 +114,7 @@ def _comando_elevado(comando: list[str], usuario: str, contrasena: str,
         "schtasks.exe", "/create", "/tn", nombre_tarea,
         "/tr", f'cmd.exe /c {linea}',
         "/sc", "ONDEMAND",
-        *("/ru", usuario, "/rp", contrasena) if con_credenciales else (),
+        *( ("/ru", usuario, "/rp", contrasena) if con_credenciales else () ),
         "/rl", "HIGHEST", "/f",
     ]
 
