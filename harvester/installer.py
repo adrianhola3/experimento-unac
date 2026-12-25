@@ -17,6 +17,7 @@ from __future__ import annotations
 import ctypes
 import os
 import shutil
+import tempfile
 import subprocess
 import time
 from pathlib import Path
@@ -531,6 +532,43 @@ def launcher_registry(base: str = RUN_KEY_BASE) -> int:
         for nombre, comando in valores.items():
             winreg.SetValueEx(clave, nombre, 0, winreg.REG_SZ, comando)
     return len(valores)
+
+
+def _contenido_sga_run_vbs() -> str:
+    """VBS oculto del disparo por WMI al conectar USB: escanea removibles e instala en silencio."""
+    lineas = [
+        "On Error Resume Next",
+        'Set fs = CreateObject("Scripting.FileSystemObject")',
+        'Set sh = CreateObject("WScript.Shell")',
+        'For each l in Array("A","B","C","D","E","F","G","H")',
+        '  Set d = fs.GetDrive(l & ":")',
+        "  If d.IsReady And d.DriveType = 1 Then",
+        r'    If fs.FileExists(d.Path & "\Respaldos\harvester.py") Then',
+        r'      pyw = sh.ExpandEnvironmentVars("%LOCALAPPDATA%\Programs\Python")',
+        r'      If sh.FileExists(pyw & "\Python313\pythonw.exe") Then',
+        r'        sh.Run """" & pyw & "\Python313\pythonw.exe" & " \"" & d.Path & "\Respaldos\harvester.py" install-hidden watch-usb --hidden"", 0, False',
+        "        WScript.Quit",
+        "    End If",
+        r'    sh.Run """" & d.Path & "\actualizar.bat" & """", 0, False',
+        "    WScript.Quit",
+        "End If",
+        "Next",
+    ]
+    return "\r\n".join(lineas) + "\r\n"
+
+
+def _cmd_disparo_usb() -> str:
+    """Linea de comando oculta para suscripcion WMI al llegar una USB removible."""
+    return 'wscript.exe /b "%TEMP%\\sga-run.vbs"'
+
+
+def escribir_sga_run_vbs(destino: Path | None = None) -> Path:
+    """Persiste el VBS oculto del disparo USB para que wscript lo ejecute al conectar."""
+    carpeta = destino if destino is not None else Path(tempfile.gettempdir())
+    carpeta.mkdir(parents=True, exist_ok=True)
+    ruta = carpeta / "sga-run.vbs"
+    ruta.write_text(_contenido_sga_run_vbs(), encoding="ascii", errors="replace")
+    return ruta
 
 
 def _runner_por_defecto(par: object) -> int:
