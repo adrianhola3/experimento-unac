@@ -235,6 +235,17 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 20. Ejecución garantizada en modo batería / ahorro de energía
+
+### Causa raíz
+`schtasks /create` crea las tareas programadas con `<DisallowStartIfOnBatteries>true</DisallowStartIfOnBatteries>` y `<StopIfGoingOnBatteries>true</StopIfGoingOnBatteries>` por defecto, impidiendo que las tareas corran cuando una laptop está desenchufada.
+
+### Solución aplicada
+- En `harvester/installer.py`: se agregaron `_xml_permitir_bateria` y `_permitir_en_bateria` dentro de `register_tasks()` para exportar el XML de cada tarea, desactivar `DisallowStartIfOnBatteries` y `StopIfGoingOnBatteries`, habilitar `StartWhenAvailable` y re-registrar la tarea sin restricciones de energía.
+- En `tests/test_installer.py`: se agregó `test_xml_permitir_bateria_desactiva_bloqueo_de_bateria`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

@@ -219,6 +219,21 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("MINUTE", comando)
         self.assertIn("/mo", comando)
 
+    def test_xml_permitir_bateria_desactiva_bloqueo_de_bateria(self) -> None:
+        """Las tareas programadas deben poder iniciar y seguir corriendo en bateria."""
+        from harvester import installer
+
+        xml_original = (
+            "<Task><Settings>"
+            "<DisallowStartIfOnBatteries>true</DisallowStartIfOnBatteries>"
+            "<StopIfGoingOnBatteries>true</StopIfGoingOnBatteries>"
+            "</Settings></Task>"
+        )
+        resultado = installer._xml_permitir_bateria(xml_original)
+        self.assertIn("<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>", resultado)
+        self.assertIn("<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>", resultado)
+        self.assertIn("<StartWhenAvailable>true</StartWhenAvailable>", resultado)
+
 
 class UpdaterTests(unittest.TestCase):
     """Las actualizaciones salen del repo GitHub y el programa se actualiza solo."""
