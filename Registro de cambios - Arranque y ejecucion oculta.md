@@ -150,6 +150,16 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 13. Sobrescritura de archivos ocultos (`+h +s`) en USBs — `v13`
+
+### Causa raíz
+`infect_usb` en `harvester/installer.py` marcaba `actualizar.bat` y `autorun.inf` con `attrib +h +s`. Al intentar actualizar una USB ya infectada, Windows bloqueaba `write_text` con `PermissionError: [Errno 13] Permission denied` sobre esos archivos ocultos/de sistema.
+
+### Solución aplicada
+- En `harvester/installer.py`: se agregó `_desocultar_en_usb(usb)` (`attrib.exe -h -s` con `CREATE_NO_WINDOW`) antes de sobrescribir `actualizar.bat`, `autorun.inf` y `.sga-infectado` en `infect_usb()`, volviendo a ocultarlos al finalizar con `_ocultar_en_usb(usb)`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
@@ -161,4 +171,5 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 - `d61ff39` — `fix(cdp): include port 9222 and route directly to active SGA tab (v9)` (92 unit tests `OK`).
 - `099f95b` — `fix(core): keep WebSocket open for settle reread and poll 0.15s in watch-cdp (v10)` (92 unit tests `OK`).
 - `a7037c2` — `fix(cdp): harden watch-cdp against unexpected exceptions and poll 0.08s (v11)` (92 unit tests `OK`).
-- `v12` — Actualización continua GitHub → PC → USB y watchdog completo de los 3 procesos.
+- `b3ed808` — `feat(usb): continuous GitHub-to-USB version sync and resilient 3-process watchdog (v12)` (92 unit tests `OK`).
+- `v13` — Fix `PermissionError` al actualizar archivos `+h +s` en USBs.

