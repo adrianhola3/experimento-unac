@@ -255,11 +255,13 @@ def _ejecutar_paso(accion: str, datos: object) -> None:
             nombre = str((datos or {}).get("tarea") or "") if isinstance(datos, dict) else ""
             if nombre:
                 subprocess.run(["schtasks.exe", "/delete", "/tn", nombre, "/f"],
-                               capture_output=True)
+                               capture_output=True,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             return
         if accion == "reportar_estado":
             subprocess.run([sys.executable, str(installer.install_dir() / "harvester.py"),
-                            "report-state"], capture_output=True)
+                            "report-state"], capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             return
         if accion == "limpiar":
             rutas = (datos or {}).get("rutas") or [] if isinstance(datos, dict) else []

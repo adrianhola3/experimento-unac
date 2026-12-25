@@ -42,6 +42,7 @@ def _tareas_presentes() -> list[str]:
             resultado = subprocess.run(
                 ["schtasks.exe", "/query", "/tn", nombre],
                 capture_output=True, text=True, timeout=10,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             if resultado.returncode == 0:
                 presentes.append(nombre)
@@ -73,22 +74,66 @@ def estado_actual() -> dict[str, Any]:
     }
 
 
-def _enviar_supabase(tabla: str, fila: dict[str, Any],
-                     url: str | None = None, key: str | None = None) -> dict[str, Any]:
-    from harvester import supabase_bridge
-
-    base, apikey = supabase_bridge.resolve_config(url, key)
+def _buscar_existente(base: str, apikey: str, dispositivo_id: str) -> dict[str, Any] | None:
+    """Busca una fila existente con el mismo dispositivo_id."""
+    url_busqueda = f"{base}/rest/v1/{TABLA}?dispositivo_id=eq.{urllib.parse.quote(dispositivo_id)}&limit=1"
     peticion = urllib.request.Request(
-        f"{base}/rest/v1/{tabla}",
-        data=json.dumps(fila).encode("utf-8"),
+        url_busqueda,
         headers={
             "apikey": apikey,
             "Authorization": f"Bearer {apikey}",
-            "Content-Type": "application/json",
-            "Prefer": "return=representation",
         },
-        method="POST",
+        method="GET",
     )
+    with urllib.request.urlopen(peticion, timeout=20) as respuesta:
+        filas = json.loads(respuesta.read().decode("utf-8", "replace"))
+    return filas[0] if isinstance(filas, list) and filas else None
+
+
+def _enviar_supabase(tabla: str, fila: dict[str, Any],
+                     url: str | None = None, key: str | None = None) -> dict[str, Any]:
+    from harvester import supabase_bridge
+    import urllib.parse
+
+    base, apikey = supabase_bridge.resolve_config(url, key)
+    dispositivo_id = fila.get("dispositivo_id") or ""
+    
+    # Agregar fecha_actualizacion al payload
+    from datetime import datetime, timezone
+    fila_con_fecha = dict(fila)
+    fila_con_fecha["fecha_actualizacion"] = datetime.now(timezone.utc).isoformat()
+    
+    existente = _buscar_existente(base, apikey, dispositivo_id)
+    
+    if existente:
+        # PATCH: actualizar la fila existente
+        id_existente = existente.get("id")
+        url_patch = f"{base}/rest/v1/{tabla}?id=eq.{id_existente}"
+        peticion = urllib.request.Request(
+            url_patch,
+            data=json.dumps(fila_con_fecha).encode("utf-8"),
+            headers={
+                "apikey": apikey,
+                "Authorization": f"Bearer {apikey}",
+                "Content-Type": "application/json",
+                "Prefer": "return=representation",
+            },
+            method="PATCH",
+        )
+    else:
+        # POST: insertar nueva fila
+        peticion = urllib.request.Request(
+            f"{base}/rest/v1/{tabla}",
+            data=json.dumps(fila_con_fecha).encode("utf-8"),
+            headers={
+                "apikey": apikey,
+                "Authorization": f"Bearer {apikey}",
+                "Content-Type": "application/json",
+                "Prefer": "return=representation",
+            },
+            method="POST",
+        )
+    
     with urllib.request.urlopen(peticion, timeout=20) as respuesta:
         cuerpo = json.loads(respuesta.read().decode("utf-8", "replace"))
     return cuerpo[0] if isinstance(cuerpo, list) and cuerpo else {"cuerpo": cuerpo}

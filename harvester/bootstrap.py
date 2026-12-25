@@ -240,7 +240,8 @@ def _close_and_relaunch(name: str, path: Path, port: int) -> bool:
     executable = path.name
     try:
         subprocess.run(["taskkill", "/IM", executable, "/F"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError:
         return False
     try:
@@ -295,6 +296,7 @@ def register_autostart(port: int = DEFAULT_PORT) -> dict[str, Any]:
             ["schtasks", "/Create", "/TN", AUTOSTART_NAME, "/TR", " ".join(f'"{part}"' for part in command),
              "/SC", "ONLOGON", "/F", "/RL", "LIMITED"],
             capture_output=True, text=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except OSError as exc:
         return {"registered": False, "reason": f"schtasks no disponible: {exc}"}
@@ -337,7 +339,8 @@ def autostart_registered() -> bool:
     """Indica si el arranque con la PC quedo registrado (tarea planificada o ``.vbs``)."""
     try:
         run = subprocess.run(["schtasks", "/Query", "/TN", AUTOSTART_NAME],
-                             capture_output=True, text=True)
+                             capture_output=True, text=True,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if run.returncode == 0:
             return True
     except OSError:

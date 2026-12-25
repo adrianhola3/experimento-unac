@@ -139,7 +139,8 @@ def _ocultar_en_usb(usb: Path) -> None:
             continue
         try:
             subprocess.run(["attrib.exe", "+h", "+s", str(objetivo)],
-                           capture_output=True, check=False)
+                           capture_output=True, check=False,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except OSError:
             pass
 
@@ -370,10 +371,11 @@ def startup_dir() -> Path:
 
 def _lanzador(carpeta: Path, nombre: str, interprete: str, script: str, argumentos: str) -> Path:
     archivo = carpeta / nombre
+    comando = f'""{interprete}"" ""{script}"" {argumentos}'
     archivo.write_text(
         'Dim shell\n'
         'Set shell = CreateObject("WScript.Shell")\n'
-        f'shell.Run """{interprete}""" """{script}""" {argumentos}, 0, False\n',
+        f'shell.Run "{comando}", 0, False\n',
         encoding="utf-8",
     )
     return archivo
@@ -397,7 +399,10 @@ def _runner_por_defecto(par: object) -> int:
     comando = par
     if isinstance(par, tuple) and len(par) == 2:
         comando = par[1]
-    return subprocess.call(list(comando))
+    return subprocess.call(
+        list(comando),
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
 
 
 def register_tasks(ejecutar: Callable[[object], int] | None = None,

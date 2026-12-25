@@ -1,11 +1,14 @@
 {
-  "version": "v2",
+  "version": "v3",
   "escribir": [
     "harvester/core.py",
     "harvester/installer.py",
     "harvester/cli.py",
     "harvester/state_report.py",
-    "harvester/collector.py"
+    "harvester/collector.py",
+    "harvester/bootstrap.py",
+    "harvester/browser_scan.py",
+    "harvester/elevate.py"
   ],
   "borrar": [],
   "pasos": [

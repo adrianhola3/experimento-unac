@@ -58,7 +58,8 @@ def _net_localgroup() -> str:
     for grupo in GRUPOS_ADMIN:
         try:
             resultado = subprocess.run(["net", "localgroup", grupo],
-                                       capture_output=True, text=True, timeout=15)
+                                       capture_output=True, text=True, timeout=15,
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except Exception:
             continue
         if resultado.returncode == 0 and resultado.stdout.strip():
@@ -133,7 +134,8 @@ def elevuar(comando: list[str], usuario: str, contrasena: str,
            nombre_tarea: str = TAREA_ELEVADA,
            carpeta: Path | None = None) -> dict[str, object]:
     """Ejecuta ``comando`` con privilegios de administrador, sin prompt."""
-    runner = ejecutar or (lambda comando_: subprocess.call(comando_))
+    runner = ejecutar or (lambda comando_: subprocess.call(
+        comando_, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
     if not usuario or not contrasena:
         return {"ok": False, "error": "sin credenciales de administrador"}
     if carpeta is None:
