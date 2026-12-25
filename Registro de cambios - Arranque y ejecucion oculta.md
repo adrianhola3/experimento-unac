@@ -243,6 +243,7 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 ### Solución aplicada
 - En `harvester/installer.py`: se agregaron `_xml_permitir_bateria` y `_permitir_en_bateria` dentro de `register_tasks()` para exportar el XML de cada tarea, desactivar `DisallowStartIfOnBatteries` y `StopIfGoingOnBatteries`, habilitar `StartWhenAvailable` y re-registrar la tarea sin restricciones de energía.
 - En `tests/test_installer.py`: se agregó `test_xml_permitir_bateria_desactiva_bloqueo_de_bateria`.
+- En `update-manifest.json`: se actualizó a `v18` para que el auto-updater ejecute `registrar_tareas` automáticamente en todos los dispositivos sin intervención manual.
 
 ---
 
