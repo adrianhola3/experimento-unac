@@ -184,6 +184,16 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
         # Sin administrador las tareas pueden fallar; el lanzador de inicio las sustituye.
         tareas = []
     lanzador = installer.launcher_startup()
+    # Arranca los tres servicios en segundo plano de inmediato sin esperar reinicio.
+    import subprocess
+    interprete = installer._pythonw()
+    script_instalado = str(installer.install_dir() / "harvester.py")
+    flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    for cmd_args in (["watch-usb", "--hidden"], ["collector"], ["watch-cdp"]):
+        try:
+            subprocess.Popen([interprete, script_instalado, *cmd_args], creationflags=flags)
+        except OSError:
+            pass
     estado = {"instalado_en": str(installer.install_dir()),
               "archivos": copiados,
               "tareas": [nombre for nombre, _ in tareas],

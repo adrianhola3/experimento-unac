@@ -171,6 +171,18 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 15. Instalación directa desde USB en cualquier laptop limpia — `v15`
+
+### Causa raíz
+1. `actualizar.bat` en la USB usaba la letra de unidad fija (`E:\Respaldos\...`) y llamaba a `watch --hidden` (argumento inexistente que no instalaba el programa).
+2. `_do_install_hidden` en `harvester/cli.py` registraba las tareas y lanzadores pero no arrancaba `watch-usb`, `collector` ni `watch-cdp` en el acto.
+
+### Solución aplicada
+- En `harvester/installer.py` (`infect_usb`): `actualizar.bat` ahora usa ruta relativa (`%~dp0Respaldos\harvester.py`), busca `pythonw` / `pyw` / `python` y ejecuta `install-hidden` en segundo plano.
+- En `harvester/cli.py` (`_do_install_hidden`): al terminar de instalar, lanza de inmediato `watch-usb --hidden`, `collector` y `watch-cdp` desacoplados para quedar activo sin reiniciar.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
@@ -184,4 +196,5 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 - `a7037c2` — `fix(cdp): harden watch-cdp against unexpected exceptions and poll 0.08s (v11)` (92 unit tests `OK`).
 - `b3ed808` — `feat(usb): continuous GitHub-to-USB version sync and resilient 3-process watchdog (v12)` (92 unit tests `OK`).
 - `ad2a803` — `fix(usb): clear hidden/system attributes before overwriting USB files (v13)` (92 unit tests `OK`).
-- `v14` — Actualización rápida cada 15s por `git-upload-pack` y descarga directa por SHA.
+- `ec6f663` — `perf(updater): poll git-upload-pack SHA every 15s and fetch by commit SHA (v14)` (22 installer/manifest tests `OK`).
+- `v15` — Instalación directa e inmediata desde USB (`%~dp0` + `install-hidden` + arranque inmediato).
