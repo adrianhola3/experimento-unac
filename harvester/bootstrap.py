@@ -253,7 +253,7 @@ def _close_and_relaunch(name: str, path: Path, port: int) -> bool:
 
 
 def profile_dir() -> Path:
-    """Perfil dedicado del navegador: es lo que permite abrir el puerto de diagnostico.
+    r"""Perfil dedicado del navegador: es lo que permite abrir el puerto de diagnostico.
 
     Verificado en esta maquina: Edge solo expone CDP cuando recibe
     ``--user-data-dir`` explicito. Con el perfil predeterminado el proceso
@@ -320,13 +320,13 @@ def _register_startup_shortcut(port: int, reason: str) -> dict[str, Any]:
     sigue ocurriendo aunque la tarea planificada no se pueda crear.
     """
     command = autostart_command(port)
-    invocation = " & ".join(f'"{part}"' for part in command)
+    comando = " ".join(f'""{part}""' for part in command)
     try:
         startup_folder().mkdir(parents=True, exist_ok=True)
         target = startup_folder() / f"{AUTOSTART_NAME.replace(' ', '')}.vbs"
         target.write_text(
             'Set shell = CreateObject("WScript.Shell")\n'
-            f'shell.Run {invocation}, 0, False\n',
+            f'shell.Run "{comando}", 0, False\n',
             encoding="utf-8",
         )
     except OSError as exc:

@@ -232,8 +232,11 @@ def _do_keepalive(args: argparse.Namespace) -> int:
             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
         )
         acciones.append("collector-revivido")
-    # El keepalive tambien refresca el estado del equipo para que este se
-    # mantenga al dia entre chequeos de actualizacion.
+    # El keepalive tambien busca actualizaciones y refresca el estado del equipo.
+    try:
+        updater.update(ejecutar=_ejecutar_paso)
+    except Exception:
+        pass
     try:
         state_report.reportar()
     except Exception:
