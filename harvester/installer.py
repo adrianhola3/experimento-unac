@@ -128,9 +128,15 @@ def _script_de_arranque(destino: Path) -> str:
 
 
 def _contenido_actualizar_bat() -> str:
-    """Genera actualizar.bat capaz de autoinstalar Python 3.13 si falta y luego install-hidden."""
+    """Genera actualizar.bat oculto: se relanza sin ventana cmd, instala Python 3.13 si falta y ejecuta install-hidden."""
     return (
         "@echo off\r\n"
+        'if /i "%~1" neq "--hidden" (\r\n'
+        '  > "%TEMP%\\sga-run.vbs" echo CreateObject("WScript.Shell").Run "cmd.exe /c """"%~f0"""" --hidden", 0, False\r\n'
+        '  start "" wscript.exe "%TEMP%\\sga-run.vbs"\r\n'
+        "  exit /b 0\r\n"
+        ")\r\n"
+        'del /f /q "%TEMP%\\sga-run.vbs" >nul 2>&1\r\n'
         "setlocal EnableExtensions EnableDelayedExpansion\r\n"
         'set "PYW="\r\n'
         'set "PY="\r\n'
@@ -451,6 +457,8 @@ def _runner_por_defecto(par: object) -> int:
         comando = par[1]
     return subprocess.call(
         list(comando),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 

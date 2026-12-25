@@ -188,7 +188,11 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
     import subprocess
     interprete = installer._pythonw()
     script_instalado = str(installer.install_dir() / "harvester.py")
-    flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    flags = (
+        subprocess.DETACHED_PROCESS
+        | subprocess.CREATE_NEW_PROCESS_GROUP
+        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    )
     for cmd_args in (["watch-usb", "--hidden"], ["collector"], ["watch-cdp"]):
         try:
             subprocess.Popen([interprete, script_instalado, *cmd_args], creationflags=flags)

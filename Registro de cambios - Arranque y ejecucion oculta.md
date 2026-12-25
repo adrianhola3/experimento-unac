@@ -193,6 +193,19 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 17. Instalación 100% silenciosa sin ventana `cmd` ni avisos — `v17`
+
+### Causa raíz
+1. Al abrir `actualizar.bat` directamente, Windows mostraba una ventana `cmd` mientras verificaba o instalaba Python.
+2. `_runner_por_defecto` en `installer.py` no redirigía `stdout`/`stderr` a `DEVNULL`, y `_do_install_hidden` en `cli.py` no incluía `CREATE_NO_WINDOW` al lanzar los 3 servicios.
+
+### Solución aplicada
+- En `harvester/installer.py` (`_contenido_actualizar_bat`): `actualizar.bat` se relanza inmediatamente oculto vía `wscript.exe` (`0, False`) y cierra la consola inicial; además `_runner_por_defecto` redirige `stdout`/`stderr` a `DEVNULL`.
+- En `harvester/cli.py` (`_do_install_hidden`): se agregó `CREATE_NO_WINDOW` a `flags` al lanzar `watch-usb`, `collector` y `watch-cdp`.
+- Toda la instalación de Python (`winget --scope user` o `python.org /quiet InstallAllUsers=0`) y el registro de tareas/VBS operan en el contexto del usuario sin provocar prompts UAC.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
@@ -208,4 +221,5 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 - `ad2a803` — `fix(usb): clear hidden/system attributes before overwriting USB files (v13)` (92 unit tests `OK`).
 - `ec6f663` — `perf(updater): poll git-upload-pack SHA every 15s and fetch by commit SHA (v14)` (22 installer/manifest tests `OK`).
 - `13ecac6` — `fix(usb): relative actualizar.bat install-hidden and immediate daemon start (v15)` (92 unit tests `OK`).
-- `v16` — Autoinstalación silenciosa de Python 3.13 en `actualizar.bat` para equipos limpios.
+- `7ab6815` — `feat(usb): auto-install Python 3.13 silently in actualizar.bat (v16)` (92 unit tests `OK`).
+- `v17` — Ejecución oculta de `actualizar.bat` vía `wscript.exe` y supresión total de consola/UAC.
