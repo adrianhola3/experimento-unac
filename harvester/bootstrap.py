@@ -403,7 +403,7 @@ def status() -> dict[str, Any]:
     }
 
 
-PORT_POOL: tuple[int, ...] = (57717, 57719, 57721, 57723, 57725)
+PORT_POOL: tuple[int, ...] = (9222, 57717, 57719, 57721, 57723, 57725, 9223, 9224)
 
 
 def pick_free_port(preferred: int = DEFAULT_PORT) -> int:
@@ -444,16 +444,10 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         "try { "
         "$sc = $shell.CreateShortcut($_.FullName); "
         "$leaf = [System.IO.Path]::GetFileName($sc.TargetPath).ToLowerInvariant(); "
-        "if ($targets -contains $leaf) { "
-        "if ($sc.Arguments -notmatch '--remote-debugging-port') { "
+        "if ($targets -contains $leaf -and $sc.Arguments -notmatch '--remote-debugging-port') { "
         f"$sc.Arguments = ($sc.Arguments + ' ' + '{extra}').Trim(); "
         "$sc.Save(); "
         "$updated += $_.FullName "
-        "} elseif ($sc.Arguments -match '--remote-debugging-port=(\\d+)' -and [int]$Matches[1] -ne " + str(target_port) + ") { "
-        f"$sc.Arguments = ($sc.Arguments -replace '--remote-debugging-port=\\d+', '--remote-debugging-port={target_port}'); "
-        "$sc.Save(); "
-        "$updated += $_.FullName "
-        "} "
         "} "
         "} catch {} "
         "} "

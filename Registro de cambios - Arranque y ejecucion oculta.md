@@ -104,6 +104,17 @@ Si el puerto CDP único (`57717`) ya estaba ocupado por otro proceso (como Antig
 
 ---
 
+## 9. Detección inteligente de pestaña SGA en cualquier puerto CDP (`9222` incluido) — `v9`
+
+### Causa raíz
+Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, que no estaba en `PORT_POOL`; además, `watch-cdp` se bloqueaba esperando 15s en el primer puerto activo (`57717`, Antigravity) aunque no tuviera ninguna pestaña del SGA.
+
+### Solución aplicada
+- En `harvester/bootstrap.py`: se incluyó `9222` (junto con `9223` y `9224`) en `PORT_POOL`, y `patch_browser_shortcuts()` respeta los accesos directos que ya tengan `--remote-debugging-port` configurado.
+- En `harvester/cli.py`: `_do_watch_cdp` inspecciona `cdp.list_targets(p)` en todos los puertos activos de `PORT_POOL` y se engancha de inmediato al puerto que tenga abierta la pestaña del SGA (`security/Login` o `UNAC | SGA`).
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
@@ -111,4 +122,5 @@ Si el puerto CDP único (`57717`) ya estaba ocupado por otro proceso (como Antig
 - `81bfbb4` — `fix(web): group device status rows by dispositivo_id` (`node --check app.js` `OK`).
 - `192373f` — `fix(collector): add CORS/OPTIONS headers, fetch keepalive, and bump to v6` (92 unit tests `OK`).
 - `f7d4967` — `feat(cdp): add watch-cdp daemon, sga-cdp.vbs launcher, and shortcut patching (v7)` (92 unit tests `OK`).
-- `v8` — Rotación dinámica de puertos CDP (`PORT_POOL` y `pick_free_port`).
+- `186a72b` — `feat(cdp): add dynamic PORT_POOL rotation and free-port shortcut patching (v8)` (92 unit tests `OK`).
+- `v9` — Detección de pestaña SGA en cualquier puerto CDP (`9222` incluido).

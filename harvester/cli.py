@@ -401,15 +401,28 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
 
     puertos = [args.port] + [p for p in bootstrap.PORT_POOL if p != args.port]
     while True:
-        activo = next((p for p in puertos if bootstrap.port_is_listening(p)), None)
-        if activo is None:
+        # Busca cualquier puerto activo que tenga una pestana del SGA abierta.
+        candidato = None
+        for p in puertos:
+            if not bootstrap.port_is_listening(p):
+                continue
+            try:
+                targets = cdp.list_targets(p, timeout=2.0)
+            except (cdp.CdpError, OSError):
+                continue
+            if any(
+                t.get("type") == "page"
+                and ("security/Login" in str(t.get("url", "")) or "UNAC | SGA" in str(t.get("title", "")))
+                for t in targets
+            ):
+                candidato = p
+                break
+        if candidato is None:
             time.sleep(args.poll)
             continue
         try:
-            payload = core.wait_for_login(activo, timeout=15.0, poll=args.poll, settle=1.5)
+            payload = core.wait_for_login(candidato, timeout=30.0, poll=args.poll, settle=1.5)
         except (core.CoreError, cdp.CdpError, OSError):
-            # Rota al siguiente puerto activo si hubo timeout o se cerro una ventana.
-            puertos = puertos[1:] + puertos[:1]
             time.sleep(args.poll)
             continue
         try:
