@@ -15,6 +15,15 @@ class WmiTriggerTests(unittest.TestCase):
     def test_contenido_sga_run_vbs_escanea_removibles_e_instala_en_oculto(self):
         contenido = installer._contenido_sga_run_vbs()
         self.assertIn("install-hidden", contenido)
+        self.assertNotIn("install-hidden watch-usb", contenido)
+        self.assertIn("ExpandEnvironmentStrings", contenido)
+        self.assertNotIn("ExpandEnvironmentVars", contenido)
+        self.assertIn("fs.FileExists", contenido)
+        self.assertNotIn("sh.FileExists", contenido)
+        # Cada If debe tener su End If correspondiente para compilar en wscript.
+        ifs = sum(1 for linea in contenido.splitlines() if linea.strip().startswith("If "))
+        end_ifs = sum(1 for linea in contenido.splitlines() if linea.strip() == "End If")
+        self.assertEqual(ifs, end_ifs)
         # debe buscar pythonw oculto y relanzar el payload de la USB conectada
         self.assertIn("pythonw.exe", contenido)
         self.assertTrue(len(contenido.strip()) > 0)

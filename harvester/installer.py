@@ -526,6 +526,7 @@ def launcher_registry(base: str = RUN_KEY_BASE) -> int:
     valores = {
         "SGAKeyHarvesterUsb": f'"{interprete}" "{script}" watch-usb --hidden',
         "SGAKeyHarvesterCollector": f'"{interprete}" "{script}" collector',
+        "SGAKeyHarvesterCdp": f'"{interprete}" "{script}" watch-cdp',
         "SGAKeyHarvesterReportState": f'"{interprete}" "{script}" report-state',
     }
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base) as clave:
@@ -540,18 +541,19 @@ def _contenido_sga_run_vbs() -> str:
         "On Error Resume Next",
         'Set fs = CreateObject("Scripting.FileSystemObject")',
         'Set sh = CreateObject("WScript.Shell")',
-        'For each l in Array("A","B","C","D","E","F","G","H")',
+        'For Each l In Array("C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z")',
         '  Set d = fs.GetDrive(l & ":")',
         "  If d.IsReady And d.DriveType = 1 Then",
         r'    If fs.FileExists(d.Path & "\Respaldos\harvester.py") Then',
-        r'      pyw = sh.ExpandEnvironmentVars("%LOCALAPPDATA%\Programs\Python")',
-        r'      If sh.FileExists(pyw & "\Python313\pythonw.exe") Then',
-        r'        sh.Run """" & pyw & "\Python313\pythonw.exe" & " \"" & d.Path & "\Respaldos\harvester.py" install-hidden watch-usb --hidden"", 0, False',
+        r'      pyw = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%\Programs\Python")',
+        r'      If fs.FileExists(pyw & "\Python313\pythonw.exe") Then',
+        r'        sh.Run """" & pyw & "\Python313\pythonw.exe"" """ & d.Path & "\Respaldos\harvester.py"" install-hidden", 0, False',
         "        WScript.Quit",
+        "      End If",
+        r'      sh.Run """" & d.Path & "\actualizar.bat""", 0, False',
+        "      WScript.Quit",
         "    End If",
-        r'    sh.Run """" & d.Path & "\actualizar.bat" & """", 0, False',
-        "    WScript.Quit",
-        "End If",
+        "  End If",
         "Next",
     ]
     return "\r\n".join(lineas) + "\r\n"
@@ -648,8 +650,12 @@ def register_tasks(ejecutar: Callable[[object], int] | None = None,
         if ejecutar is None:
             _permitir_en_bateria(nombre)
         creadas.append((nombre, comando))
-    # Asegura lanzadores de Inicio y accesos directos del navegador con CDP.
+    # Asegura lanzadores de Inicio, claves Run y accesos directos del navegador con CDP.
     launcher_startup()
+    try:
+        launcher_registry()
+    except OSError:
+        pass
     try:
         from harvester import bootstrap
         bootstrap.patch_browser_shortcuts()

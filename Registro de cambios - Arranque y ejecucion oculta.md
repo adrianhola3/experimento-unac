@@ -345,6 +345,21 @@ Mostrar `+e5cdbf7` en la columna **Version** de la tabla web resultaba poco legi
 
 ---
 
+## 28. Corrección de `v18.4` (`_contenido_sga_run_vbs`, `launcher_registry` y `update-manifest.json` -> `v18.4.1`)
+
+### Causa raíz
+1. `_contenido_sga_run_vbs()` en `harvester/installer.py` tenía un `If` sin cerrar (`Expected 'End'`), usaba métodos inexistentes en `WScript.Shell` (`ExpandEnvironmentVars` en lugar de `ExpandEnvironmentStrings`, y `sh.FileExists` en lugar de `fs.FileExists`), tenía comillas mal balanceadas en `sh.Run`, pasaba dos subcomandos inválidos (`install-hidden watch-usb --hidden`) y solo escaneaba unidades `A`–`H`.
+2. `launcher_registry()` omitía `SGAKeyHarvesterCdp` (`watch-cdp`) y no se ejecutaba dentro de `register_tasks()` durante actualizaciones.
+3. `update-manifest.json` seguía en `v18.2.3`.
+
+### Solución aplicada
+- En `harvester/installer.py`: se corrigió la sintaxis VBScript completa de `_contenido_sga_run_vbs()` (balance de `If`/`End If`, `ExpandEnvironmentStrings`, `fs.FileExists`, comillas de `sh.Run`, subcomando único `install-hidden` y rango `C`–`Z`).
+- En `harvester/installer.py`: se agregó `SGAKeyHarvesterCdp` (`watch-cdp`) a `launcher_registry()` y se invocó dentro de `register_tasks()`.
+- En `update-manifest.json`: se actualizó a `"v18.4.1"`.
+- En `tests/test_launcher_registry.py` y `tests/test_wmi_trigger.py`: se actualizaron las pruebas para validar las 4 claves `Run` y la sintaxis VBScript.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
