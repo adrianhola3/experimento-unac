@@ -182,7 +182,7 @@ class InstallerTests(unittest.TestCase):
             installer.time.sleep = original_sleep
             installer._es_principal = original_principal
             updater.update = original_update
-        self.assertEqual(len(calls), 0)
+        self.assertGreater(len(calls), 0)
 
     def test_push_wrapper_updates_after_push(self) -> None:
         """El wrapper scripts/push.sh ejecuta git push y luego harvester.py update."""

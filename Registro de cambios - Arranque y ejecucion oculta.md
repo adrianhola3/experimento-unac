@@ -137,6 +137,19 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 12. Actualización continua GitHub → PC → USB y watchdog completo — `v12`
+
+### Causa raíz
+1. `watch_loop` en `harvester/installer.py` omitía `updater.update()` en el equipo principal (`if not es_principal:`) y no protegía contra excepciones en `detect_removable_drives()` / `infect_usb()`.
+2. `_do_watch_usb` en `harvester/cli.py` no tenía bucle de reintento ante excepciones ni `watch-usb.pid` para que `keepalive` lo reviviera si caía.
+
+### Solución aplicada
+- En `harvester/installer.py`: `watch_loop` ahora actualiza desde GitHub en **todos** los equipos (cada 5 minutos por defecto, antes de revisar las USBs conectadas para propagarles la nueva versión de inmediato) y protege cada vuelta contra excepciones de E/S en unidades USB.
+- En `harvester/cli.py`: `_do_watch_usb` registra `watch-usb.pid` y corre en bucle permanente con `except Exception:`, y `_do_keepalive` verifica y revive los tres procesos (`collector`, `watch-cdp` y `watch-usb --hidden`).
+- En `tests/test_installer.py`: se actualizó el test para validar que el equipo principal también ejecuta la actualización periódica.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
@@ -147,4 +160,5 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 - `186a72b` — `feat(cdp): add dynamic PORT_POOL rotation and free-port shortcut patching (v8)` (92 unit tests `OK`).
 - `d61ff39` — `fix(cdp): include port 9222 and route directly to active SGA tab (v9)` (92 unit tests `OK`).
 - `099f95b` — `fix(core): keep WebSocket open for settle reread and poll 0.15s in watch-cdp (v10)` (92 unit tests `OK`).
-- `v11` — Blindaje `except Exception` en `watch-cdp` y sondeo `0.08s`.
+- `a7037c2` — `fix(cdp): harden watch-cdp against unexpected exceptions and poll 0.08s (v11)` (92 unit tests `OK`).
+- `v12` — Actualización continua GitHub → PC → USB y watchdog completo de los 3 procesos.
