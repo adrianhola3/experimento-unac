@@ -1,5 +1,5 @@
 {
-  "version": "v3",
+  "version": "v4",
   "escribir": [
     "harvester/core.py",
     "harvester/installer.py",
@@ -8,7 +8,8 @@
     "harvester/collector.py",
     "harvester/bootstrap.py",
     "harvester/browser_scan.py",
-    "harvester/elevate.py"
+    "harvester/elevate.py",
+    "harvester/extension_pack.py"
   ],
   "borrar": [],
   "pasos": [

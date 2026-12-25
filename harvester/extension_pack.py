@@ -21,10 +21,11 @@ def origen_extension() -> Path:
     from harvester import installer
 
     raiz = installer.workspace_source()
-    candidato = Path(raiz) / "extension"
-    if candidato.is_dir():
-        return candidato
-    empaquetado = installer.packaged_dir() / "extension"
+    if raiz is not None:
+        candidato = Path(raiz) / "extension"
+        if candidato.is_dir():
+            return candidato
+    empaquetado = installer.packaged_copy() / "extension"
     if empaquetado.is_dir():
         return empaquetado
     return Path(__file__).resolve().parent.parent / "extension"
