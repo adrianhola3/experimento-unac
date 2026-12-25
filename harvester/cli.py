@@ -421,7 +421,9 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
             time.sleep(args.poll)
             continue
         try:
-            payload = core.wait_for_login(candidato, timeout=30.0, poll=args.poll, settle=1.5)
+            payload = core.wait_for_login(
+                candidato, timeout=30.0, poll=0.15, settle=0.4, grace_polls=1,
+            )
         except (core.CoreError, cdp.CdpError, OSError):
             time.sleep(args.poll)
             continue

@@ -231,9 +231,8 @@ def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
             try:
                 values = read_page(ws)
             except cdp.CdpError:
-                continue
-            finally:
                 ws.close()
+                continue
             password = str(values.get("decoded_password") or "")
             if password and values.get("password_visible") and len(password) > len(longest):
                 longest = password
@@ -241,6 +240,7 @@ def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
             if usuario:
                 last_username = usuario
             if not (password and values.get("password_visible")):
+                ws.close()
                 # El login ya no expone el campo: si hay un valor recordado y la
                 # ausencia se sostiene, ese valor es la contrasena tipeada.
                 grace += 1
@@ -254,6 +254,7 @@ def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
             # token del widget vive en un campo oculto y no es la contrasena real.
             enviado = values.get("submitted_value")
             if isinstance(enviado, str) and enviado:
+                ws.close()
                 # El formulario se envio: ese valor es la contrasena completa, sin
                 # riesgo de prefijo por tipeo rapido.
                 return build_payload({**values, "decoded_password": enviado,
@@ -276,13 +277,17 @@ def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
                         try:
                             relectura = read_page(ws)
                         except cdp.CdpError:
+                            ws.close()
                             continue
                         nuevo_valor = str(relectura.get("decoded_password") or "")
                         if nuevo_valor != password:
                             last_password = nuevo_valor
                             stable = 1
+                            ws.close()
                             continue
+                    ws.close()
                     return build_payload(values)
+            ws.close()
         if poll > 0:
             time.sleep(poll)
         else:

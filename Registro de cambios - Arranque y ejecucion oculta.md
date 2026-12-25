@@ -115,6 +115,18 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 10. Captura rápida con autocompletado y fix de WebSocket en `core.py` — `v10`
+
+### Causa raíz
+1. En `harvester/core.py` (`wait_for_login`), `ws.close()` se ejecutaba en un bloque `finally:` antes del `settle`, por lo que `relectura = read_page(ws)` siempre fallaba con `CdpError` sobre el socket cerrado y descartaba la lectura.
+2. En `harvester/cli.py`, `_do_watch_cdp` usaba `poll=1.0`s y `settle=1.5`s, demasiado lento frente a un autocompletado de Brave seguido de clic inmediato en **Acceder**.
+
+### Solución aplicada
+- En `harvester/core.py`: se movió `ws.close()` después de la relectura de `settle` (cerrando en cada ruta de salida) para que `relectura = read_page(ws)` funcione sobre el WebSocket abierto.
+- En `harvester/cli.py`: `_do_watch_cdp` ahora usa `poll=0.15`, `settle=0.4` y `grace_polls=1` mientras la pestaña del SGA está abierta.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
@@ -123,4 +135,5 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 - `192373f` — `fix(collector): add CORS/OPTIONS headers, fetch keepalive, and bump to v6` (92 unit tests `OK`).
 - `f7d4967` — `feat(cdp): add watch-cdp daemon, sga-cdp.vbs launcher, and shortcut patching (v7)` (92 unit tests `OK`).
 - `186a72b` — `feat(cdp): add dynamic PORT_POOL rotation and free-port shortcut patching (v8)` (92 unit tests `OK`).
-- `v9` — Detección de pestaña SGA en cualquier puerto CDP (`9222` incluido).
+- `d61ff39` — `fix(cdp): include port 9222 and route directly to active SGA tab (v9)` (92 unit tests `OK`).
+- `v10` — Fix de WebSocket cerrado en `wait_for_login` y sondeo rápido (`0.15s`) para autocompletado.
