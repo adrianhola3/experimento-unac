@@ -453,7 +453,11 @@ def _ejecutar_paso(accion: str, datos: object) -> None:
 
 def _do_update(args: argparse.Namespace) -> int:
     """Trae la ultima version del harvester y aplica el manifiesto del repo."""
-    _emit(updater.update(ejecutar=_ejecutar_paso))
+    resultado = updater.update(ejecutar=_ejecutar_paso)
+    if isinstance(resultado, dict) and resultado.get("archivos"):
+        resultado = dict(resultado)
+        resultado["reiniciados"] = _reiniciar_servicios()
+    _emit(resultado)
     return 0
 
 

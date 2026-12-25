@@ -231,18 +231,62 @@ def _fuente_version(source: Path) -> str:
     return hash.hexdigest()[:16]
 
 
-def infect_usb(usb: Path, source: Path | None = None) -> list[str]:
+def _firma_mtime(source: Path) -> tuple[int, int]:
+    """Firma rapida (cantidad, max_mtime_ns) para invalidar cache sin re-hashear."""
+    cantidad = 0
+    max_mtime = 0
+    for ruta in source.rglob("*.py"):
+        try:
+            st = ruta.stat()
+            cantidad += 1
+            if st.st_mtime_ns > max_mtime:
+                max_mtime = st.st_mtime_ns
+        except OSError:
+            continue
+    return (cantidad, max_mtime)
+
+
+def _limpiar_obsoletos_en_usb(fuente: Path, payload: Path) -> None:
+    """Elimina archivos .py en la USB que ya no existen en la fuente."""
+    modulo_src = fuente / "harvester"
+    modulo_dst = payload / "harvester"
+    if not modulo_dst.is_dir():
+        return
+    vigentes = (
+        {p.relative_to(modulo_src) for p in modulo_src.rglob("*.py")}
+        if modulo_src.is_dir() else set()
+    )
+    for archivo in list(modulo_dst.rglob("*.py")):
+        if archivo.relative_to(modulo_dst) not in vigentes:
+            try:
+                archivo.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def _esperados_en_fuente(fuente: Path) -> int:
+    total = 1 if (fuente / "harvester.py").exists() else 0
+    modulo = fuente / "harvester"
+    if modulo.is_dir():
+        total += sum(1 for _ in modulo.rglob("*.py"))
+    return total
+
+
+def infect_usb(usb: Path, source: Path | None = None,
+               version: str | None = None) -> list[str]:
     """Infecta la USB de forma idempotente: si ya esta infectada con la misma version,
     no reinstala (devuelve lista vacia). Solo copia cuando falta o la version cambio."""
     payload = usb / PAYLOAD_DIRNAME
     marker = payload / MARKER_NAME
     fuente = source or workspace_source() or packaged_copy()
-    version = _fuente_version(fuente)
+    version_actual = version or _fuente_version(fuente)
     # Ya infectada con la misma version: no se reinstala. Si cambio la version, actualiza.
-    if _marker_version(marker) == version:
+    if _marker_version(marker) == version_actual:
         return []
     _desocultar_en_usb(usb)
+    _limpiar_obsoletos_en_usb(fuente, payload)
     copiados = _copiar_archivos(fuente, payload)
+    esperados = _esperados_en_fuente(fuente)
     (usb / "actualizar.bat").write_text(_contenido_actualizar_bat(), encoding="utf-8")
     # autorun sin Label: el nombre de la unidad no se ve alterado (ni "SGA KeyHarvester").
     (usb / "autorun.inf").write_text(
@@ -250,7 +294,8 @@ def infect_usb(usb: Path, source: Path | None = None) -> list[str]:
         f"OPEN=\\{PAYLOAD_DIRNAME}\\harvester.py install-hidden\n"
         "shell\\open\\command=actualizar.bat\n",
         encoding="utf-8")
-    marker.write_text(version, encoding="utf-8")
+    if esperados > 0 and len(copiados) == esperados:
+        marker.write_text(version_actual, encoding="utf-8")
     _ocultar_en_usb(usb)
     return copiados + [TASK_USB]
 
@@ -350,19 +395,27 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
     infectadas: list[str] = []
     vueltas = 0
     ultima_update = 0.0
+    cache_firma: tuple[int, int] | None = None
+    cache_version: str | None = None
     while True:
         try:
             letras = detect_removable_drives()
         except Exception:
             letras = []
-        for letra in letras:
-            try:
-                ruta = drive_path(letra)
-                # Solo se infecta/actualiza si no tiene ya la ultima version.
-                if infect_usb(Path(ruta), source=source):
-                    infectadas.append(ruta)
-            except Exception:
-                continue
+        if letras:
+            fuente_actual = source or workspace_source() or packaged_copy()
+            firma_actual = _firma_mtime(fuente_actual) if fuente_actual.exists() else None
+            if firma_actual is not None and firma_actual != cache_firma:
+                cache_version = _fuente_version(fuente_actual)
+                cache_firma = firma_actual
+            for letra in letras:
+                try:
+                    ruta = drive_path(letra)
+                    # Solo se infecta/actualiza si no tiene ya la ultima version.
+                    if infect_usb(Path(ruta), source=source, version=cache_version):
+                        infectadas.append(ruta)
+                except Exception:
+                    continue
         ahora = time.time()
         if ahora - ultima_update >= update_interval:
             if not _es_principal():
@@ -370,6 +423,7 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
                     from harvester import cli
                     resultado = updater.update(ejecutar=cli._ejecutar_paso)
                     if isinstance(resultado, dict) and resultado.get("archivos"):
+                        cache_firma = None
                         (install_dir() / "restart-pending").write_text(
                             str(resultado.get("sha") or "1"), encoding="utf-8",
                         )

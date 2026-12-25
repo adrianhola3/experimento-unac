@@ -281,6 +281,22 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 23. Mejoras de confiabilidad en propagación USB y recarga tras `update`
+
+### Causa raíz
+1. `infect_usb()` escribía `.sga-infectado` aunque algún archivo fallara al copiarse, impidiendo reintentos.
+2. `_copiar_archivos()` no eliminaba módulos `.py` obsoletos dentro de `<USB>\Respaldos\harvester\`.
+3. `watch_loop()` recalculaba el SHA-256 de todos los `.py` en cada sondeo de 5s mientras había una USB conectada.
+4. `_do_update` (`harvester.py update`, usado por `scripts/push.sh`) no reiniciaba los demonios en segundo plano al descargar cambios.
+
+### Solución aplicada
+- En `harvester/installer.py`: `infect_usb()` ahora limpia `.py` obsoletos (`_limpiar_obsoletos_en_usb`) y solo escribe `.sga-infectado` cuando se copiaron todos los archivos esperados (`_esperados_en_fuente`).
+- En `harvester/installer.py`: `watch_loop()` cachea el hash de la fuente usando una firma rápida `(cantidad, max_mtime_ns)` (`_firma_mtime`).
+- En `harvester/cli.py`: `_do_update()` llama a `_reiniciar_servicios()` cuando `updater.update()` descarga archivos nuevos.
+- En `tests/test_installer.py`: se agregaron 3 pruebas para verificar la integridad de copia, limpieza de obsoletos y caché de hash.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

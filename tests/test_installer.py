@@ -111,6 +111,69 @@ class InstallerTests(unittest.TestCase):
         segunda = installer.infect_usb(usb, source=workspace)
         self.assertEqual(segunda, [])  # ya infectada: no reinstala
 
+    def test_infect_usb_no_marca_si_falla_una_copia(self) -> None:
+        """Si falla copiar un archivo, no escribe .sga-infectado para poder reintentar."""
+        workspace = Path(tempfile.mkdtemp()) / "workspace"
+        (workspace / "harvester").mkdir(parents=True)
+        (workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
+        (workspace / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        usb = Path(tempfile.mkdtemp()) / "E"
+        usb.mkdir()
+        original = installer._copiar_uno
+        try:
+            installer._copiar_uno = lambda src, dst: src.name != "__init__.py"
+            installer.infect_usb(usb, source=workspace)
+        finally:
+            installer._copiar_uno = original
+        self.assertFalse((usb / "Respaldos" / installer.MARKER_NAME).exists())
+
+    def test_infect_usb_limpia_archivos_obsoletos(self) -> None:
+        """Si un modulo desaparecio en la nueva version, se borra de la USB."""
+        workspace = Path(tempfile.mkdtemp()) / "workspace"
+        (workspace / "harvester").mkdir(parents=True)
+        (workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
+        (workspace / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        usb = Path(tempfile.mkdtemp()) / "E"
+        obsoleto = usb / "Respaldos" / "harvester" / "viejo.py"
+        obsoleto.parent.mkdir(parents=True)
+        obsoleto.write_text("# viejo\n", encoding="utf-8")
+        installer.infect_usb(usb, source=workspace)
+        self.assertFalse(obsoleto.exists())
+
+    def test_watch_loop_cachea_hash_de_fuente_entre_rondas(self) -> None:
+        """No re-hashea los .py en cada ronda si la firma mtime no cambia."""
+        workspace = Path(tempfile.mkdtemp()) / "workspace"
+        (workspace / "harvester").mkdir(parents=True)
+        (workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
+        (workspace / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        usb = Path(tempfile.mkdtemp()) / "E"
+        usb.mkdir()
+        llamadas: list[int] = []
+        orig_detect = installer.detect_removable_drives
+        orig_path = installer.drive_path
+        orig_sleep = installer.time.sleep
+        orig_principal = installer._es_principal
+        orig_version = installer._fuente_version
+        try:
+            installer.detect_removable_drives = lambda: ["E"]
+            installer.drive_path = lambda letra: str(usb)
+            installer.time.sleep = lambda s: None
+            installer._es_principal = lambda: True
+
+            def contar_version(src: Path) -> str:
+                llamadas.append(1)
+                return orig_version(src)
+
+            installer._fuente_version = contar_version
+            installer.watch_loop(source=workspace, max_rounds=3, update_interval=9999.0)
+        finally:
+            installer.detect_removable_drives = orig_detect
+            installer.drive_path = orig_path
+            installer.time.sleep = orig_sleep
+            installer._es_principal = orig_principal
+            installer._fuente_version = orig_version
+        self.assertEqual(len(llamadas), 1)
+
     def test_watch_loop_infects_the_usb_that_appears(self) -> None:
         """El vigilante infecta la USB que aparece y para cuando se le pide."""
         workspace = Path(tempfile.mkdtemp()) / "workspace"
