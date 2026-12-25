@@ -21,6 +21,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ clave: clave, usuario: usuario }),
+      keepalive: true,
     }).catch(() => {});
   }
 

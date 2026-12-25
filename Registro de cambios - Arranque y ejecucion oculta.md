@@ -67,9 +67,23 @@ Al iniciar `harvester.py collector`, `origen_extension()` en `harvester/extensio
 
 ---
 
+## 6. Bloqueo CORS / Preflight en `collector` y `/ext.zip` en 404 — `v6`
+
+### Causa raíz
+1. `extension/content.js` enviaba `POST http://127.0.0.1:57718/captura` con `Content-Type: application/json` desde `https://sga.unac.edu.pe`, lo que dispara un preflight `OPTIONS` y requiere cabeceras CORS + Private Network Access; `harvester/collector.py` no implementaba `do_OPTIONS` ni enviaba cabeceras `Access-Control-Allow-*`.
+2. Al enviar un `<form>`, un `fetch` sin `keepalive: true` puede cancelarse si la página navega inmediatamente después del `submit`.
+3. `sga-harvester-ext.zip` no existía en `C:\Users\User\AppData\Local\Respaldos\`, por lo que `GET /ext.zip` devolvía `404`.
+
+### Solución aplicada
+- En `harvester/collector.py`: se agregaron `_send_cors_headers()` (`Access-Control-Allow-Origin: *`, `Access-Control-Allow-Methods: POST, GET, OPTIONS`, `Access-Control-Allow-Headers: Content-Type`, `Access-Control-Allow-Private-Network: true`) y `do_OPTIONS()` (`204`), aplicando las cabeceras también en `do_POST()`.
+- En `extension/content.js`: se agregó `keepalive: true` al `fetch` del envío.
+- Se empaquetó `sga-harvester-ext.zip` (en el repositorio y en `AppData\Local\Respaldos\`) y se actualizó `update-manifest.json` a `v6`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
 - `071c5e7` — `fix: quote VBS fallback in bootstrap, auto-update in keepalive, bump to v5` (92 unit tests `OK`).
 - `81bfbb4` — `fix(web): group device status rows by dispositivo_id` (`node --check app.js` `OK`).
-- **Verificación en vivo:** `update-state.json` actualizado automáticamente a `v5` (`81bfbb40`), `SGAKeyHarvesterKeepalive` con `Último resultado: 0`, y `collector` corriendo en segundo plano escuchando en `127.0.0.1:57718`.
+- `v6` — CORS/`OPTIONS` en `collector.py`, `keepalive: true` en `content.js` y `sga-harvester-ext.zip` (92 unit tests `OK`).

@@ -47,9 +47,21 @@ def _guardar_por_defecto(datos: dict[str, str]) -> dict[str, object]:
 
 
 class _Handler(BaseHTTPRequestHandler):
+    def _send_cors_headers(self) -> None:
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
+
+    def do_OPTIONS(self) -> None:
+        self.send_response(204)
+        self._send_cors_headers()
+        self.end_headers()
+
     def do_POST(self) -> None:
         if self.path != RUTA:
             self.send_response(404)
+            self._send_cors_headers()
             self.end_headers()
             return
         largo = int(self.headers.get("Content-Length") or 0)
@@ -62,6 +74,7 @@ class _Handler(BaseHTTPRequestHandler):
         resultado = procesar(payload, guardar=getattr(type(self), "guardar_fn", None))
         cuerpo_respuesta = json.dumps(resultado, ensure_ascii=False).encode("utf-8")
         self.send_response(200 if resultado.get("ok") else 400)
+        self._send_cors_headers()
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(cuerpo_respuesta)))
         self.end_headers()
