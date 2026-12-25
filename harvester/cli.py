@@ -589,6 +589,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     while True:
         # Busca cualquier puerto activo que tenga una pestana del SGA abierta.
         candidato = None
+        url_detectada = ""
         hay_login_abierto = False
         for p in puertos:
             if not bootstrap.port_is_listening(p):
@@ -609,6 +610,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
                     or ("UNAC | SGA" in titulo and "Espacio de trabajo" not in titulo)
                 ):
                     candidato = p
+                    url_detectada = url
             if candidato is not None and hay_login_abierto:
                 break
         if not hay_login_abierto:
@@ -616,6 +618,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
         if candidato is None:
             time.sleep(args.poll)
             continue
+        _log_cdp(f"vigilando puerto={candidato} url={url_detectada}")
         try:
             payload = core.wait_for_login(
                 candidato, timeout=300.0, poll=0.05, settle=0.15, grace_polls=1,

@@ -209,12 +209,18 @@ def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
     while True:
         if deadline is not None and _now() >= deadline:
             raise CoreError("El login no expono la contrasena tipeada antes del timeout.")
+        vio_login = False
         for target in cdp.list_targets(port, timeout=read_timeout):
             if target.get("type") != "page":
                 continue
             url = str(target.get("url", ""))
-            if "security/Login" not in url and "UNAC | SGA" not in str(target.get("title", "")):
+            titulo = str(target.get("title", ""))
+            es_login = "security/Login" in url or (
+                "UNAC | SGA" in titulo and "Espacio de trabajo" not in titulo
+            )
+            if not es_login:
                 continue
+            vio_login = True
             ws_url = str(target.get("webSocketDebuggerUrl", ""))
             if not ws_url:
                 continue
@@ -293,6 +299,16 @@ def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
                     ws.close()
                     return build_payload(values)
             ws.close()
+        if not vio_login:
+            if longest:
+                grace += 1
+                if grace >= max(1, grace_polls):
+                    return build_payload({"username": last_username,
+                                          "decoded_password": longest,
+                                          "password_visible": False,
+                                          "submitted_value": None})
+            else:
+                raise CoreError("La pagina de login se cerro sin exponer contrasena.")
         if poll > 0:
             time.sleep(poll)
         else:
