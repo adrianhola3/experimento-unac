@@ -402,7 +402,7 @@ function crearApartadoEstados() {
 
 async function fetchEstados() {
   const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${ESTADO_CONFIG.table}`
-    + "?select=*&order=fecha_actualizacion.desc&limit=20";
+    + "?select=*&order=fecha_actualizacion.desc&limit=200";
   const respuesta = await fetch(endpoint, {
     headers: {
       apikey: SUPABASE_CONFIG.publishableKey,
@@ -414,17 +414,38 @@ async function fetchEstados() {
   return Array.isArray(filas) ? filas : [];
 }
 
+function agruparEstadosPorDispositivo(filas) {
+  const porDispositivo = new Map();
+  for (const fila of filas) {
+    const id = fila.dispositivo_id || "";
+    if (!id) continue;
+    const previo = porDispositivo.get(id);
+    if (!previo) {
+      porDispositivo.set(id, { ...fila, _reportes: 1 });
+      continue;
+    }
+    previo._reportes += 1;
+    const tNuevo = Date.parse(fila.fecha_actualizacion || "") || 0;
+    const tPrevio = Date.parse(previo.fecha_actualizacion || "") || 0;
+    if (tNuevo > tPrevio) {
+      porDispositivo.set(id, { ...fila, _reportes: previo._reportes });
+    }
+  }
+  return Array.from(porDispositivo.values());
+}
+
 function pintarEstados(filas) {
   const cuerpo = document.getElementById("estado-body");
   const vacio = document.getElementById("estado-vacio");
   if (!cuerpo) return;
+  const agrupadas = agruparEstadosPorDispositivo(filas);
   cuerpo.innerHTML = "";
-  if (!filas.length) {
+  if (!agrupadas.length) {
     if (vacio) vacio.style.display = "block";
     return;
   }
   if (vacio) vacio.style.display = "none";
-  for (const fila of filas) {
+  for (const fila of agrupadas) {
     const estado = fila.estado || {};
     const tr = document.createElement("tr");
     const celdas = [
