@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -78,6 +79,41 @@ def recent(limit: int = 10, path: Path | None = None) -> list[dict[str, Any]]:
     """Las ultimas ``limit`` lecturas, de la mas reciente a la mas antigua."""
     entries = read(path).get(VAULT_KEY, [])
     return list(reversed(entries[-limit:])) if limit > 0 else []
+
+
+def _parse_ts(raw: Any) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(str(raw))
+    except ValueError:
+        return None
+
+
+def es_duplicado_reciente(
+    payload: dict[str, str],
+    ventana_segundos: float = 300.0,
+    path: Path | None = None,
+) -> bool:
+    """True si ya existe una lectura identica (usuario y clave) dentro de la ventana."""
+    if ventana_segundos <= 0:
+        return False
+    usuario = str(payload.get("username") or "")
+    clave = str(payload.get("decoded_password") or "")
+    if not clave:
+        return False
+    ahora = _parse_ts(payload.get("timestamp")) or datetime.now()
+    for previa in recent(limit=5, path=path):
+        if str(previa.get("username") or "") != usuario:
+            continue
+        if str(previa.get("decoded_password") or "") != clave:
+            continue
+        ts_prev = _parse_ts(previa.get("timestamp"))
+        if ts_prev is None:
+            return True
+        if abs((ahora - ts_prev).total_seconds()) < ventana_segundos:
+            return True
+    return False
 
 
 def pending_path(path: Path | None = None) -> Path:

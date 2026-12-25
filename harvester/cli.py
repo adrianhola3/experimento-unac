@@ -227,12 +227,8 @@ def _do_watch_usb(args: argparse.Namespace) -> int:
     """Vigilante permanente: actualiza desde GitHub y propaga a cada USB conectada."""
     import time
 
-    pid_file = installer.install_dir() / "watch-usb.pid"
-    try:
-        pid_file.parent.mkdir(parents=True, exist_ok=True)
-        pid_file.write_text(str(os.getpid()), encoding="utf-8")
-    except OSError:
-        pass
+    if not _asegurar_instancia_unica("watch-usb.pid"):
+        return 0
     _registrar_causa_infeccion()
     try:
         updater.update(ejecutar=_ejecutar_paso)
@@ -245,6 +241,24 @@ def _do_watch_usb(args: argparse.Namespace) -> int:
             installer.watch_loop(poll=args.poll)
         except Exception:
             time.sleep(5.0)
+
+
+def _asegurar_instancia_unica(nombre_pid: str) -> bool:
+    """Registra el PID actual si no hay otro proceso vivo con el mismo rol."""
+    pid_file = installer.install_dir() / nombre_pid
+    if pid_file.exists():
+        try:
+            anterior = int(pid_file.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            anterior = 0
+        if anterior > 0 and anterior != os.getpid() and _pid_vivo(anterior):
+            return False
+    try:
+        pid_file.parent.mkdir(parents=True, exist_ok=True)
+        pid_file.write_text(str(os.getpid()), encoding="utf-8")
+    except OSError:
+        pass
+    return True
 
 
 def _pid_vivo(pid: int) -> bool:
@@ -511,12 +525,8 @@ def _do_pack_extension(args: argparse.Namespace) -> int:
 def _do_collector(args: argparse.Namespace) -> int:
     import time
 
-    pid_file = installer.install_dir() / "collector.pid"
-    try:
-        pid_file.parent.mkdir(parents=True, exist_ok=True)
-        pid_file.write_text(str(os.getpid()), encoding="utf-8")
-    except OSError:
-        pass
+    if not _asegurar_instancia_unica("collector.pid"):
+        return 0
     servidor = extension_pack.servir(int(args.puerto))
     import threading
 
@@ -552,21 +562,18 @@ def _do_status(args: argparse.Namespace) -> int:
 
 
 def _do_watch_cdp(args: argparse.Namespace) -> int:
-    """Escucha logins del SGA por CDP de forma continua sin cerrar el proceso."""
-    import os
+    """Escucha logins del SGA por CDP de forma continua sin duplicar lecturas."""
     import time
 
-    pid_file = installer.install_dir() / "watch-cdp.pid"
-    try:
-        pid_file.parent.mkdir(parents=True, exist_ok=True)
-        pid_file.write_text(str(os.getpid()), encoding="utf-8")
-    except OSError:
-        pass
+    if not _asegurar_instancia_unica("watch-cdp.pid"):
+        return 0
 
     puertos = [args.port] + [p for p in bootstrap.PORT_POOL if p != args.port]
+    ultimo_capturado: tuple[str, str] | None = None
     while True:
         # Busca cualquier puerto activo que tenga una pestana del SGA abierta.
         candidato = None
+        hay_login_abierto = False
         for p in puertos:
             if not bootstrap.port_is_listening(p):
                 continue
@@ -574,13 +581,19 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
                 targets = cdp.list_targets(p, timeout=2.0)
             except (cdp.CdpError, OSError):
                 continue
-            if any(
-                t.get("type") == "page"
-                and ("security/Login" in str(t.get("url", "")) or "UNAC | SGA" in str(t.get("title", "")))
-                for t in targets
-            ):
-                candidato = p
+            for t in targets:
+                if t.get("type") != "page":
+                    continue
+                url = str(t.get("url", ""))
+                titulo = str(t.get("title", ""))
+                if "security/Login" in url:
+                    hay_login_abierto = True
+                if candidato is None and ("security/Login" in url or "UNAC | SGA" in titulo):
+                    candidato = p
+            if candidato is not None and hay_login_abierto:
                 break
+        if not hay_login_abierto:
+            ultimo_capturado = None
         if candidato is None:
             time.sleep(args.poll)
             continue
@@ -591,6 +604,14 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
         except Exception:
             time.sleep(args.poll)
             continue
+        firma = (
+            str(payload.get("username") or ""),
+            str(payload.get("decoded_password") or ""),
+        )
+        if firma == ultimo_capturado or vault.es_duplicado_reciente(payload, ventana_segundos=300.0):
+            time.sleep(2.0)
+            continue
+        ultimo_capturado = firma
         try:
             vault.append(payload)
         except Exception:

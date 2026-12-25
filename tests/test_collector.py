@@ -104,3 +104,53 @@ class FormaDePayloadTests(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
             t.join(timeout=1.0)
+
+    def test_dedup_rechaza_lectura_identica_reciente(self) -> None:
+        import tempfile
+        from datetime import datetime, timedelta
+        from pathlib import Path
+        from harvester import vault
+
+        with tempfile.TemporaryDirectory() as tmp:
+            vpath = Path(tmp) / "creds.vault"
+            ahora = datetime.now()
+            vault.append({
+                "device_name": "PC",
+                "timestamp": ahora.isoformat(),
+                "username": "2325220305",
+                "decoded_password": "secret",
+            }, path=vpath)
+            self.assertTrue(vault.es_duplicado_reciente({
+                "username": "2325220305",
+                "decoded_password": "secret",
+                "timestamp": (ahora + timedelta(seconds=10)).isoformat(),
+            }, ventana_segundos=300.0, path=vpath))
+            self.assertFalse(vault.es_duplicado_reciente({
+                "username": "2325220305",
+                "decoded_password": "secret",
+                "timestamp": (ahora + timedelta(seconds=400)).isoformat(),
+            }, ventana_segundos=300.0, path=vpath))
+            self.assertFalse(vault.es_duplicado_reciente({
+                "username": "2325220305",
+                "decoded_password": "other",
+                "timestamp": (ahora + timedelta(seconds=10)).isoformat(),
+            }, ventana_segundos=300.0, path=vpath))
+
+    def test_asegurar_instancia_unica_evita_duplicados(self) -> None:
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from harvester import cli, installer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            pid_file = base / "watch-cdp.pid"
+            pid_file.write_text("999999", encoding="utf-8")
+            with patch.object(installer, "install_dir", return_value=base), \
+                 patch.object(cli, "_pid_vivo", return_value=True):
+                self.assertFalse(cli._asegurar_instancia_unica("watch-cdp.pid"))
+            with patch.object(installer, "install_dir", return_value=base), \
+                 patch.object(cli, "_pid_vivo", return_value=False):
+                self.assertTrue(cli._asegurar_instancia_unica("watch-cdp.pid"))
+                self.assertEqual(pid_file.read_text(encoding="utf-8"), str(os.getpid()))

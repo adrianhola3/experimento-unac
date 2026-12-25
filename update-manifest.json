@@ -1,9 +1,10 @@
 {
-  "version": "v18.4.1",
+  "version": "v18.4.2",
   "escribir": [
     "harvester/core.py",
     "harvester/installer.py",
     "harvester/cli.py",
+    "harvester/vault.py",
     "harvester/state_report.py",
     "harvester/collector.py",
     "harvester/bootstrap.py",
