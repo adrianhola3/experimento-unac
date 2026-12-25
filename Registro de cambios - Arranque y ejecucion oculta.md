@@ -336,6 +336,15 @@ Mostrar `+e5cdbf7` en la columna **Version** de la tabla web resultaba poco legi
 
 ---
 
+## 27. Reversión: `actualizar.bat` vuelve a quedar oculto (`v18.2.3`)
+
+### Solución aplicada
+- En `harvester/installer.py`: se restauró `usb / "actualizar.bat"` dentro de `_ocultar_en_usb()` para aplicar `+h +s` igual que `Respaldos` y `autorun.inf`.
+- En `update-manifest.json`: se actualizó a `"v18.2.3"`.
+- En `tests/test_installer.py`: se actualizó la prueba a `test_ocultar_en_usb_oculta_payload_autorun_y_actualizar_bat`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

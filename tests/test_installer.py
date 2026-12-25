@@ -174,8 +174,8 @@ class InstallerTests(unittest.TestCase):
             installer._fuente_version = orig_version
         self.assertEqual(len(llamadas), 1)
 
-    def test_ocultar_en_usb_deja_visible_actualizar_bat(self) -> None:
-        """Respaldos y autorun.inf se ocultan (+h+s), pero actualizar.bat queda visible."""
+    def test_ocultar_en_usb_oculta_payload_autorun_y_actualizar_bat(self) -> None:
+        """Respaldos, autorun.inf y actualizar.bat reciben atributos +h+s."""
         usb = Path(tempfile.mkdtemp()) / "E"
         (usb / "Respaldos").mkdir(parents=True)
         (usb / "autorun.inf").write_text("[AutoRun]\n", encoding="utf-8")
@@ -190,7 +190,7 @@ class InstallerTests(unittest.TestCase):
         objetivos = [cmd[-1] for cmd in comandos]
         self.assertTrue(any(o.endswith("Respaldos") for o in objetivos))
         self.assertTrue(any(o.endswith("autorun.inf") for o in objetivos))
-        self.assertFalse(any(o.endswith("actualizar.bat") for o in objetivos))
+        self.assertTrue(any(o.endswith("actualizar.bat") for o in objetivos))
 
     def test_watch_loop_infects_the_usb_that_appears(self) -> None:
         """El vigilante infecta la USB que aparece y para cuando se le pide."""
