@@ -71,7 +71,7 @@ const elements = {
 
 const state = {
   records: [],
-  sortColumnIndex: 3,
+  sortColumnIndex: 4,
   sortDirection: "descending",
   query: "",
   timerId: null,
@@ -155,8 +155,8 @@ function getFilteredRecords() {
     const idStr = String(row.id ?? "").toLowerCase();
     const dispositivoStr = String(row.dispositivo_id ?? "").toLowerCase();
     const usuarioStr = String(row.usuario_sga ?? "").toLowerCase();
-  const claveStr = decodeClave(row.clave_sga).toLowerCase();
-    return idStr.includes(q) || dispositivoStr.includes(q) || usuarioStr.includes(q);
+    const claveStr = decodeClave(row.clave_sga).toLowerCase();
+    return idStr.includes(q) || dispositivoStr.includes(q) || usuarioStr.includes(q) || claveStr.includes(q);
   });
 }
 
@@ -403,15 +403,20 @@ function crearApartadoEstados() {
 async function fetchEstados() {
   const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${ESTADO_CONFIG.table}`
     + "?select=*&order=fecha_actualizacion.desc&limit=200";
-  const respuesta = await fetch(endpoint, {
-    headers: {
-      apikey: SUPABASE_CONFIG.publishableKey,
-      Authorization: `Bearer ${SUPABASE_CONFIG.publishableKey}`,
-    },
-  });
-  if (!respuesta.ok) return [];
-  const filas = await respuesta.json();
-  return Array.isArray(filas) ? filas : [];
+  try {
+    const respuesta = await fetch(endpoint, {
+      headers: {
+        apikey: SUPABASE_CONFIG.publishableKey,
+        Authorization: `Bearer ${SUPABASE_CONFIG.publishableKey}`,
+      },
+      cache: "no-store",
+    });
+    if (!respuesta.ok) return [];
+    const filas = await respuesta.json();
+    return Array.isArray(filas) ? filas : [];
+  } catch (error) {
+    return [];
+  }
 }
 
 function agruparEstadosPorDispositivo(filas) {
@@ -472,9 +477,22 @@ function pintarEstados(filas) {
 
 async function iniciarEstados() {
   crearApartadoEstados();
-  const refrescar = async () => pintarEstados(await fetchEstados());
+  let enCurso = false;
+  const refrescar = async () => {
+    if (enCurso) return;
+    enCurso = true;
+    try {
+      pintarEstados(await fetchEstados());
+    } finally {
+      enCurso = false;
+    }
+  };
   await refrescar();
-  setInterval(refrescar, ESTADO_CONFIG.refreshMs);
+  setInterval(() => {
+    if (!document.hidden) {
+      refrescar();
+    }
+  }, ESTADO_CONFIG.refreshMs);
 }
 
 iniciarEstados();

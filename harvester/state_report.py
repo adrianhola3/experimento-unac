@@ -11,6 +11,7 @@ import json
 import os
 import socket
 import subprocess
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
@@ -95,7 +96,6 @@ def _buscar_existente(base: str, apikey: str, dispositivo_id: str) -> dict[str, 
 def _enviar_supabase(tabla: str, fila: dict[str, Any],
                      url: str | None = None, key: str | None = None) -> dict[str, Any]:
     from harvester import supabase_bridge
-    import urllib.parse
 
     base, apikey = supabase_bridge.resolve_config(url, key)
     dispositivo_id = fila.get("dispositivo_id") or ""

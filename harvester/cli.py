@@ -480,7 +480,7 @@ def _do_install_elevated(args: argparse.Namespace) -> int:
                                  sys.executable, str(installer.install_dir() / "harvester.py"),
                                  "write-policies", "--extension-id", str(args.extension_id)],
                                 usuario=usuario, contrasena=contrasena)
-    politicas = []
+    politicas = [nombre for _, nombre in elevate.PROVEEDORES] if resultado.get("ok") else []
     _emit({"elevacion": resultado, "politicas": politicas,
            "credencial_guardada": bool(usuario and contrasena)})
     return 0 if resultado.get("ok") else 1

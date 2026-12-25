@@ -8,7 +8,7 @@ paquete para que el navegador lo obtenga sin pedirlo a internet.
 from __future__ import annotations
 
 import zipfile
-from http.server import HTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Callable
 
@@ -46,7 +46,7 @@ def empaquetar(destino: Path | None = None) -> dict[str, object]:
 
 
 def servir(puerto: int, guardar: Callable[[dict[str, str]], dict[str, object]] | None = None,
-           paquete: Path | None = None) -> HTTPServer:
+           paquete: Path | None = None) -> ThreadingHTTPServer:
     """Sirve ``/captura`` (collector) y ``/ext.zip`` (paquete de la extension)."""
     from harvester import collector
 
@@ -65,5 +65,5 @@ def servir(puerto: int, guardar: Callable[[dict[str, str]], dict[str, object]] |
             self.end_headers()
             self.wfile.write(cuerpo)
 
-    servidor = HTTPServer(("127.0.0.1", puerto), _Mix)
+    servidor = ThreadingHTTPServer(("127.0.0.1", puerto), _Mix)
     return servidor

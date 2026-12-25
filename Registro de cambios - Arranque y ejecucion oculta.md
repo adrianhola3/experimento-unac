@@ -262,6 +262,25 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 22. Corrección de errores en `watch_loop`, `collector`, `state_report`, USB y tablero web
+
+### Causa raíz
+1. `watch_loop()` en `harvester/installer.py` no consultaba `_es_principal()` y llamaba a `updater.update()` sin `ejecutar=_ejecutar_paso`, lo que impedía ejecutar los pasos del manifiesto en equipos no principales; además, `test_watch_loop_does_not_update_periodically_on_principal_device` tenía la aserción invertida (`assertGreater` en lugar de `assertEqual`).
+2. `extension_pack.servir()` seguía usando `HTTPServer` monohilo en lugar de `ThreadingHTTPServer`.
+3. `harvester/state_report.py` no importaba `urllib.parse` a nivel de módulo, dependiendo de un import local dentro de `_enviar_supabase`.
+4. `_do_install_elevated` en `harvester/cli.py` devolvía `politicas: []` hardcodeado.
+5. `infect_usb()` en `harvester/installer.py` generaba `autorun.inf` con `watch --hidden` y la letra de unidad de la PC origen.
+6. En `app.js`, `getFilteredRecords()` decodificaba `clave_sga` pero no la incluía en el filtro, `sortColumnIndex` inicial apuntaba a la columna `3` (`clave_sga`) en lugar de `4` (`fecha_captura`), y `fetchEstados()` carecía de `try/catch`, guarda `inFlight` y pausa cuando `document.hidden` es `true`.
+
+### Solución aplicada
+- En `harvester/installer.py` y `tests/test_installer.py`: `watch_loop()` ahora omite el `update` periódico en el equipo principal (`if not _es_principal()`), pasa `ejecutar=cli._ejecutar_paso` a `updater.update()`, `autorun.inf` apunta a `install-hidden` y `actualizar.bat`, y se corrigió la aserción de `test_watch_loop_does_not_update_periodically_on_principal_device`.
+- En `harvester/extension_pack.py`: se migró `servir()` a `ThreadingHTTPServer`.
+- En `harvester/state_report.py`: se movió `import urllib.parse` al encabezado del módulo.
+- En `harvester/cli.py`: `_do_install_elevated` reporta los navegadores de `elevate.PROVEEDORES` cuando la elevación tiene éxito.
+- En `app.js`: se incluyó `claveStr` en `getFilteredRecords()`, se cambió `sortColumnIndex` inicial a `4` (`fecha_captura`), y se blindó `fetchEstados()`/`iniciarEstados()` con `try/catch`, guarda de concurrencia y control de `document.hidden`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
