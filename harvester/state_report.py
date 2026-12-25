@@ -54,15 +54,26 @@ def _tareas_presentes() -> list[str]:
     return presentes
 
 
+def formatear_version(version_local: str, sha_local: str) -> str:
+    """Combina version del manifiesto y SHA corto (ej. ``v18.2+4c4ac05``)."""
+    ver = str(version_local or "").strip()
+    sha = str(sha_local or "").strip()[:7]
+    if ver and sha:
+        return f"{ver}+{sha}"
+    return ver or sha
+
+
 def estado_actual() -> dict[str, Any]:
     """Como esta el programa en este equipo, sin depender de la red."""
     from datetime import datetime, timezone
     estado_upd = updater.status()
     usbs = installer.detect_removable_drives()
+    ver_local = str(estado_upd.get("version_local") or "")
+    sha_local = str(estado_upd.get("sha_local") or "")
     return {
         "dispositivo_id": dispositivo_id(),
-        "version": str(estado_upd.get("version_local") or estado_upd.get("sha_local") or ""),
-        "sha_repo": str(estado_upd.get("sha_local") or ""),
+        "version": formatear_version(ver_local, sha_local),
+        "sha_repo": sha_local,
         "tareas": _tareas_presentes(),
         "lanzador": installer.launcher_startup().exists(),
         "usbs_infectadas": usbs,

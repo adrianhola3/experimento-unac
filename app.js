@@ -439,6 +439,15 @@ function agruparEstadosPorDispositivo(filas) {
   return Array.from(porDispositivo.values());
 }
 
+function formatearVersionEstado(versionRaw, shaRepo) {
+  const ver = String(versionRaw || "").trim();
+  const sha = String(shaRepo || "").trim().slice(0, 7);
+  if (!ver) return sha;
+  if (/^[0-9a-f]{12,}$/i.test(ver)) return ver.slice(0, 7);
+  if (sha && !ver.includes("+")) return `${ver}+${sha}`;
+  return ver;
+}
+
 function pintarEstados(filas) {
   const cuerpo = document.getElementById("estado-body");
   const vacio = document.getElementById("estado-vacio");
@@ -455,7 +464,7 @@ function pintarEstados(filas) {
     const tr = document.createElement("tr");
     const celdas = [
       fila.dispositivo_id || "",
-      String(fila.version || "").slice(0, 8),
+      formatearVersionEstado(fila.version, estado.sha_repo),
       Array.isArray(estado.tareas) ? estado.tareas.join(", ") : "",
       String(estado.capturas ?? ""),
       Array.isArray(estado.navegadores) ? estado.navegadores.join(", ") : "",

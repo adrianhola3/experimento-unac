@@ -297,6 +297,21 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 24. Versionado específico (`v18.2+<sha>`) en manifiesto, reporte de estado y tablero web
+
+### Causa raíz
+1. `update-manifest.json` seguía en `v18` pese a las correcciones y mejoras posteriores.
+2. `state_report.estado_actual()` descartaba `sha_local` al armar el campo `version` cuando existía `version_local`.
+3. `app.js` recortaba `fila.version` con `.slice(0, 8)`, lo que truncaba versiones compuestas como `v18.2+4c4ac05`.
+
+### Solución aplicada
+- En `update-manifest.json`: se actualizó `"version"` a `"v18.2"`.
+- En `harvester/state_report.py`: se agregó `formatear_version(version_local, sha_local)` para reportar `<version>+<sha7>` (ej. `v18.2+4c4ac05`).
+- En `app.js`: se agregó `formatearVersionEstado(versionRaw, shaRepo)` en `pintarEstados()` para mostrar la versión completa con su SHA corto sin truncar.
+- En `tests/test_state_report.py`: se agregó `test_formatear_version_combina_manifiesto_y_sha_corto`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
