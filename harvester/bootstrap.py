@@ -241,6 +241,7 @@ def _close_and_relaunch(name: str, path: Path, port: int) -> bool:
     try:
         subprocess.run(["taskkill", "/IM", executable, "/F"],
                        capture_output=True, text=True,
+                       encoding="oem" if os.name == "nt" else "utf-8", errors="replace",
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError:
         return False
@@ -296,6 +297,7 @@ def register_autostart(port: int = DEFAULT_PORT) -> dict[str, Any]:
             ["schtasks", "/Create", "/TN", AUTOSTART_NAME, "/TR", " ".join(f'"{part}"' for part in command),
              "/SC", "ONLOGON", "/F", "/RL", "LIMITED"],
             capture_output=True, text=True,
+            encoding="oem" if os.name == "nt" else "utf-8", errors="replace",
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except OSError as exc:
@@ -340,6 +342,7 @@ def autostart_registered() -> bool:
     try:
         run = subprocess.run(["schtasks", "/Query", "/TN", AUTOSTART_NAME],
                              capture_output=True, text=True,
+                             encoding="oem" if os.name == "nt" else "utf-8", errors="replace",
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if run.returncode == 0:
             return True
@@ -457,7 +460,7 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
     try:
         run = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps_script],
-            capture_output=True, text=True, timeout=20,
+            capture_output=True, text=True, errors="replace", timeout=20,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except OSError:

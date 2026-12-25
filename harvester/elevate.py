@@ -10,6 +10,7 @@ Edge y Brave, que instala la extension del harvester en silencio.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import winreg
 from pathlib import Path
@@ -58,7 +59,9 @@ def _net_localgroup() -> str:
     for grupo in GRUPOS_ADMIN:
         try:
             resultado = subprocess.run(["net", "localgroup", grupo],
-                                       capture_output=True, text=True, timeout=15,
+                                       capture_output=True, text=True,
+                                       encoding="oem" if os.name == "nt" else "utf-8", errors="replace",
+                                       timeout=15,
                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         except Exception:
             continue

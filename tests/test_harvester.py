@@ -36,6 +36,10 @@ class _MiniWebSocketServer:
     def start(self) -> None:
         self.thread.start()
 
+    def close(self) -> None:
+        self.thread.join(timeout=1.0)
+        self.listener.close()
+
     def _serve(self) -> None:
         conn, _ = self.listener.accept()
         with conn:
@@ -99,34 +103,36 @@ class CdpWebSocketTests(unittest.TestCase):
         """S7: el cliente hace el handshake y recibe el frame que el servidor envia."""
         server = _MiniWebSocketServer('{"id":1,"result":{"result":{"value":{"username":"ana"}}}}')
         server.start()
-        ws = cdp.WebSocketClient.connect("127.0.0.1", server.port, path="/devtools/page/", timeout=5.0)
         try:
-            ws.send_text(json.dumps({"id": 1, "method": "Runtime.evaluate"}))
-            self.assertEqual(
-                json.loads(ws.recv_text())["result"]["result"]["value"]["username"], "ana"
-            )
+            ws = cdp.WebSocketClient.connect("127.0.0.1", server.port, path="/devtools/page/", timeout=5.0)
+            try:
+                ws.send_text(json.dumps({"id": 1, "method": "Runtime.evaluate"}))
+                self.assertEqual(
+                    json.loads(ws.recv_text())["result"]["result"]["value"]["username"], "ana"
+                )
+            finally:
+                ws.close()
         finally:
-            ws.close()
+            server.close()
         self.assertEqual(len(server.received), 1)
         self.assertIn("Runtime.evaluate", server.received[0])
 
     def test_bad_handshake_raises(self) -> None:
         """S7: una respuesta que no es 101 se reporta como error, no como exito."""
-        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        listener.bind(("127.0.0.1", 0))
-        listener.listen(1)
-        port = listener.getsockname()[1]
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            port = listener.getsockname()[1]
 
-        def reject() -> None:
-            conn, _ = listener.accept()
-            with conn:
-                conn.recv(4096)
-                conn.sendall(b"HTTP/1.1 400 Bad Request\r\n\r\n")
+            def reject() -> None:
+                conn, _ = listener.accept()
+                with conn:
+                    conn.recv(4096)
+                    conn.sendall(b"HTTP/1.1 400 Bad Request\r\n\r\n")
 
-        threading.Thread(target=reject, daemon=True).start()
-        with self.assertRaises(cdp.CdpError):
-            cdp.WebSocketClient.connect("127.0.0.1", port, timeout=5.0)
-        listener.close()
+            threading.Thread(target=reject, daemon=True).start()
+            with self.assertRaises(cdp.CdpError):
+                cdp.WebSocketClient.connect("127.0.0.1", port, timeout=5.0)
 
 
 class HookTests(unittest.TestCase):
@@ -364,11 +370,14 @@ class CoreTests(unittest.TestCase):
         """S4: ``core.evaluate`` devuelve el valor que el servidor responde."""
         server = _MiniWebSocketServer('{"id":1,"result":{"result":{"value":{"username":"ana"}}}}')
         server.start()
-        ws = cdp.WebSocketClient.connect("127.0.0.1", server.port, timeout=5.0)
         try:
-            self.assertEqual(cdp.evaluate(ws, "1+1"), {"username": "ana"})
+            ws = cdp.WebSocketClient.connect("127.0.0.1", server.port, timeout=5.0)
+            try:
+                self.assertEqual(cdp.evaluate(ws, "1+1"), {"username": "ana"})
+            finally:
+                ws.close()
         finally:
-            ws.close()
+            server.close()
 
 
 class VaultTests(unittest.TestCase):

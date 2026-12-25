@@ -41,7 +41,9 @@ def _tareas_presentes() -> list[str]:
         try:
             resultado = subprocess.run(
                 ["schtasks.exe", "/query", "/tn", nombre],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True, text=True,
+                encoding="oem" if os.name == "nt" else "utf-8", errors="replace",
+                timeout=10,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             if resultado.returncode == 0:

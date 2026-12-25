@@ -206,6 +206,23 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 18. Sincronización del auto-updater, decodificación OEM en Windows y limpieza de sockets
+
+### Causa raíz
+1. `ARCHIVOS` en `harvester/updater.py` omitía 4 módulos (`collector.py`, `elevate.py`, `extension_pack.py` y `state_report.py`), `aplicar_manifeste()` descargaba archivos desde la rama `main` (sujeta a caché CDN) en lugar de usar `ref_descarga` (`sha_nuevo`), y `harvester/cli.py` llamaba a `updater.update()` sin `ejecutar=_ejecutar_paso` en `_do_install` y `_do_watch`.
+2. Las llamadas `subprocess.run(..., text=True)` hacia comandos nativos de Windows en español (`schtasks.exe`, `taskkill`, `tasklist.exe`, `net`) producían `UnicodeDecodeError` en `_readerthread` al recibir bytes OEM CP850 (`0xa2`) bajo entornos UTF-8.
+3. `_MiniWebSocketServer` en `tests/test_harvester.py` dejaba su `listener` abierto, generando `ResourceWarning: unclosed <socket.socket ...>` en la suite de pruebas, y quedaba un archivo residual `nul` en la raíz del repositorio.
+
+### Solución aplicada
+- En `harvester/updater.py`: se agregaron los 4 módulos faltantes a `ARCHIVOS` y se pasó `ref=ref_descarga` a `aplicar_manifeste()` y `raw_url()`.
+- En `harvester/cli.py`: se pasó `ejecutar=_ejecutar_paso` en todas las invocaciones de `updater.update()`.
+- En `harvester/state_report.py`, `harvester/bootstrap.py`, `harvester/elevate.py` y `harvester/browser_scan.py`: se agregó `encoding="oem" if os.name == "nt" else "utf-8"` y `errors="replace"` (y `errors="replace"` en PowerShell) a las llamadas `subprocess.run(..., capture_output=True, text=True)`.
+- En `harvester/cdp.py`: `WebSocketClient.connect()` cierra `raw` si el handshake falla o lanza una excepción.
+- En `tests/test_manifest.py` y `tests/test_harvester.py`: se agregó prueba para `ARCHIVOS`/`ref` en `aplicar_manifeste` y se cerró el socket `listener` en `_MiniWebSocketServer.close()` y `test_bad_handshake_raises`.
+- Se eliminó el archivo residual `nul` del directorio raíz.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

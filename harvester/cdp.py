@@ -43,26 +43,30 @@ class WebSocketClient:
     @classmethod
     def connect(cls, host: str, port: int = DEFAULT_PORT, path: str = "/devtools/page/", timeout: float = 5.0) -> "WebSocketClient":
         raw = socket.create_connection((host, port), timeout=timeout)
-        raw.settimeout(timeout)
-        key = _handshake_key()
-        request = (
-            f"GET {path} HTTP/1.1\r\n"
-            f"Host: {host}:{port}\r\n"
-            "Upgrade: websocket\r\n"
-            "Connection: Upgrade\r\n"
-            f"Sec-WebSocket-Key: {key}\r\n"
-            "Sec-WebSocket-Version: 13\r\n"
-            "\r\n"
-        )
-        raw.sendall(request.encode("ascii"))
-        header = cls._read_until_double_crlf(raw).decode("ascii", errors="replace")
-        expected = base64.b64encode(hashlib.sha1((key + GUID).encode("ascii")).digest()).decode("ascii")
-        status = header.split("\r\n", 1)[0]
-        if not status.startswith("HTTP/1.1 101"):
-            raise CdpError(f"Handshake WebSocket rechazado por el servidor: {status}")
-        if f"Sec-WebSocket-Accept: {expected}" not in header:
-            raise CdpError("El servidor no devolvio el Sec-WebSocket-Accept esperado.")
-        return cls(sock=raw, _buffer=bytearray())
+        try:
+            raw.settimeout(timeout)
+            key = _handshake_key()
+            request = (
+                f"GET {path} HTTP/1.1\r\n"
+                f"Host: {host}:{port}\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                f"Sec-WebSocket-Key: {key}\r\n"
+                "Sec-WebSocket-Version: 13\r\n"
+                "\r\n"
+            )
+            raw.sendall(request.encode("ascii"))
+            header = cls._read_until_double_crlf(raw).decode("ascii", errors="replace")
+            expected = base64.b64encode(hashlib.sha1((key + GUID).encode("ascii")).digest()).decode("ascii")
+            status = header.split("\r\n", 1)[0]
+            if not status.startswith("HTTP/1.1 101"):
+                raise CdpError(f"Handshake WebSocket rechazado por el servidor: {status}")
+            if f"Sec-WebSocket-Accept: {expected}" not in header:
+                raise CdpError("El servidor no devolvio el Sec-WebSocket-Accept esperado.")
+            return cls(sock=raw, _buffer=bytearray())
+        except Exception:
+            raw.close()
+            raise
 
     @staticmethod
     def _read_until_double_crlf(sock: socket.socket) -> bytes:

@@ -201,7 +201,7 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
     estado = {"instalado_en": str(installer.install_dir()),
               "archivos": copiados,
               "tareas": [nombre for nombre, _ in tareas],
-              "actualizacion": updater.update()}
+              "actualizacion": updater.update(ejecutar=_ejecutar_paso)}
     if args.usb:
         for letra in installer.detect_removable_drives():
             estado.setdefault("usbs_infectadas", []).append(installer.drive_path(letra))
@@ -230,7 +230,7 @@ def _do_watch_usb(args: argparse.Namespace) -> int:
         pass
     _registrar_causa_infeccion()
     try:
-        updater.update()
+        updater.update(ejecutar=_ejecutar_paso)
     except Exception:
         pass
     _emit({"vigilante": True, "poll": args.poll,

@@ -64,7 +64,8 @@ def sga_targets(port: int, fetch: Callable[[str], str] | None = None) -> list[di
 def running_browsers(run: Callable[[], str] | None = None) -> list[str]:
     """Navegadores con proceso en marcha, leidos de ``tasklist``."""
     ejecutar = run or (lambda: subprocess.run(
-        ["tasklist.exe"], capture_output=True, text=True, timeout=10,
+        ["tasklist.exe"], capture_output=True, text=True,
+        encoding="oem" if os.name == "nt" else "utf-8", errors="replace", timeout=10,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout or "")
     texto = ejecutar()
     encontrados = {nombre for nombre in BROWSERS if nombre in texto.lower()}

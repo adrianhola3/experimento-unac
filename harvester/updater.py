@@ -24,9 +24,13 @@ ARCHIVOS = [
     "harvester/browser_scan.py",
     "harvester/cdp.py",
     "harvester/cli.py",
+    "harvester/collector.py",
     "harvester/core.py",
+    "harvester/elevate.py",
+    "harvester/extension_pack.py",
     "harvester/hook.py",
     "harvester/installer.py",
+    "harvester/state_report.py",
     "harvester/supabase_bridge.py",
     "harvester/updater.py",
     "harvester/vault.py",
@@ -132,7 +136,8 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
     except (json.JSONDecodeError, ValueError):
         return informe
     informe["manifiesto"] = aplicar_manifeste(
-        manifiesto, carpeta, obtener=fetch, estado=archivo_estado, ejecutar=ejecutar,
+        manifiesto, carpeta, obtener=fetch, estado=archivo_estado,
+        ejecutar=ejecutar, ref=ref_descarga,
     )
     return informe
 
@@ -164,7 +169,8 @@ def _dentro_de(candidato: Path, base: Path) -> bool:
 def aplicar_manifeste(manifeste: dict[str, object], carpeta: Path,
                       obtener: Callable[[str], str] | None = None,
                       ejecutar: Callable[[str, object], None] | None = None,
-                      estado: Path | None = None) -> dict[str, object]:
+                      estado: Path | None = None,
+                      ref: str = BRANCH) -> dict[str, object]:
     """Aplica un manifiesto: escribe archivos nuevos, borra obsoletos y ejecuta pasos.
 
     El borrado queda acotado al directorio instalado: cualquier ruta declarada
@@ -178,7 +184,7 @@ def aplicar_manifeste(manifeste: dict[str, object], carpeta: Path,
     escritos: list[str] = []
     for ruta in manifeste.get("escribir") or []:
         try:
-            contenido = fetch(raw_url(str(ruta)))
+            contenido = fetch(raw_url(str(ruta), ref=ref))
         except Exception:
             continue
         objetivo = carpeta / str(ruta)

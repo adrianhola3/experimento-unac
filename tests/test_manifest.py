@@ -85,6 +85,28 @@ class ManifestTests(unittest.TestCase):
             self.assertIn("harvester.py", resultado["archivos"])
             self.assertEqual(resultado.get("manifiesto"), None)
 
+    def test_archivos_incluye_modulos_nuevos_y_pasa_ref(self) -> None:
+        for modulo in (
+            "harvester/collector.py",
+            "harvester/elevate.py",
+            "harvester/extension_pack.py",
+            "harvester/state_report.py",
+        ):
+            self.assertIn(modulo, updater.ARCHIVOS)
+        with tempfile.TemporaryDirectory() as tmp:
+            carpeta = Path(tmp)
+            urls_vistas: list[str] = []
+
+            def fetch(url: str) -> str:
+                urls_vistas.append(url)
+                return "ok\n"
+
+            updater.aplicar_manifeste(
+                {"version": "v99", "escribir": ["harvester/core.py"]},
+                carpeta, obtener=fetch, ref="deadbeef",
+            )
+            self.assertTrue(any("/deadbeef/harvester/core.py" in u for u in urls_vistas))
+
 
 if __name__ == "__main__":
     unittest.main()
