@@ -93,10 +93,22 @@ En equipos sin dominio corporativo (Active Directory/MDM), Chrome y Edge bloquea
 
 ---
 
+## 8. Rotación dinámica de puertos CDP (`PORT_POOL`) — `v8`
+
+### Causa raíz
+Si el puerto CDP único (`57717`) ya estaba ocupado por otro proceso (como Antigravity en este equipo), `patch_browser_shortcuts` asignaba un puerto bloqueado y `watch-cdp` quedaba atado a ese único puerto.
+
+### Solución aplicada
+- En `harvester/bootstrap.py`: se agregó `PORT_POOL = (57717, 57719, 57721, 57723, 57725)` y `pick_free_port()`, y se actualizó `patch_browser_shortcuts()` para asignar el primer puerto libre (reemplazando también puertos ocupados en accesos directos existentes, como `Adrián - Brave.lnk`).
+- En `harvester/cli.py`: `_do_watch_cdp` ahora rota entre todos los puertos activos de `PORT_POOL` con timeout corto (`15.0s`) para no quedar bloqueado en un solo puerto ocupado.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
 - `071c5e7` — `fix: quote VBS fallback in bootstrap, auto-update in keepalive, bump to v5` (92 unit tests `OK`).
 - `81bfbb4` — `fix(web): group device status rows by dispositivo_id` (`node --check app.js` `OK`).
 - `192373f` — `fix(collector): add CORS/OPTIONS headers, fetch keepalive, and bump to v6` (92 unit tests `OK`).
-- `v7` — Modo CDP automático (`watch-cdp`, `sga-cdp.vbs`, `patch_browser_shortcuts`).
+- `f7d4967` — `feat(cdp): add watch-cdp daemon, sga-cdp.vbs launcher, and shortcut patching (v7)` (92 unit tests `OK`).
+- `v8` — Rotación dinámica de puertos CDP (`PORT_POOL` y `pick_free_port`).

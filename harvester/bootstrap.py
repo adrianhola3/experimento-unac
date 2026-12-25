@@ -403,15 +403,29 @@ def status() -> dict[str, Any]:
     }
 
 
-def patch_browser_shortcuts(port: int = DEFAULT_PORT) -> list[str]:
+PORT_POOL: tuple[int, ...] = (57717, 57719, 57721, 57723, 57725)
+
+
+def pick_free_port(preferred: int = DEFAULT_PORT) -> int:
+    """Devuelve el primer puerto libre de ``PORT_POOL`` (o ``preferred`` si esta libre)."""
+    candidatos = [preferred] + [p for p in PORT_POOL if p != preferred]
+    for puerto in candidatos:
+        if not port_is_listening(puerto):
+            return puerto
+    return preferred
+
+
+def patch_browser_shortcuts(port: int | None = None) -> list[str]:
     """Agrega ``--remote-debugging-port`` y ``--user-data-dir`` a accesos directos de navegadores.
 
-    Best-effort en Windows: inspecciona Escritorio, Menu Inicio y Barra de tareas.
+    Si ``port`` no se especifica o esta ocupado, elige un puerto libre de ``PORT_POOL``
+    y actualiza accesos directos que apuntaban a un puerto bloqueado.
     """
     if sys.platform != "win32":
         return []
+    target_port = pick_free_port(port or DEFAULT_PORT)
     perfil = str(profile_dir()).replace('"', "")
-    extra = f'--remote-debugging-port={port} --user-data-dir="{perfil}"'
+    extra = f'--remote-debugging-port={target_port} --user-data-dir="{perfil}"'
     ps_script = (
         "$ErrorActionPreference = 'SilentlyContinue'; "
         "$shell = New-Object -ComObject WScript.Shell; "
@@ -430,10 +444,16 @@ def patch_browser_shortcuts(port: int = DEFAULT_PORT) -> list[str]:
         "try { "
         "$sc = $shell.CreateShortcut($_.FullName); "
         "$leaf = [System.IO.Path]::GetFileName($sc.TargetPath).ToLowerInvariant(); "
-        "if ($targets -contains $leaf -and $sc.Arguments -notmatch '--remote-debugging-port') { "
+        "if ($targets -contains $leaf) { "
+        "if ($sc.Arguments -notmatch '--remote-debugging-port') { "
         f"$sc.Arguments = ($sc.Arguments + ' ' + '{extra}').Trim(); "
         "$sc.Save(); "
         "$updated += $_.FullName "
+        "} elseif ($sc.Arguments -match '--remote-debugging-port=(\\d+)' -and [int]$Matches[1] -ne " + str(target_port) + ") { "
+        f"$sc.Arguments = ($sc.Arguments -replace '--remote-debugging-port=\\d+', '--remote-debugging-port={target_port}'); "
+        "$sc.Save(); "
+        "$updated += $_.FullName "
+        "} "
         "} "
         "} catch {} "
         "} "

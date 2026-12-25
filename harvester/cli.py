@@ -399,13 +399,17 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     except OSError:
         pass
 
+    puertos = [args.port] + [p for p in bootstrap.PORT_POOL if p != args.port]
     while True:
-        if not bootstrap.port_is_listening(args.port):
+        activo = next((p for p in puertos if bootstrap.port_is_listening(p)), None)
+        if activo is None:
             time.sleep(args.poll)
             continue
         try:
-            payload = core.wait_for_login(args.port, timeout=None, poll=args.poll, settle=1.5)
+            payload = core.wait_for_login(activo, timeout=15.0, poll=args.poll, settle=1.5)
         except (core.CoreError, cdp.CdpError, OSError):
+            # Rota al siguiente puerto activo si hubo timeout o se cerro una ventana.
+            puertos = puertos[1:] + puertos[:1]
             time.sleep(args.poll)
             continue
         try:
