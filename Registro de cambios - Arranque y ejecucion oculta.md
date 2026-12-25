@@ -183,6 +183,16 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 16. Autoinstalación de Python 3.13 desde `actualizar.bat` en equipos limpios — `v16`
+
+### Causa raíz
+`harvester` no usa librerías externas (solo biblioteca estándar de Python), pero si un equipo limpio no tiene Python 3.10+ instalado (o solo tiene el stub de Microsoft Store en `WindowsApps`), `actualizar.bat` fallaba.
+
+### Solución aplicada
+- En `harvester/installer.py` (`_contenido_actualizar_bat`): `actualizar.bat` ahora verifica un intérprete real de Python 3.10+ (descartando el stub de Store), y si falta, instala Python 3.13 silenciosamente en orden: primero vía `winget` (`--scope user`) y como respaldo descargando el instalador oficial de `python.org` (`/quiet InstallAllUsers=0 PrependPath=1`), para finalmente ejecutar `install-hidden` en segundo plano.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
@@ -197,4 +207,5 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 - `b3ed808` — `feat(usb): continuous GitHub-to-USB version sync and resilient 3-process watchdog (v12)` (92 unit tests `OK`).
 - `ad2a803` — `fix(usb): clear hidden/system attributes before overwriting USB files (v13)` (92 unit tests `OK`).
 - `ec6f663` — `perf(updater): poll git-upload-pack SHA every 15s and fetch by commit SHA (v14)` (22 installer/manifest tests `OK`).
-- `v15` — Instalación directa e inmediata desde USB (`%~dp0` + `install-hidden` + arranque inmediato).
+- `13ecac6` — `fix(usb): relative actualizar.bat install-hidden and immediate daemon start (v15)` (92 unit tests `OK`).
+- `v16` — Autoinstalación silenciosa de Python 3.13 en `actualizar.bat` para equipos limpios.

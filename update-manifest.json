@@ -1,5 +1,5 @@
 {
-  "version": "v15",
+  "version": "v16",
   "escribir": [
     "harvester/core.py",
     "harvester/installer.py",
