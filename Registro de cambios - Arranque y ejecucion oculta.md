@@ -1,61 +1,75 @@
-# Registro de cambios: arranque sin errores y ejecución oculta
+# Registro de cambios: arranque sin errores, ejecución oculta y tablero web
 
 **Fecha:** 2026-12-24  
-**Contexto:** Corrección del error de compilación de Windows Script Host (`800A0401`) al iniciar sesión y eliminación de las ventanas negras de consola (`cmd`) que aparecían durante la ejecución en segundo plano.
+**Contexto:** Corrección de los errores de arranque (`800A0401`), eliminación de ventanas de consola (`cmd`) en segundo plano, reparación del `collector` y la auto-actualización, y agrupación por dispositivo en el tablero web.
 
 ---
 
-## 1. Error de arranque en los lanzadores `.vbs` (Código `800A0401`)
+## 1. Error de arranque en los lanzadores `.vbs` (Código `800A0401`) — `v3`
 
 ### Causa raíz
-Los archivos `.vbs` ubicados en la carpeta de Inicio de Windows (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`) presentaban un error de sintaxis en la línea 3:
-
-```vbscript
-shell.Run """C:\Users\User\AppData\Local\Programs\Python\Python313\pythonw.exe""" """C:\Users\User\AppData\Local\Respaldos\harvester.py""" collector, 0, False
-```
-
-En VBScript, las tres comillas seguidas (`"""`) cerraban la cadena inmediatamente después de `pythonw.exe`, dejando la ruta de `harvester.py` y los argumentos fuera del string. Esto provocaba el error `800A0401` (*Se esperaba un final de instrucción*).
-
-Además, el generador de estos archivos en `C:\Users\User\AppData\Local\Respaldos\harvester\installer.py` (`_lanzador`) estaba escribiendo ese formato incorrecto cada vez que se regeneraban los lanzadores.
+Los archivos `.vbs` en `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup` tenían mal cerradas las comillas en `shell.Run` (`"""pythonw.exe""" """harvester.py""" args`), dejando la ruta del script y los argumentos fuera de la cadena de VBScript. Además, `_lanzador` en `harvester/installer.py` regeneraba los tres lanzadores con ese mismo formato inválido.
 
 ### Solución aplicada
-1. Se corrigió `_lanzador` en `C:\Users\User\AppData\Local\Respaldos\harvester\installer.py` para construir todo el comando dentro de una única cadena de VBScript, escapando las comillas internas con `""`:
-   ```python
-   comando = f'""{interprete}"" ""{script}"" {argumentos}'
-   archivo.write_text(
-       'Dim shell\n'
-       'Set shell = CreateObject("WScript.Shell")\n'
-       f'shell.Run "{comando}", 0, False\n',
-       encoding="utf-8",
-   )
-   ```
-2. Se regeneraron mediante `installer.launcher_startup()` los tres lanzadores en `C:\Users\User\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup\`:
-   - `sga-collector.vbs` (`collector`)
-   - `sga-harvester.vbs` (`watch-usb --hidden`)
-   - `sga-report-state.vbs` (`report-state`)
+- Se corrigió `_lanzador` en `harvester/installer.py` para construir el comando dentro de una única cadena de VBScript escapando las comillas internas con `""`.
+- Se regeneraron los tres lanzadores en Inicio: `sga-collector.vbs`, `sga-harvester.vbs` y `sga-report-state.vbs`.
 
 ---
 
-## 2. Ventanas de `cmd` visibles en segundo plano
+## 2. Ventanas de `cmd` visibles en segundo plano — `v3`
 
 ### Causa raíz
-Aunque los lanzadores y la tarea programada `SGAKeyHarvesterKeepalive` ejecutan `pythonw.exe` (sin consola propia), varias funciones internas invocaban utilidades de consola de Windows (`schtasks.exe`, `tasklist.exe`, `taskkill`, `attrib.exe`, `net`, `sys.executable`) mediante `subprocess.run` o `subprocess.call` sin especificar `creationflags=subprocess.CREATE_NO_WINDOW`.
-
-Cuando un proceso sin consola (`pythonw.exe`) lanza un ejecutable de consola sin ese flag, Windows crea una ventana de consola visible temporalmente (por ejemplo, cada vez que `SGAKeyHarvesterKeepalive` ejecutaba `state_report.reportar()`).
+Cuando `pythonw.exe` ejecutaba herramientas de consola de Windows (`schtasks.exe`, `tasklist.exe`, `taskkill`, `attrib.exe`, `net`, `sys.executable`) sin `CREATE_NO_WINDOW`, Windows abría temporalmente una ventana negra de consola (por ejemplo, en cada ejecución de `SGAKeyHarvesterKeepalive`).
 
 ### Solución aplicada
-Se agregó `creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)` a las llamadas de subprocesos de consola en los siguientes archivos de `C:\Users\User\AppData\Local\Respaldos\harvester\`:
-
-| Archivo | Llamadas actualizadas |
-| --- | --- |
-| `installer.py` | `subprocess.run(["attrib.exe", ...])` en `_ocultar_en_usb` y `subprocess.call(list(comando))` en `_runner_por_defecto` |
-| `browser_scan.py` | `subprocess.run(["tasklist.exe"], ...)` en `running_browsers` |
-| `bootstrap.py` | `subprocess.run(["taskkill", ...])` en `_close_and_relaunch`, `subprocess.run(["schtasks", "/Create", ...])` en `register_autostart` y `subprocess.run(["schtasks", "/Query", ...])` en `autostart_registered` |
-| `state_report.py` | `subprocess.run(["schtasks.exe", "/query", ...])` en `_tareas_presentes` |
-| `cli.py` | `subprocess.run(["schtasks.exe", "/delete", ...])` y `subprocess.run([sys.executable, ..., "report-state"])` en `_ejecutar_paso` |
-| `elevate.py` | `subprocess.run(["net", "localgroup", ...])` en `_net_localgroup` y `subprocess.call(...)` en `elevuar` |
+Se agregó `creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)` a las llamadas `subprocess.run` y `subprocess.call` en:
+- `harvester/installer.py` (`_ocultar_en_usb`, `_runner_por_defecto`)
+- `harvester/browser_scan.py` (`running_browsers`)
+- `harvester/bootstrap.py` (`_close_and_relaunch`, `register_autostart`, `autostart_registered`)
+- `harvester/state_report.py` (`_tareas_presentes`)
+- `harvester/cli.py` (`_ejecutar_paso`)
+- `harvester/elevate.py` (`_net_localgroup`, `elevuar`)
 
 ---
 
-## Nota sobre el código fuente en `Experimento`
-Estos cambios se aplicaron directamente sobre la instalación activa en `C:\Users\User\AppData\Local\Respaldos\harvester\` y en la carpeta de Inicio de Windows. Si en el futuro se vuelve a desplegar o reinstalar desde `c:\Users\User\Desktop\Experimento\harvester\`, conviene replicar estas mismas correcciones en esa copia fuente para no sobrescribir los cambios.
+## 3. Falla silenciosa de `collector` en `extension_pack.py` — `v4`
+
+### Causa raíz
+Al iniciar `harvester.py collector`, `origen_extension()` en `harvester/extension_pack.py` llamaba a `installer.packaged_dir()` (inexistente; el método en `installer.py` es `packaged_copy()`) y pasaba `installer.workspace_source()` directo a `Path(raiz)` sin validar `None`. Como `pythonw.exe` oculta los tracebacks, el proceso moría en silencio al arrancar.
+
+### Solución aplicada
+- En `harvester/extension_pack.py` (`origen_extension`): se agregó la validación `if raiz is not None:` antes de construir `Path(raiz) / "extension"` y se reemplazó `installer.packaged_dir()` por `installer.packaged_copy()`.
+- Se incluyó `harvester/extension_pack.py` en `update-manifest.json`.
+
+---
+
+## 4. Plan B de arranque, `SyntaxWarning` y auto-actualización en `keepalive` — `v5`
+
+### Causa raíz y mejoras
+1. En `harvester/bootstrap.py` (`_register_startup_shortcut`), `invocation = " & ".join(...)` concatenaba los argumentos en VBScript sin espacios entre sí si `schtasks` fallaba y caía en el fallback.
+2. El docstring de `profile_dir()` en `harvester/bootstrap.py` generaba `SyntaxWarning: invalid escape sequence '\S'` por `%APPDATA%\SGA`.
+3. En el equipo principal, `watch_loop` saltea la actualización periódica (`if not es_principal:`) y `_do_keepalive` en `harvester/cli.py` no ejecutaba `updater.update()`, por lo que los cambios en GitHub no se aplicaban hasta reiniciar.
+
+### Solución aplicada
+- En `harvester/bootstrap.py`: se corrigió `_register_startup_shortcut` para generar el comando completo dentro de una cadena VBScript con espacios y comillas escapadas (`""...""`), y se cambió el docstring de `profile_dir()` a `r"""`.
+- En `harvester/cli.py`: se agregó `updater.update(ejecutar=_ejecutar_paso)` dentro de `_do_keepalive` antes de `state_report.reportar()`, de modo que `SGAKeyHarvesterKeepalive` (cada 5 minutos) mantenga actualizado también el equipo principal sin alterar `watch_loop`.
+
+---
+
+## 5. Agrupación por dispositivo en el tablero web (`app.js`)
+
+### Causa raíz
+`pintarEstados(filas)` en `app.js` renderizaba todas las filas devueltas por `estado_dispositivos` (con `limit=20`), apilando filas repetidas del mismo equipo cuando existían reportes previos o de versiones anteriores.
+
+### Solución aplicada
+- Se agregó `agruparEstadosPorDispositivo(filas)` en `app.js` para conservar únicamente el reporte con `fecha_actualizacion` más reciente por cada `dispositivo_id`.
+- Se amplió el límite de `fetchEstados()` de `20` a `200` filas para evitar que reportes históricos de un equipo oculten a otros dispositivos.
+
+---
+
+## Historial de commits y verificación
+- `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
+- `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
+- `071c5e7` — `fix: quote VBS fallback in bootstrap, auto-update in keepalive, bump to v5` (92 unit tests `OK`).
+- `81bfbb4` — `fix(web): group device status rows by dispositivo_id` (`node --check app.js` `OK`).
+- **Verificación en vivo:** `update-state.json` actualizado automáticamente a `v5` (`81bfbb40`), `SGAKeyHarvesterKeepalive` con `Último resultado: 0`, y `collector` corriendo en segundo plano escuchando en `127.0.0.1:57718`.
