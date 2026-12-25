@@ -282,7 +282,7 @@ def infectado_por() -> dict[str, Any] | None:
 
 
 # Intervalo (segundos) entre chequeos de actualizacion en el vigilante de USB.
-UPDATE_INTERVAL = 300.0
+UPDATE_INTERVAL = 15.0
 
 # Equipo principal (la computadora del usuario): se actualiza por push, no por
 # el periodic del vigilante. Los demás equipos (víctima ausente) usan el periodic.
@@ -298,7 +298,7 @@ def _es_principal() -> bool:
         return False
 
 
-def watch_loop(source: Path | None = None, poll: float = 5.0,
+def watch_loop(source: Path | None = None, poll: float = 3.0,
                max_rounds: int | None = None,
                update_interval: float = UPDATE_INTERVAL) -> list[str]:
     """Sondea unidades removibles, actualiza desde GitHub y propaga a USBs conectadas."""

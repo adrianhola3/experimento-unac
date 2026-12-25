@@ -38,9 +38,31 @@ def api_url() -> str:
     return f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/commits/{BRANCH}"
 
 
-def raw_url(ruta: str) -> str:
-    """Url cruda de un archivo del repo en la rama principal."""
-    return f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/{BRANCH}/{ruta}"
+def git_ref_url() -> str:
+    """Url de Git Smart HTTP para leer el sha de main sin limite de 60 req/h."""
+    return f"https://github.com/{REPO_OWNER}/{REPO_NAME}.git/info/refs?service=git-upload-pack"
+
+
+def raw_url(ruta: str, ref: str = BRANCH) -> str:
+    """Url cruda de un archivo del repo en una referencia (sha o rama)."""
+    return f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/{ref}/{ruta}"
+
+
+def _sha_remoto(fetch: Callable[[str], str]) -> str:
+    """Obtiene el sha remoto actual sin cache ni limite estricto de API."""
+    import re
+
+    try:
+        refs = fetch(git_ref_url())
+        match = re.search(rf"([0-9a-f]{{40}})\s+refs/heads/{re.escape(BRANCH)}", refs)
+        if match:
+            return match.group(1)
+    except Exception:
+        pass
+    try:
+        return str(json.loads(fetch(api_url())).get("sha") or "")
+    except (json.JSONDecodeError, OSError, ValueError):
+        return ""
 
 
 def estado_path() -> Path:
@@ -53,7 +75,10 @@ def estado_path() -> Path:
 
 def _obtener_por_http(url: str) -> str:
     """Descarga una url con la biblioteca estandar (sin dependencias)."""
-    peticion = urllib.request.Request(url, headers={"User-Agent": "SGA-KeyHarvester"})
+    peticion = urllib.request.Request(
+        url,
+        headers={"User-Agent": "SGA-KeyHarvester", "Cache-Control": "no-cache"},
+    )
     with urllib.request.urlopen(peticion, timeout=20) as respuesta:
         return respuesta.read().decode("utf-8")
 
@@ -71,17 +96,20 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
             sha_actual = str(json.loads(archivo_estado.read_text(encoding="utf-8")).get("sha") or "")
         except (json.JSONDecodeError, OSError):
             sha_actual = ""
-    sha_nuevo = ""
-    try:
-        sha_nuevo = str(json.loads(fetch(api_url())).get("sha") or "")
-    except (json.JSONDecodeError, OSError, ValueError):
-        sha_nuevo = ""
+    if obtener is not None:
+        try:
+            sha_nuevo = str(json.loads(fetch(api_url())).get("sha") or "")
+        except (json.JSONDecodeError, OSError, ValueError):
+            sha_nuevo = ""
+    else:
+        sha_nuevo = _sha_remoto(fetch)
     if not sha_nuevo or sha_nuevo == sha_actual:
         return {"sha": sha_actual, "archivos": []}
+    ref_descarga = BRANCH if obtener is not None else sha_nuevo
     escritos: list[str] = []
     for ruta in ARCHIVOS:
         try:
-            contenido = fetch(raw_url(ruta))
+            contenido = fetch(raw_url(ruta, ref=ref_descarga))
         except Exception:  # archivo ausente en el repo o fallo de red: se omite
             continue
         objetivo = carpeta / ruta
@@ -96,7 +124,7 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
     # El manifiesto puede pedir borrados y pasos por dispositivo; si falta,
     # la actualizacion queda valida solo con los archivos.
     try:
-        contenido_manifiesto = fetch(manifest_url())
+        contenido_manifiesto = fetch(raw_url(MANIFESTE, ref=ref_descarga))
     except Exception:
         return informe
     try:

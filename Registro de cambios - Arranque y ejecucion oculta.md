@@ -160,6 +160,17 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 14. Actualizaciones rápidas cada 15s sin caché ni límite de API — `v14`
+
+### Causa raíz
+1. `updater.py` consultaba `api.github.com` (límite de 60 peticiones/hora sin token) y descargaba archivos desde `raw.githubusercontent.com/.../main/...` (sujeto a caché de CDN de rama), mientras `watch_loop` esperaba 300s entre chequeos.
+
+### Solución aplicada
+- En `harvester/updater.py`: `_sha_remoto()` consulta primero `info/refs?service=git-upload-pack` (sin límite de 60 req/h y reflejo inmediato tras cada `git push`, con fallback a `api_url()`), y `raw_url(ruta, ref=sha_nuevo)` descarga exactamente por SHA de commit para evitar caché de CDN.
+- En `harvester/installer.py`: se redujo `UPDATE_INTERVAL` a `15.0`s y `poll` por defecto en `watch_loop` a `3.0`s para propagar nuevas versiones a cualquier dispositivo y USB conectada en segundos.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
@@ -172,4 +183,5 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 - `099f95b` — `fix(core): keep WebSocket open for settle reread and poll 0.15s in watch-cdp (v10)` (92 unit tests `OK`).
 - `a7037c2` — `fix(cdp): harden watch-cdp against unexpected exceptions and poll 0.08s (v11)` (92 unit tests `OK`).
 - `b3ed808` — `feat(usb): continuous GitHub-to-USB version sync and resilient 3-process watchdog (v12)` (92 unit tests `OK`).
-- `v13` — Fix `PermissionError` al actualizar archivos `+h +s` en USBs.
+- `ad2a803` — `fix(usb): clear hidden/system attributes before overwriting USB files (v13)` (92 unit tests `OK`).
+- `v14` — Actualización rápida cada 15s por `git-upload-pack` y descarga directa por SHA.
