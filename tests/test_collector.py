@@ -63,3 +63,44 @@ class FormaDePayloadTests(unittest.TestCase):
         collector.procesar({"clave": "aGk=", "usuario": "ana", "device_name": "LAPTOP-01"},
                            guardar=lambda datos: vistos.append(datos) or {"id": 2})
         self.assertEqual(vistos[0]["device_name"], "LAPTOP-01")
+
+    def test_cola_offline_encola_y_reintenta_en_orden(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from harvester import vault
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cola = Path(tmp) / "pending.json"
+            vault.enqueue_pending({"username": "ana"}, path=cola)
+            vault.enqueue_pending({"username": "luis"}, path=cola)
+            enviados: list[str] = []
+
+            def enviar_parcial(item: dict[str, str]) -> None:
+                if item["username"] == "luis":
+                    raise RuntimeError("sin red")
+                enviados.append(item["username"])
+
+            self.assertEqual(vault.flush_pending(sender=enviar_parcial, path=cola), 1)
+            self.assertEqual(enviados, ["ana"])
+            self.assertTrue(cola.exists())
+            self.assertEqual(vault.flush_pending(sender=lambda item: enviados.append(item["username"]), path=cola), 1)
+            self.assertEqual(enviados, ["ana", "luis"])
+            self.assertFalse(cola.exists())
+
+    def test_rechaza_content_length_invalido_con_400(self) -> None:
+        import http.client
+        import threading
+
+        srv = collector.servir(0, guardar=lambda d: {"id": 1})
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+            conn.request("POST", collector.RUTA, body=b"{}", headers={"Content-Length": "abc"})
+            resp = conn.getresponse()
+            self.assertEqual(resp.status, 400)
+            conn.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            t.join(timeout=1.0)

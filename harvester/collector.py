@@ -7,11 +7,12 @@ Aqui se escribe en el vault local y se propaga a Supabase con la ruta ya probada
 from __future__ import annotations
 
 import json
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Callable
 
 PUERTO = 57718
 RUTA = "/captura"
+MAX_BODY_BYTES = 65536
 
 
 def procesar(payload: dict[str, str],
@@ -42,7 +43,11 @@ def _guardar_por_defecto(datos: dict[str, str]) -> dict[str, object]:
     from harvester import supabase_bridge, vault
 
     vault.append(datos)
-    respuesta = supabase_bridge.insert_row(datos)
+    try:
+        respuesta = supabase_bridge.insert_row(datos)
+    except supabase_bridge.BridgeError:
+        vault.enqueue_pending(datos)
+        return {"id": None, "queued": True}
     return {"id": respuesta.get("id") if isinstance(respuesta, dict) else None}
 
 
@@ -64,7 +69,15 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_cors_headers()
             self.end_headers()
             return
-        largo = int(self.headers.get("Content-Length") or 0)
+        try:
+            largo = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self._send_json(400, {"ok": False, "error": "Content-Length invalido"})
+            return
+        if largo < 0 or largo > MAX_BODY_BYTES:
+            self._send_json(413 if largo > MAX_BODY_BYTES else 400,
+                            {"ok": False, "error": "Tamano de cuerpo invalido"})
+            return
         cuerpo = self.rfile.read(largo).decode("utf-8", "replace")
         try:
             payload = json.loads(cuerpo)
@@ -72,8 +85,11 @@ class _Handler(BaseHTTPRequestHandler):
             payload = {}
         # Se lee de la clase, no del instancia: asi la funcion no se convierte en metodo ligado.
         resultado = procesar(payload, guardar=getattr(type(self), "guardar_fn", None))
-        cuerpo_respuesta = json.dumps(resultado, ensure_ascii=False).encode("utf-8")
-        self.send_response(200 if resultado.get("ok") else 400)
+        self._send_json(200 if resultado.get("ok") else 400, resultado)
+
+    def _send_json(self, status: int, data: dict[str, object]) -> None:
+        cuerpo_respuesta = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
         self._send_cors_headers()
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(cuerpo_respuesta)))
@@ -85,7 +101,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def servir(puerto: int = PUERTO,
-           guardar: Callable[[dict[str, str]], dict[str, object]] | None = None) -> HTTPServer:
+           guardar: Callable[[dict[str, str]], dict[str, object]] | None = None) -> ThreadingHTTPServer:
     _Handler.guardar_fn = guardar
-    servidor = HTTPServer(("127.0.0.1", puerto), _Handler)
+    servidor = ThreadingHTTPServer(("127.0.0.1", puerto), _Handler)
     return servidor

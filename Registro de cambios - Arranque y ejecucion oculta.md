@@ -247,6 +247,21 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 21. Cola offline, servidor HTTP concurrente y recarga en caliente tras actualizar
+
+### Causa raíz
+1. Si fallaba la conexión a Supabase al capturar en `collector.py` o `watch-cdp`, el dato quedaba en el vault local pero no se reintentaba subir automáticamente al volver la red.
+2. `collector.py` usaba `HTTPServer` (un solo hilo) y no validaba `Content-Length` malformado o excesivo.
+3. Cuando `updater.update()` descargaba código nuevo, `collector`, `watch-cdp` y `watch-usb` seguían ejecutando la versión anterior en memoria hasta reiniciar la PC.
+
+### Solución aplicada
+- En `harvester/vault.py`, `harvester/collector.py` y `harvester/cli.py`: se agregaron `enqueue_pending()` y `flush_pending()` (`00_SGA_Pending.json`), encolando capturas si falla Supabase y sincronizándolas automáticamente en `_do_keepalive`.
+- En `harvester/collector.py`: se migró a `ThreadingHTTPServer` y se validó `Content-Length` (`0 <= largo <= 65536`, respondiendo `400`/`413`).
+- En `harvester/installer.py` y `harvester/cli.py`: se agregó `collector.pid`, bandera `restart-pending` en `watch_loop` y `_reiniciar_servicios()` en `_do_keepalive` para reiniciar los 3 servicios automáticamente cuando `updater.update()` descarga archivos nuevos.
+- En `tests/test_collector.py`: se agregaron pruebas para la cola offline y validación de `Content-Length`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

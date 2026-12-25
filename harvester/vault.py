@@ -14,13 +14,14 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from . import bootstrap
 
 VAULT_KEY = "entradas"
 # Clave que conserva el contenido previo al formato JSON de este observador.
 LEGACY_KEY = "legado"
+PENDING_NAME = "00_SGA_Pending.json"
 
 
 class VaultError(RuntimeError):
@@ -77,3 +78,56 @@ def recent(limit: int = 10, path: Path | None = None) -> list[dict[str, Any]]:
     """Las ultimas ``limit`` lecturas, de la mas reciente a la mas antigua."""
     entries = read(path).get(VAULT_KEY, [])
     return list(reversed(entries[-limit:])) if limit > 0 else []
+
+
+def pending_path(path: Path | None = None) -> Path:
+    """Ruta de la cola offline pendiente de subir a Supabase."""
+    if path is not None:
+        return path
+    return bootstrap.vault_path().parent / PENDING_NAME
+
+
+def _read_pending(target: Path) -> list[dict[str, Any]]:
+    if not target.exists():
+        return []
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    entries = data.get(VAULT_KEY) if isinstance(data, dict) else None
+    return list(entries) if isinstance(entries, list) else []
+
+
+def enqueue_pending(payload: dict[str, str], path: Path | None = None) -> int:
+    """Encola una lectura fallida para reintentarla cuando vuelva la conexion."""
+    target = pending_path(path)
+    entries = _read_pending(target)
+    entries.append(dict(payload))
+    _dump(target, {VAULT_KEY: entries})
+    return len(entries)
+
+
+def flush_pending(sender: Callable[[dict[str, str]], object] | None = None,
+                  path: Path | None = None) -> int:
+    """Reintenta subir las lecturas pendientes y conserva solo las que aun fallan."""
+    target = pending_path(path)
+    entries = _read_pending(target)
+    if not entries:
+        return 0
+    if sender is None:
+        from . import supabase_bridge
+        sender = supabase_bridge.insert_row
+    sent = 0
+    remaining: list[dict[str, Any]] = []
+    for index, entry in enumerate(entries):
+        try:
+            sender(entry)
+            sent += 1
+        except Exception:
+            remaining.extend(entries[index:])
+            break
+    if remaining:
+        _dump(target, {VAULT_KEY: remaining})
+    else:
+        target.unlink(missing_ok=True)
+    return sent

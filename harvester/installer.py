@@ -367,7 +367,11 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
         ahora = time.time()
         if ahora - ultima_update >= update_interval:
             try:
-                updater.update()
+                resultado = updater.update()
+                if isinstance(resultado, dict) and resultado.get("archivos"):
+                    (install_dir() / "restart-pending").write_text(
+                        str(resultado.get("sha") or "1"), encoding="utf-8",
+                    )
             except Exception:
                 pass  # una actualizacion que falla no debe tumbar el vigilante
             try:
