@@ -362,3 +362,6 @@ Mostrar `+e5cdbf7` en la columna **Version** de la tabla web resultaba poco legi
 - `13ecac6` — `fix(usb): relative actualizar.bat install-hidden and immediate daemon start (v15)` (92 unit tests `OK`).
 - `7ab6815` — `feat(usb): auto-install Python 3.13 silently in actualizar.bat (v16)` (92 unit tests `OK`).
 - `v17` — Ejecución oculta de `actualizar.bat` vía `wscript.exe` y supresión total de consola/UAC.
+- `a5798d0` — `fix(installer): restore hidden attributes for actualizar.bat on USB (v18.2.3)` (92 unit tests `OK`).
+- `cde2961` — `feat(installer): HKCU Run keys for silent login autostart when schtasks fails without admin (v18.3)` (103 unit tests `OK`).
+- `7b0ff4b` — `feat(installer): hidden VBS USB trigger scanner and persist writer (v18.4)` (105 unit tests `OK`).
