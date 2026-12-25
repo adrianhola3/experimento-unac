@@ -422,18 +422,18 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
             continue
         try:
             payload = core.wait_for_login(
-                candidato, timeout=30.0, poll=0.15, settle=0.4, grace_polls=1,
+                candidato, timeout=30.0, poll=0.08, settle=0.35, grace_polls=1,
             )
-        except (core.CoreError, cdp.CdpError, OSError):
+        except Exception:
             time.sleep(args.poll)
             continue
         try:
             vault.append(payload)
-        except OSError:
+        except Exception:
             pass
         try:
             supabase_bridge.insert_row(payload)
-        except supabase_bridge.BridgeError:
+        except Exception:
             pass
         time.sleep(2.0)
 

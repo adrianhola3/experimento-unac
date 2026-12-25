@@ -127,6 +127,16 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 11. Blindaje de `watch-cdp` ante excepciones y sondeo de `0.08s` — `v11`
+
+### Causa raíz
+`watch-cdp` podía cerrarse ante excepciones no contempladas fuera de `(CoreError, CdpError, OSError)` o durante el guardado en vault/Supabase.
+
+### Solución aplicada
+- En `harvester/cli.py` (`_do_watch_cdp`): se envolvió el ciclo completo de `wait_for_login`, `vault.append` y `supabase_bridge.insert_row` en `except Exception:` para que el proceso nunca muera silenciosamente, y se ajustó el sondeo a `poll=0.08`s (`settle=0.35`s).
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
@@ -136,4 +146,5 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 - `f7d4967` — `feat(cdp): add watch-cdp daemon, sga-cdp.vbs launcher, and shortcut patching (v7)` (92 unit tests `OK`).
 - `186a72b` — `feat(cdp): add dynamic PORT_POOL rotation and free-port shortcut patching (v8)` (92 unit tests `OK`).
 - `d61ff39` — `fix(cdp): include port 9222 and route directly to active SGA tab (v9)` (92 unit tests `OK`).
-- `v10` — Fix de WebSocket cerrado en `wait_for_login` y sondeo rápido (`0.15s`) para autocompletado.
+- `099f95b` — `fix(core): keep WebSocket open for settle reread and poll 0.15s in watch-cdp (v10)` (92 unit tests `OK`).
+- `v11` — Blindaje `except Exception` en `watch-cdp` y sondeo `0.08s`.
