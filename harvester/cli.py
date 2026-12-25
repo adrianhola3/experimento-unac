@@ -618,11 +618,10 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
             continue
         try:
             payload = core.wait_for_login(
-                candidato, timeout=30.0, poll=0.05, settle=0.15, grace_polls=1,
+                candidato, timeout=300.0, poll=0.05, settle=0.15, grace_polls=1,
             )
         except Exception as exc:
             _log_cdp(f"wait_for_login puerto={candidato} err={exc}")
-            time.sleep(args.poll)
             continue
         firma = (
             str(payload.get("username") or ""),
