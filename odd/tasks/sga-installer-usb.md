@@ -190,3 +190,15 @@ T14 (S7): versionado por sha + version del manifiesto en `update-state.json` (ya
 - **Tests**: `InfeccionRegistroTests` en `tests/test_installer.py` (origen registrado una sola vez;
   sin registro devuelve None) + claves nuevas en `tests/test_state_report.py`. Suite **92 OK**
   (exit=0, 54.7s). `node --check app.js` OK.
+
+## v18.3-v18.4 — Autostart desde USB sin instalacion previo
+- `launcher_registry(base)` escribe 3 claves HKCU Run (`SGAKeyHarvesterUsb` -> `watch-usb --hidden`,
+  `SGAKeyHarvesterCollector` -> `collector`, `SGAKeyHarvesterReportState` -> `report-state`) cuando
+  `schtasks` falla sin administrador (`cde2961`, test `tests/test_launcher_registry.py`).
+- Disparo por USB removible: VBS oculto `%TEMP%\sga-run.vbs` escanea A-H, busca
+  `\Respaldos\harvester.py` y relanza `install-hidden watch-usb --hidden` con pythonw oculto;
+  fallback `ctualizar.bat`. Helpers `_contenido_sga_run_vbs()`, `_cmd_disparo_usb()`
+  (`wscript.exe /b`) y `escribir_sga_run_vbs()` persiste el script (`7b0ff4b`, 2 tests RED-GREEN,
+  suite total **105 OK**).
+- **Pendiente**: suscripcion WMI nativa (WqlEventQuery/VOLUMETRACKER) como disparo sin intervencion
+  desde Windows; hoy el VBS persistido requiere que algo lo ejecute al conectar.
