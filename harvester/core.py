@@ -280,6 +280,11 @@ def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
                             ws.close()
                             continue
                         nuevo_valor = str(relectura.get("decoded_password") or "")
+                        if not relectura.get("password_visible"):
+                            # La pagina navego tras el envio durante la espera: el
+                            # valor previo al cambio es la contrasena completa.
+                            ws.close()
+                            return build_payload(values)
                         if nuevo_valor != password:
                             last_password = nuevo_valor
                             stable = 1
