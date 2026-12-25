@@ -588,7 +588,10 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
                 titulo = str(t.get("title", ""))
                 if "security/Login" in url:
                     hay_login_abierto = True
-                if candidato is None and ("security/Login" in url or "UNAC | SGA" in titulo):
+                if candidato is None and (
+                    "security/Login" in url
+                    or ("UNAC | SGA" in titulo and "Espacio de trabajo" not in titulo)
+                ):
                     candidato = p
             if candidato is not None and hay_login_abierto:
                 break
@@ -599,7 +602,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
             continue
         try:
             payload = core.wait_for_login(
-                candidato, timeout=30.0, poll=0.08, settle=0.35, grace_polls=1,
+                candidato, timeout=30.0, poll=0.08, settle=0.15, grace_polls=1,
             )
         except Exception:
             time.sleep(args.poll)

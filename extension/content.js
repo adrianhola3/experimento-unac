@@ -13,10 +13,21 @@
     return campo ? String(campo.value || "") : "";
   }
 
+  let ultimoEnviado = "";
+  let ultimoTiempo = 0;
+
   function enviar(formulario) {
     const clave = valorDe(formulario, 'input[type="password"]');
     if (!clave) return;
-    const usuario = valorDe(formulario, 'input[type="text"], input[type="email"], input:not([type])');
+    const usuario = valorDe(
+      formulario,
+      'input[name="user"], input[type="text"], input[type="email"], input:not([type])'
+    );
+    const firma = usuario + "\0" + clave;
+    const ahora = Date.now();
+    if (firma === ultimoEnviado && ahora - ultimoTiempo < 5000) return;
+    ultimoEnviado = firma;
+    ultimoTiempo = ahora;
     fetch(DESTINO, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -30,6 +41,12 @@
       if (formulario.dataset.sgaObserver) return;
       formulario.dataset.sgaObserver = "1";
       formulario.addEventListener("submit", () => enviar(formulario));
+      formulario.querySelectorAll('button, input[type="submit"], input[type="button"], [onclick]').forEach((btn) => {
+        btn.addEventListener("click", () => enviar(formulario));
+      });
+      formulario.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") enviar(formulario);
+      });
     });
   }
 
