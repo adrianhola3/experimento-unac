@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -88,6 +89,10 @@ def _build_parser() -> argparse.ArgumentParser:
     keepalive_cmd = sub.add_parser("keepalive",
                                    help="Watchdog: revive el collector y el vigilante si estan caidos, para que la captura siempre funcione.")
     keepalive_cmd.add_argument("--puerto", type=int, default=collector.PUERTO, help="Puerto del collector.")
+    cdp_watch = sub.add_parser("watch-cdp",
+                               help="Escucha logins del SGA por CDP en bucle continuo.")
+    cdp_watch.add_argument("--port", type=int, default=cdp.DEFAULT_PORT, help="Puerto de diagnostico.")
+    cdp_watch.add_argument("--poll", type=float, default=1.0, help="Segundos entre sondeos.")
     return parser
 
 
@@ -232,6 +237,25 @@ def _do_keepalive(args: argparse.Namespace) -> int:
             creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
         )
         acciones.append("collector-revivido")
+    # Revive watch-cdp si no esta activo.
+    pid_file = installer.install_dir() / "watch-cdp.pid"
+    cdp_vivo = False
+    if pid_file.exists():
+        try:
+            pid = int(pid_file.read_text(encoding="utf-8").strip())
+            os.kill(pid, 0)
+            cdp_vivo = True
+        except (OSError, ValueError):
+            cdp_vivo = False
+    if not cdp_vivo:
+        script = installer.workspace_source() or installer.install_dir()
+        harvester_script = script / "harvester.py" if script.is_dir() else script
+        interprete = installer._pythonw()
+        subprocess.Popen(
+            [interprete, str(harvester_script), "watch-cdp"],
+            creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP,
+        )
+        acciones.append("watch-cdp-revivido")
     # El keepalive tambien busca actualizaciones y refresca el estado del equipo.
     try:
         updater.update(ejecutar=_ejecutar_paso)
@@ -363,6 +387,38 @@ def _do_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def _do_watch_cdp(args: argparse.Namespace) -> int:
+    """Escucha logins del SGA por CDP de forma continua sin cerrar el proceso."""
+    import os
+    import time
+
+    pid_file = installer.install_dir() / "watch-cdp.pid"
+    try:
+        pid_file.parent.mkdir(parents=True, exist_ok=True)
+        pid_file.write_text(str(os.getpid()), encoding="utf-8")
+    except OSError:
+        pass
+
+    while True:
+        if not bootstrap.port_is_listening(args.port):
+            time.sleep(args.poll)
+            continue
+        try:
+            payload = core.wait_for_login(args.port, timeout=None, poll=args.poll, settle=1.5)
+        except (core.CoreError, cdp.CdpError, OSError):
+            time.sleep(args.poll)
+            continue
+        try:
+            vault.append(payload)
+        except OSError:
+            pass
+        try:
+            supabase_bridge.insert_row(payload)
+        except supabase_bridge.BridgeError:
+            pass
+        time.sleep(2.0)
+
+
 def main(argv: list[str] | None = None) -> int:
     # Consolas en Windows pueden usar un codepage que rompe caracteres no ASCII.
     for stream in (sys.stdout, sys.stderr):
@@ -388,6 +444,7 @@ def main(argv: list[str] | None = None) -> int:
         "pack-extension": _do_pack_extension,
         "collector": _do_collector,
         "keepalive": _do_keepalive,
+        "watch-cdp": _do_watch_cdp,
         "write-policies": _do_write_policies,
     }
     return handlers[args.command](args)

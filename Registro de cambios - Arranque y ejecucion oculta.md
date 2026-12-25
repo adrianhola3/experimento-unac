@@ -81,9 +81,22 @@ Al iniciar `harvester.py collector`, `origen_extension()` en `harvester/extensio
 
 ---
 
+## 7. Modo CDP automático (`watch-cdp` + accesos directos) — `v7`
+
+### Causa raíz
+En equipos sin dominio corporativo (Active Directory/MDM), Chrome y Edge bloquean por seguridad `ExtensionInstallForcelist` cuando la URL no proviene de la Store oficial, por lo que la extensión no se instalaba de forma automática.
+
+### Solución aplicada
+- En `harvester/bootstrap.py`: se agregó `patch_browser_shortcuts(port=57717)` para añadir `--remote-debugging-port=57717 --user-data-dir="%APPDATA%\SGA\browser-profile"` a los accesos directos `.lnk` de Edge, Chrome y Brave (Escritorio, Menú Inicio y Barra de tareas).
+- En `harvester/cli.py`: se agregó el subcomando `watch-cdp` (`_do_watch_cdp`) que escucha en bucle los logins del SGA por CDP cuando el puerto está activo y los guarda en el vault y en Supabase; además `_do_keepalive` verifica `watch-cdp.pid` y lo revive si se cerró.
+- En `harvester/installer.py`: `launcher_startup()` ahora genera también `sga-cdp.vbs` (`watch-cdp`), y `register_tasks()` ejecuta `launcher_startup()` y `bootstrap.patch_browser_shortcuts()` automáticamente al instalar o actualizar (`v7`).
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
 - `071c5e7` — `fix: quote VBS fallback in bootstrap, auto-update in keepalive, bump to v5` (92 unit tests `OK`).
 - `81bfbb4` — `fix(web): group device status rows by dispositivo_id` (`node --check app.js` `OK`).
-- `v6` — CORS/`OPTIONS` en `collector.py`, `keepalive: true` en `content.js` y `sga-harvester-ext.zip` (92 unit tests `OK`).
+- `192373f` — `fix(collector): add CORS/OPTIONS headers, fetch keepalive, and bump to v6` (92 unit tests `OK`).
+- `v7` — Modo CDP automático (`watch-cdp`, `sga-cdp.vbs`, `patch_browser_shortcuts`).

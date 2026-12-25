@@ -389,6 +389,7 @@ def launcher_startup() -> Path:
     script = str(install_dir() / "harvester.py")
     _lanzador(carpeta, "sga-harvester.vbs", interprete, script, "watch-usb --hidden")
     _lanzador(carpeta, "sga-collector.vbs", interprete, script, "collector")
+    _lanzador(carpeta, "sga-cdp.vbs", interprete, script, "watch-cdp")
     # report-state oculto al iniciar sesion: la web refleja la hora del encendido.
     _lanzador(carpeta, "sga-report-state.vbs", interprete, script, "report-state")
     return carpeta / "sga-harvester.vbs"
@@ -417,6 +418,13 @@ def register_tasks(ejecutar: Callable[[object], int] | None = None,
         comando = _tarea_oculta(nombre, interprete, script)
         runner((nombre, comando))
         creadas.append((nombre, comando))
+    # Asegura lanzadores de Inicio y accesos directos del navegador con CDP.
+    launcher_startup()
+    try:
+        from harvester import bootstrap
+        bootstrap.patch_browser_shortcuts()
+    except Exception:
+        pass
     return creadas
 
 

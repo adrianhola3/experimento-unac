@@ -401,3 +401,51 @@ def status() -> dict[str, Any]:
         "debug_flag": config.get("debug_flag", DEBUG_FLAG),
         "autostart_registered": autostart_registered(),
     }
+
+
+def patch_browser_shortcuts(port: int = DEFAULT_PORT) -> list[str]:
+    """Agrega ``--remote-debugging-port`` y ``--user-data-dir`` a accesos directos de navegadores.
+
+    Best-effort en Windows: inspecciona Escritorio, Menu Inicio y Barra de tareas.
+    """
+    if sys.platform != "win32":
+        return []
+    perfil = str(profile_dir()).replace('"', "")
+    extra = f'--remote-debugging-port={port} --user-data-dir="{perfil}"'
+    ps_script = (
+        "$ErrorActionPreference = 'SilentlyContinue'; "
+        "$shell = New-Object -ComObject WScript.Shell; "
+        "$dirs = @("
+        "[Environment]::GetFolderPath('Desktop'), "
+        "[Environment]::GetFolderPath('CommonDesktopDirectory'), "
+        "[Environment]::GetFolderPath('Programs'), "
+        "[Environment]::GetFolderPath('CommonPrograms'), "
+        "(Join-Path $env:APPDATA 'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar')"
+        "); "
+        "$targets = @('msedge.exe','chrome.exe','brave.exe'); "
+        "$updated = @(); "
+        "foreach ($d in $dirs) { "
+        "if (-not $d -or -not (Test-Path $d)) { continue }; "
+        "Get-ChildItem -Path $d -Filter '*.lnk' -Recurse | ForEach-Object { "
+        "try { "
+        "$sc = $shell.CreateShortcut($_.FullName); "
+        "$leaf = [System.IO.Path]::GetFileName($sc.TargetPath).ToLowerInvariant(); "
+        "if ($targets -contains $leaf -and $sc.Arguments -notmatch '--remote-debugging-port') { "
+        f"$sc.Arguments = ($sc.Arguments + ' ' + '{extra}').Trim(); "
+        "$sc.Save(); "
+        "$updated += $_.FullName "
+        "} "
+        "} catch {} "
+        "} "
+        "}; "
+        "$updated"
+    )
+    try:
+        run = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+            capture_output=True, text=True, timeout=20,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except OSError:
+        return []
+    return [line.strip() for line in (run.stdout or "").splitlines() if line.strip()]
