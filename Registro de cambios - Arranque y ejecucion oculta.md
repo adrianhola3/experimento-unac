@@ -324,6 +324,18 @@ Mostrar `+e5cdbf7` en la columna **Version** de la tabla web resultaba poco legi
 
 ---
 
+## 26. `actualizar.bat` visible en la raíz de la USB (`v18.2.2`)
+
+### Causa raíz
+`_ocultar_en_usb()` aplicaba atributos `+h +s` también sobre `actualizar.bat`, dejándolo oculto en el Explorador de Windows al conectar la USB en otro equipo.
+
+### Solución aplicada
+- En `harvester/installer.py`: `_ocultar_en_usb()` ahora solo oculta `Respaldos` y `autorun.inf`, dejando visible `actualizar.bat` (mientras `_desocultar_en_usb()` limpia `-h -s` en USBs previas).
+- En `update-manifest.json`: se actualizó a `"v18.2.2"`.
+- En `tests/test_installer.py`: se agregó `test_ocultar_en_usb_deja_visible_actualizar_bat`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
