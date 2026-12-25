@@ -55,12 +55,11 @@ def _tareas_presentes() -> list[str]:
 
 
 def formatear_version(version_local: str, sha_local: str) -> str:
-    """Combina version del manifiesto y SHA corto (ej. ``v18.2+4c4ac05``)."""
+    """Devuelve la version legible del manifiesto (o SHA corto si falta)."""
     ver = str(version_local or "").strip()
-    sha = str(sha_local or "").strip()[:7]
-    if ver and sha:
-        return f"{ver}+{sha}"
-    return ver or sha
+    if ver:
+        return ver
+    return str(sha_local or "").strip()[:7]
 
 
 def estado_actual() -> dict[str, Any]:

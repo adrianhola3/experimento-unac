@@ -444,8 +444,7 @@ function formatearVersionEstado(versionRaw, shaRepo) {
   const sha = String(shaRepo || "").trim().slice(0, 7);
   if (!ver) return sha;
   if (/^[0-9a-f]{12,}$/i.test(ver)) return ver.slice(0, 7);
-  if (sha && !ver.includes("+")) return `${ver}+${sha}`;
-  return ver;
+  return ver.split("+")[0];
 }
 
 function pintarEstados(filas) {
@@ -475,9 +474,12 @@ function pintarEstados(filas) {
         : "",
       fila.fecha_actualizacion ? new Date(fila.fecha_actualizacion).toLocaleString() : "",
     ];
-    for (const valor of celdas) {
+    for (let i = 0; i < celdas.length; i += 1) {
       const td = document.createElement("td");
-      td.textContent = String(valor);
+      td.textContent = String(celdas[i]);
+      if (i === 1 && estado.sha_repo) {
+        td.title = `Commit: ${String(estado.sha_repo).slice(0, 7)}`;
+      }
       tr.appendChild(td);
     }
     cuerpo.appendChild(tr);

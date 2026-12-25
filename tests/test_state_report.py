@@ -38,12 +38,12 @@ class StateReportTests(unittest.TestCase):
         self.assertFalse(informe["ok"])
         self.assertIn("error", informe)
 
-    def test_formatear_version_combina_manifiesto_y_sha_corto(self) -> None:
+    def test_formatear_version_prioriza_version_legible(self) -> None:
         self.assertEqual(
-            state_report.formatear_version("v18.2", "4c4ac051234567890"),
-            "v18.2+4c4ac05",
+            state_report.formatear_version("v18.2.1", "4c4ac051234567890"),
+            "v18.2.1",
         )
-        self.assertEqual(state_report.formatear_version("v18.2", ""), "v18.2")
+        self.assertEqual(state_report.formatear_version("v18.2.1", ""), "v18.2.1")
         self.assertEqual(state_report.formatear_version("", "4c4ac0512345"), "4c4ac05")
         self.assertEqual(state_report.formatear_version("", ""), "")
 

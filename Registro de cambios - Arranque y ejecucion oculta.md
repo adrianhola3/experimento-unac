@@ -312,6 +312,18 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 25. Formato limpio de versión en la web (`v18.2.1`)
+
+### Causa raíz
+Mostrar `+e5cdbf7` en la columna **Version** de la tabla web resultaba poco legible.
+
+### Solución aplicada
+- En `update-manifest.json`: se actualizó `"version"` a `"v18.2.1"`.
+- En `harvester/state_report.py`: `formatear_version()` prioriza la versión semántica legible (`v18.2.1`), dejando `sha_repo` como campo separado.
+- En `app.js`: `formatearVersionEstado()` muestra únicamente la versión limpia (ej. `v18.2.1`) y deja el SHA del commit en el tooltip (`title`) al pasar el mouse.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
