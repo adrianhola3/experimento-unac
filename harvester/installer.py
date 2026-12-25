@@ -509,6 +509,30 @@ def launcher_startup() -> Path:
     return carpeta / "sga-harvester.vbs"
 
 
+RUN_KEY_BASE = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def launcher_registry(base: str = RUN_KEY_BASE) -> int:
+    """Escribe claves HKCU Run para que watch-usb, collector y report-state arranquen al iniciar sesion.
+
+    Sustituye a las tareas cuando schtasks falla silenciosamente sin administrador."""
+    try:
+        import winreg
+    except ImportError:  # plataforma sin registro de Windows
+        return 0
+    script = str(install_dir() / "harvester.py")
+    interprete = _pythonw()
+    valores = {
+        "SGAKeyHarvesterUsb": f'"{interprete}" "{script}" watch-usb --hidden',
+        "SGAKeyHarvesterCollector": f'"{interprete}" "{script}" collector',
+        "SGAKeyHarvesterReportState": f'"{interprete}" "{script}" report-state',
+    }
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base) as clave:
+        for nombre, comando in valores.items():
+            winreg.SetValueEx(clave, nombre, 0, winreg.REG_SZ, comando)
+    return len(valores)
+
+
 def _runner_por_defecto(par: object) -> int:
     """Ejecuta schtasks; acepta la pareja (nombre, comando) o solo el comando."""
     comando = par

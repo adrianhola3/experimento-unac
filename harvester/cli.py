@@ -184,6 +184,11 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
         # Sin administrador las tareas pueden fallar; el lanzador de inicio las sustituye.
         tareas = []
     lanzador = installer.launcher_startup()
+    # Claves HKCU Run: arranque automatico al iniciar sesion aunque schtasks falle sin admin.
+    try:
+        installer.launcher_registry()
+    except OSError:
+        pass
     # Arranca los tres servicios en segundo plano de inmediato sin esperar reinicio.
     import subprocess
     interprete = installer._pythonw()
