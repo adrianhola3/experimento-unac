@@ -604,5 +604,16 @@ class AutostartTests(unittest.TestCase):
         self.assertEqual(result["task"], bootstrap.AUTOSTART_NAME)
 
 
+class KeepalivePidTests(unittest.TestCase):
+    def test_pid_vivo_detecta_proceso_actual_y_descarta_invalido(self) -> None:
+        import os
+        from harvester import cli
+
+        self.assertTrue(cli._pid_vivo(os.getpid()))
+        self.assertFalse(cli._pid_vivo(0))
+        self.assertFalse(cli._pid_vivo(-1))
+        self.assertFalse(cli._pid_vivo(99999999))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -223,6 +223,18 @@ Brave iniciado desde el Menú Inicio escuchaba en el puerto estándar `9222`, qu
 
 ---
 
+## 19. Corrección de procesos duplicados en `keepalive` (`_pid_vivo` en Windows)
+
+### Causa raíz
+`_do_keepalive` en `harvester/cli.py` usaba `os.kill(pid, 0)` para verificar si `watch-cdp` y `watch-usb` seguían activos. En Windows, `os.kill(pid, 0)` intenta enviar `CTRL_C_EVENT` y falla sobre procesos `pythonw.exe` desacoplados sin consola, por lo que `keepalive` asumía que ambos estaban muertos cada 5 minutos y lanzaba copias duplicadas (~15 instancias simultáneas).
+
+### Solución aplicada
+- En `harvester/cli.py`: se implementó `_pid_vivo(pid)` usando `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` + `GetExitCodeProcess` (`STILL_ACTIVE == 259`) en Windows, y se agregó `CREATE_NO_WINDOW` al relanzar los servicios desde `_do_keepalive`.
+- En `tests/test_harvester.py`: se agregó `KeepalivePidTests` para validar `_pid_vivo`.
+- En este equipo se limpiaron las instancias duplicadas de `watch-cdp` y `watch-usb --hidden` dejando exactamente 1 `collector`, 1 `watch-cdp` y 1 `watch-usb --hidden` activos.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
