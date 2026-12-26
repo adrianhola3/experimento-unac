@@ -381,6 +381,18 @@ Mostrar `+e5cdbf7` en la columna **Version** de la tabla web resultaba poco legi
 
 ---
 
+## 30. Auto-actualización cada 15s y reinicio inmediato en todos los equipos (`v18.4.8`)
+
+### Causa raíz
+1. `watch_loop()` en `harvester/installer.py` omitía `updater.update()` cuando `_es_principal()` devolvía `True` (`DESKTOP-3M8SKFG`), dejando la actualización automática solo a `SGAKeyHarvesterKeepalive` (cada 5 minutos).
+2. Aun en equipos no principales, `watch_loop()` solo escribía `restart-pending` y esperaba hasta 5 minutos a que `keepalive` reiniciara los servicios.
+
+### Solución aplicada
+- En `harvester/installer.py`: se quitó el bloqueo `if not _es_principal():` en `watch_loop()` para que todo equipo sondee GitHub cada 15s, y cuando `updater.update()` descarga archivos nuevos lanza `harvester.py keepalive` desacoplado de inmediato para reiniciar `collector`, `watch-cdp` y `watch-usb` sin esperar 5 minutos.
+- En `update-manifest.json`: se actualizó a `"v18.4.8"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

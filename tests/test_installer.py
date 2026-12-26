@@ -241,8 +241,8 @@ class InstallerTests(unittest.TestCase):
             updater.update = original_update
         self.assertGreater(len(calls), 0)
 
-    def test_watch_loop_does_not_update_periodically_on_principal_device(self) -> None:
-        """En el equipo principal (DESKTOP-3M8SKFG) el periodic NO corre (push-driven)."""
+    def test_watch_loop_updates_periodically_on_principal_device(self) -> None:
+        """Incluso en el equipo principal (DESKTOP-3M8SKFG) el vigilante actualiza cada 15s."""
         workspace = Path(tempfile.mkdtemp()) / "workspace"
         (workspace / "harvester").mkdir(parents=True)
         (workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
@@ -263,7 +263,7 @@ class InstallerTests(unittest.TestCase):
             installer.time.sleep = original_sleep
             installer._es_principal = original_principal
             updater.update = original_update
-        self.assertEqual(len(calls), 0)
+        self.assertGreater(len(calls), 0)
 
     def test_push_wrapper_updates_after_push(self) -> None:
         """El wrapper scripts/push.sh ejecuta git push y luego harvester.py update."""

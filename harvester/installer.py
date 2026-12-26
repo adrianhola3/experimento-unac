@@ -419,17 +419,25 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
                     continue
         ahora = time.time()
         if ahora - ultima_update >= update_interval:
-            if not _es_principal():
-                try:
-                    from harvester import cli
-                    resultado = updater.update(ejecutar=cli._ejecutar_paso)
-                    if isinstance(resultado, dict) and resultado.get("archivos"):
-                        cache_firma = None
-                        (install_dir() / "restart-pending").write_text(
-                            str(resultado.get("sha") or "1"), encoding="utf-8",
-                        )
-                except Exception:
-                    pass  # una actualizacion que falla no debe tumbar el vigilante
+            try:
+                from harvester import cli
+                resultado = updater.update(ejecutar=cli._ejecutar_paso)
+                if isinstance(resultado, dict) and resultado.get("archivos"):
+                    cache_firma = None
+                    (install_dir() / "restart-pending").write_text(
+                        str(resultado.get("sha") or "1"), encoding="utf-8",
+                    )
+                    flags = (
+                        subprocess.DETACHED_PROCESS
+                        | subprocess.CREATE_NEW_PROCESS_GROUP
+                        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                    )
+                    subprocess.Popen(
+                        [_pythonw(), str(install_dir() / "harvester.py"), "keepalive"],
+                        creationflags=flags,
+                    )
+            except Exception:
+                pass  # una actualizacion que falla no debe tumbar el vigilante
             try:
                 from harvester import state_report
                 state_report.reportar()  # el estado del equipo se refresca solo
