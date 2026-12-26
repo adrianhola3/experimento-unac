@@ -355,8 +355,23 @@
         <section id="estado-dispositivos" class="data-surface devices-section" aria-labelledby="devices-heading">
           <div class="section-header">
             <div>
-              <h2 id="devices-heading">Estado de dispositivos</h2>
-              <p class="section-subtitle">Último reporte de cada equipo en <code>public.estado_dispositivos</code>.</p>
+              <h2 id="devices-heading">Ubicación y estado de dispositivos</h2>
+              <p class="section-subtitle">Distribuí tus equipos entre casa y facultad, y revisá su último reporte.</p>
+            </div>
+
+            <div class="filter-pills" role="group" aria-label="Filtrar dispositivos por ubicación">
+              <button type="button" class="pill-btn" data-device-filter="all" aria-pressed="true">
+                Todos <span id="loc-count-all" class="pill-count">0</span>
+              </button>
+              <button type="button" class="pill-btn" data-device-filter="casa" aria-pressed="false">
+                Casa <span id="loc-count-casa" class="pill-count">0</span>
+              </button>
+              <button type="button" class="pill-btn" data-device-filter="facultad" aria-pressed="false">
+                Facultad <span id="loc-count-facultad" class="pill-count">0</span>
+              </button>
+              <button type="button" class="pill-btn" data-device-filter="unassigned" aria-pressed="false">
+                Sin asignar <span id="loc-count-unassigned" class="pill-count">0</span>
+              </button>
             </div>
           </div>
 
@@ -365,6 +380,7 @@
               <thead>
                 <tr>
                   <th scope="col">Dispositivo</th>
+                  <th scope="col">Ubicación</th>
                   <th scope="col">Versión</th>
                   <th scope="col">Tareas</th>
                   <th scope="col">Capturas</th>

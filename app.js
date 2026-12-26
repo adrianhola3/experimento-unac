@@ -31,7 +31,13 @@ function decodeClave(raw) {
 const STORAGE_KEYS = {
   aliases: "experimento.userAliases.v1",
   knownUsers: "experimento.knownUsers.v1",
+  deviceLocations: "experimento.deviceLocations.v1",
   colorScheme: "experimento.colorScheme",
+};
+
+const LOCATION_META = {
+  casa: { label: "Casa", className: "badge--casa" },
+  facultad: { label: "Facultad", className: "badge--facultad" },
 };
 
 const TAG_META = {
@@ -89,6 +95,11 @@ const elements = {
 
   estadoBody: document.getElementById("estado-body"),
   estadoVacio: document.getElementById("estado-vacio"),
+  deviceFilterPills: document.querySelectorAll(".pill-btn[data-device-filter]"),
+  locCountAll: document.getElementById("loc-count-all"),
+  locCountCasa: document.getElementById("loc-count-casa"),
+  locCountFacultad: document.getElementById("loc-count-facultad"),
+  locCountUnassigned: document.getElementById("loc-count-unassigned"),
   liveStatus: document.getElementById("live-status"),
 
   aliasDialog: document.getElementById("alias-dialog"),
@@ -115,10 +126,12 @@ const state = {
   devices: [],
   aliases: loadJsonStorage(STORAGE_KEYS.aliases, {}),
   knownUsers: new Set(loadJsonStorage(STORAGE_KEYS.knownUsers, [])),
+  deviceLocations: loadJsonStorage(STORAGE_KEYS.deviceLocations, {}),
   sortColumnIndex: 4,
   sortDirection: "descending",
   query: "",
   filter: "all",
+  deviceFilter: "all",
   editingUserKey: null,
   timerId: null,
   inFlight: false,
@@ -219,7 +232,20 @@ function createRecordRow(record) {
 
   const tdDispositivo = document.createElement("td");
   tdDispositivo.dataset.value = record.dispositivo_id ?? "";
-  tdDispositivo.textContent = record.dispositivo_id || "—";
+  const deviceLoc = getDeviceLocation(record.dispositivo_id);
+  if (deviceLoc && LOCATION_META[deviceLoc]) {
+    const devWrap = document.createElement("div");
+    devWrap.className = "device-cell";
+    const devName = document.createElement("span");
+    devName.textContent = record.dispositivo_id || "—";
+    devWrap.append(
+      devName,
+      createBadge(LOCATION_META[deviceLoc].label, LOCATION_META[deviceLoc].className)
+    );
+    tdDispositivo.appendChild(devWrap);
+  } else {
+    tdDispositivo.textContent = record.dispositivo_id || "—";
+  }
 
   const tdUsuario = document.createElement("td");
   tdUsuario.dataset.value = getDisplayUserName(rawUser);
@@ -643,7 +669,29 @@ function toggleTheme() {
   }
 }
 
-/* --- Estado de dispositivos --- */
+/* --- Ubicación y estado de dispositivos --- */
+function getDeviceLocation(deviceId) {
+  const key = String(deviceId ?? "").trim();
+  if (!key) return "";
+  const loc = state.deviceLocations[key];
+  return loc === "casa" || loc === "facultad" ? loc : "";
+}
+
+function setDeviceLocation(deviceId, location) {
+  const key = String(deviceId ?? "").trim();
+  if (!key) return;
+  if (location === "casa" || location === "facultad") {
+    state.deviceLocations[key] = location;
+  } else {
+    delete state.deviceLocations[key];
+  }
+  saveJsonStorage(STORAGE_KEYS.deviceLocations, state.deviceLocations);
+  renderDevices(state.devices);
+  renderRecords();
+  const label = LOCATION_META[location]?.label ?? "Sin asignar";
+  elements.liveStatus.textContent = `Dispositivo ${key} asignado a ${label}.`;
+}
+
 function groupDevices(rows) {
   const byDevice = new Map();
   for (const row of rows) {
@@ -674,16 +722,70 @@ function formatDeviceVersion(versionRaw, shaRepo) {
 function renderDevices(rows) {
   const grouped = groupDevices(rows);
   elements.statDevices.textContent = String(grouped.length);
-  elements.estadoBody.replaceChildren();
-  elements.estadoVacio.hidden = grouped.length > 0;
 
+  let casaCount = 0;
+  let facultadCount = 0;
+  let unassignedCount = 0;
   for (const row of grouped) {
+    const loc = getDeviceLocation(row.dispositivo_id);
+    if (loc === "casa") casaCount += 1;
+    else if (loc === "facultad") facultadCount += 1;
+    else unassignedCount += 1;
+  }
+
+  elements.locCountAll.textContent = String(grouped.length);
+  elements.locCountCasa.textContent = String(casaCount);
+  elements.locCountFacultad.textContent = String(facultadCount);
+  elements.locCountUnassigned.textContent = String(unassignedCount);
+
+  const visible = grouped.filter((row) => {
+    const loc = getDeviceLocation(row.dispositivo_id);
+    if (state.deviceFilter === "casa") return loc === "casa";
+    if (state.deviceFilter === "facultad") return loc === "facultad";
+    if (state.deviceFilter === "unassigned") return !loc;
+    return true;
+  });
+
+  elements.estadoBody.replaceChildren();
+  elements.estadoVacio.hidden = visible.length > 0;
+  if (grouped.length > 0 && visible.length === 0) {
+    elements.estadoVacio.textContent = "No hay dispositivos en esta ubicación.";
+  } else {
+    elements.estadoVacio.textContent = "Sin estados reportados todavía.";
+  }
+
+  for (const row of visible) {
     const estado = row.estado || {};
+    const deviceId = row.dispositivo_id || "";
+    const currentLoc = getDeviceLocation(deviceId);
     const tr = document.createElement("tr");
 
     const thDevice = document.createElement("th");
     thDevice.scope = "row";
-    thDevice.textContent = row.dispositivo_id || "—";
+    thDevice.textContent = deviceId || "—";
+
+    const tdLocation = document.createElement("td");
+    const locSelect = document.createElement("select");
+    locSelect.className = "location-select";
+    locSelect.dataset.location = currentLoc || "none";
+    locSelect.setAttribute("aria-label", `Ubicación de ${deviceId || "dispositivo"}`);
+
+    for (const [value, text] of [
+      ["", "Sin asignar"],
+      ["casa", "Casa"],
+      ["facultad", "Facultad"],
+    ]) {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = text;
+      if (value === currentLoc) opt.selected = true;
+      locSelect.appendChild(opt);
+    }
+
+    locSelect.addEventListener("change", () => {
+      setDeviceLocation(deviceId, locSelect.value);
+    });
+    tdLocation.appendChild(locSelect);
 
     const tdVersion = document.createElement("td");
     tdVersion.textContent = formatDeviceVersion(row.version, estado.sha_repo);
@@ -716,7 +818,7 @@ function renderDevices(rows) {
       ? formatTimestamp(row.fecha_actualizacion).text
       : "—";
 
-    tr.append(thDevice, tdVersion, tdTasks, tdCaptures, tdBrowsers, tdActive, tdUpdated);
+    tr.append(thDevice, tdLocation, tdVersion, tdTasks, tdCaptures, tdBrowsers, tdActive, tdUpdated);
     elements.estadoBody.appendChild(tr);
   }
 }
@@ -821,6 +923,16 @@ function init() {
     });
   }
 
+  for (const pill of elements.deviceFilterPills) {
+    pill.addEventListener("click", () => {
+      state.deviceFilter = pill.dataset.deviceFilter || "all";
+      for (const p of elements.deviceFilterPills) {
+        p.setAttribute("aria-pressed", String(p === pill));
+      }
+      renderDevices(state.devices);
+    });
+  }
+
   elements.refreshBtn.addEventListener("click", () => fetchAll());
   elements.autoRefresh.addEventListener("change", syncAutoRefresh);
   elements.themeToggle.addEventListener("click", toggleTheme);
@@ -854,6 +966,10 @@ function init() {
       state.aliases = loadJsonStorage(STORAGE_KEYS.aliases, {});
       renderRecords();
       renderAliasesList();
+    } else if (event.key === STORAGE_KEYS.deviceLocations) {
+      state.deviceLocations = loadJsonStorage(STORAGE_KEYS.deviceLocations, {});
+      renderDevices(state.devices);
+      renderRecords();
     } else if (event.key === STORAGE_KEYS.colorScheme) {
       elements.colorSchemeMeta.content = event.newValue || "light dark";
     }

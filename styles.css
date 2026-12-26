@@ -708,8 +708,32 @@ h1 {
 }
 
 .section-header {
-  padding: 1.1rem 1.25rem 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 1.1rem 1.25rem 0.95rem;
   border-block-end: 1px solid var(--border-subtle);
+}
+
+.pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.2rem;
+  padding: 0 0.35rem;
+  margin-inline-start: 0.2rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-tint);
+  color: var(--text-muted);
+}
+
+.pill-btn[aria-pressed="true"] .pill-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
 }
 
 .section-header h2 {
@@ -777,14 +801,15 @@ h1 {
 }
 
 .data-table--devices {
-  min-inline-size: 680px;
+  min-inline-size: 760px;
   --label-1: "Dispositivo";
-  --label-2: "Versión";
-  --label-3: "Tareas";
-  --label-4: "Capturas";
-  --label-5: "Navegadores";
-  --label-6: "Estado";
-  --label-7: "Actualizado";
+  --label-2: "Ubicación";
+  --label-3: "Versión";
+  --label-4: "Tareas";
+  --label-5: "Capturas";
+  --label-6: "Navegadores";
+  --label-7: "Estado";
+  --label-8: "Actualizado";
 }
 
 .data-table thead {
@@ -986,6 +1011,46 @@ th[aria-sort="descending"] .arrow-up {
   color: var(--new-text);
 }
 
+.badge--casa {
+  background: light-dark(oklch(0.93 0.055 155), oklch(0.28 0.065 155));
+  color: light-dark(oklch(0.32 0.11 155), oklch(0.86 0.09 155));
+}
+
+.badge--facultad {
+  background: light-dark(oklch(0.93 0.055 245), oklch(0.3 0.075 248));
+  color: light-dark(oklch(0.34 0.12 250), oklch(0.86 0.08 242));
+}
+
+.device-cell {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.location-select {
+  min-block-size: 2rem;
+  padding: 0.2rem 0.55rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--heading);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.location-select[data-location="casa"] {
+  border-color: light-dark(oklch(0.7 0.11 155), oklch(0.5 0.1 155));
+  background: light-dark(oklch(0.95 0.04 155), oklch(0.26 0.05 155));
+}
+
+.location-select[data-location="facultad"] {
+  border-color: light-dark(oklch(0.68 0.11 248), oklch(0.52 0.11 248));
+  background: light-dark(oklch(0.95 0.04 248), oklch(0.27 0.055 248));
+}
+
 .btn-rename {
   display: inline-flex;
   align-items: center;
@@ -1138,6 +1203,10 @@ th[aria-sort="descending"] .arrow-up {
 
   .data-table--devices tbody td:nth-child(7)::before {
     content: var(--label-7);
+  }
+
+  .data-table--devices tbody td:nth-child(8)::before {
+    content: var(--label-8);
   }
 }
 
