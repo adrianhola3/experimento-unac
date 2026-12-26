@@ -355,8 +355,10 @@
         <section id="estado-dispositivos" class="data-surface devices-section" aria-labelledby="devices-heading">
           <div class="section-header">
             <div>
-              <h2 id="devices-heading">Ubicación y estado de dispositivos</h2>
-              <p class="section-subtitle">Distribuí tus equipos entre casa y facultad, y revisá su último reporte.</p>
+              <h2 id="devices-heading">Mapa espacial y estado de dispositivos</h2>
+              <p class="section-subtitle">
+                Distribución gráfica entre <strong>Casa</strong> y la <strong>FIIS · UNAC</strong> (Bellavista, Callao). Seleccioná un equipo y hacé clic en un ambiente para ubicarlo.
+              </p>
             </div>
 
             <div class="filter-pills" role="group" aria-label="Filtrar dispositivos por ubicación">
@@ -367,11 +369,72 @@
                 Casa <span id="loc-count-casa" class="pill-count">0</span>
               </button>
               <button type="button" class="pill-btn" data-device-filter="facultad" aria-pressed="false">
-                Facultad <span id="loc-count-facultad" class="pill-count">0</span>
+                FIIS UNAC <span id="loc-count-facultad" class="pill-count">0</span>
               </button>
               <button type="button" class="pill-btn" data-device-filter="unassigned" aria-pressed="false">
                 Sin asignar <span id="loc-count-unassigned" class="pill-count">0</span>
               </button>
+            </div>
+          </div>
+
+          <div class="spatial-console" aria-label="Distribución gráfica de dispositivos">
+            <div class="device-selector-bar">
+              <span class="selector-label">Equipo a ubicar:</span>
+              <div id="device-chips-tray" class="device-chips-tray" role="group" aria-label="Seleccionar dispositivo para ubicar en el mapa"></div>
+            </div>
+
+            <div class="blueprint-grid">
+              <!-- Zona Casa -->
+              <div class="zone-panel zone-panel--casa">
+                <div class="zone-header">
+                  <div>
+                    <span class="zone-kicker">Entorno personal</span>
+                    <h3 class="zone-title">Casa</h3>
+                  </div>
+                  <span id="casa-zone-count" class="zone-badge">0</span>
+                </div>
+
+                <button
+                  type="button"
+                  id="blueprint-casa"
+                  class="blueprint-room blueprint-room--casa"
+                  data-room-id="casa"
+                >
+                  <div class="room-head">
+                    <span class="room-code">HOME-01</span>
+                    <span class="room-type">Estación local</span>
+                  </div>
+                  <span class="room-name">PC / Laptop de Casa</span>
+                  <div id="casa-room-nodes" class="room-nodes"></div>
+                </button>
+              </div>
+
+              <!-- Zona Facultad FIIS UNAC -->
+              <div class="zone-panel zone-panel--fiis">
+                <div class="zone-header">
+                  <div>
+                    <span class="zone-kicker">Av. Juan Pablo II 306 · Bellavista</span>
+                    <h3 class="zone-title">Facultad FIIS — UNAC</h3>
+                  </div>
+
+                  <div id="fiis-floor-tabs" class="floor-tabs" role="tablist" aria-label="Pisos de la facultad FIIS">
+                    <button type="button" role="tab" class="floor-tab" data-floor="1" aria-selected="false">
+                      P1 <span class="floor-sub">Talleres</span>
+                    </button>
+                    <button type="button" role="tab" class="floor-tab" data-floor="2" aria-selected="false">
+                      P2 <span class="floor-sub">Aulas</span>
+                    </button>
+                    <button type="button" role="tab" class="floor-tab" data-floor="3" aria-selected="true">
+                      P3 <span class="floor-sub">Cómputo</span>
+                    </button>
+                    <button type="button" role="tab" class="floor-tab" data-floor="4" aria-selected="false">
+                      P4 <span class="floor-sub">Posgrado</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div id="fiis-floorplan" class="fiis-floorplan" role="tabpanel" aria-label="Plano arquitectónico del piso seleccionado"></div>
+              </div>
             </div>
           </div>
 
