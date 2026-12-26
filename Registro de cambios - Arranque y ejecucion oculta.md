@@ -413,6 +413,17 @@ Cuando la tarea programada `SGAKeyHarvesterKeepalive` ejecutaba `_reiniciar_serv
 
 ---
 
+## 33. Brecha ciega de 9–11 s entre logins consecutivos rápidos en `watch-cdp` (`v18.4.11`)
+
+### Causa raíz
+`_do_watch_cdp()` sondeaba los 8 puertos de `PORT_POOL` secuencialmente con `bootstrap.port_is_listening()` (`timeout=1.5s`), generando ~9 s de bloqueo por puertos cerrados más 2 s de `sleep()` tras cada captura. Un login rápido con otra cuenta ocurrido en esa ventana de 9–11 s se perdía.
+
+### Solución aplicada
+- En `harvester/cli.py`: se agregó `_listening_ports()` (sondeo TCP paralelo con `timeout=0.08s`, ~80 ms total para todo `PORT_POOL`) y se redujo la pausa post-captura a `0.15s`.
+- En `update-manifest.json`: se actualizó a `"v18.4.11"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

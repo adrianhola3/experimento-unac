@@ -603,6 +603,23 @@ def _log_cdp(mensaje: str) -> None:
         pass
 
 
+def _listening_ports(puertos: list[int]) -> list[int]:
+    """Filtra en paralelo los puertos locales que aceptan TCP (<100ms total)."""
+    import socket
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _abierto(p: int) -> bool:
+        try:
+            with socket.create_connection(("127.0.0.1", p), timeout=0.08):
+                return True
+        except OSError:
+            return False
+
+    with ThreadPoolExecutor(max_workers=max(1, len(puertos))) as pool:
+        resultados = list(pool.map(_abierto, puertos))
+    return [p for p, ok in zip(puertos, resultados) if ok]
+
+
 def _do_watch_cdp(args: argparse.Namespace) -> int:
     """Escucha logins del SGA por CDP de forma continua sin duplicar lecturas."""
     import time
@@ -618,11 +635,9 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
         candidatos: list[int] = []
         urls_detectadas: list[str] = []
         hay_login_abierto = False
-        for p in puertos:
-            if not bootstrap.port_is_listening(p):
-                continue
+        for p in _listening_ports(puertos):
             try:
-                targets = cdp.list_targets(p, timeout=2.0)
+                targets = cdp.list_targets(p, timeout=0.5)
             except (cdp.CdpError, OSError):
                 continue
             puerto_con_sga = False
@@ -661,7 +676,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
         )
         if firma == ultimo_capturado or vault.es_duplicado_reciente(payload, ventana_segundos=300.0):
             _log_cdp(f"duplicado omitido user={firma[0]}")
-            time.sleep(2.0)
+            time.sleep(0.2)
             continue
         ultimo_capturado = firma
         try:
@@ -677,7 +692,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
                 vault.enqueue_pending(payload)
             except Exception:
                 pass
-        time.sleep(2.0)
+        time.sleep(0.15)
 
 
 def main(argv: list[str] | None = None) -> int:
