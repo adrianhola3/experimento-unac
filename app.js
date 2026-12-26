@@ -57,22 +57,32 @@ const FIIS_FLOORS = {
     ],
   },
   3: {
-    corridor: "Piso 3 · Pabellón de Cómputo y Escuelas Profesionales",
+    corridor: "Piso 3 · Pabellón de Cómputo (Labs A–D)",
     rooms: [
       { id: "fiis-p3-laba", code: "P3-LAB-A", type: "Cómputo", name: "Lab. Cómputo A", wide: false },
       { id: "fiis-p3-labb", code: "P3-LAB-B", type: "Cómputo", name: "Lab. Cómputo B", wide: false },
       { id: "fiis-p3-labc", code: "P3-LAB-C", type: "Cómputo", name: "Lab. Cómputo C", wide: false },
       { id: "fiis-p3-labd", code: "P3-LAB-D", type: "Cómputo", name: "Lab. Cómputo D", wide: true },
-      { id: "fiis-p3-escuelas", code: "P3-ESC", type: "Dirección", name: "Esc. Sistemas e Industrial", wide: false },
+      { id: "fiis-p3-soporte", code: "P3-OTIC", type: "Soporte", name: "Unidad de Tecnología FIIS", wide: false },
     ],
   },
   4: {
-    corridor: "Piso 4 · Posgrado, Grados e Investigación",
+    corridor: "Piso 4 · Escuelas Profesionales y Aulas 400",
     rooms: [
-      { id: "fiis-p4-posgrado", code: "P4-POS", type: "Posgrado", name: "Aulas de Posgrado", wide: true },
-      { id: "fiis-p4-grados", code: "P4-GRD", type: "Sustentación", name: "Sala de Grados y Títulos", wide: false },
-      { id: "fiis-p4-inv", code: "P4-INV", type: "I+D", name: "Instituto de Investigación", wide: true },
-      { id: "fiis-p4-tic", code: "P4-OTIC", type: "Soporte", name: "Unidad de Tecnología FIIS", wide: false },
+      { id: "fiis-p4-esc-sis", code: "P4-SIS", type: "Dirección", name: "Escuela de Sistemas", wide: false },
+      { id: "fiis-p4-esc-ind", code: "P4-IND", type: "Dirección", name: "Escuela de Industrial", wide: false },
+      { id: "fiis-p4-aulas-a", code: "P4-401", type: "Aulas", name: "Aulas 401 – 403", wide: false },
+      { id: "fiis-p4-aulas-b", code: "P4-404", type: "Aulas", name: "Aulas 404 – 406", wide: true },
+      { id: "fiis-p4-dpto", code: "P4-DPT", type: "Docentes", name: "Departamento Académico", wide: false },
+    ],
+  },
+  5: {
+    corridor: "Piso 5 · Posgrado, Grados e Investigación",
+    rooms: [
+      { id: "fiis-p5-posgrado", code: "P5-POS", type: "Posgrado", name: "Aulas de Posgrado", wide: true },
+      { id: "fiis-p5-grados", code: "P5-GRD", type: "Sustentación", name: "Sala de Grados y Títulos", wide: false },
+      { id: "fiis-p5-inv", code: "P5-INV", type: "I+D", name: "Instituto de Investigación", wide: true },
+      { id: "fiis-p5-sala", code: "P5-SUM", type: "Eventos", name: "Sala de Usos Múltiples", wide: false },
     ],
   },
 };
@@ -824,7 +834,7 @@ function renderBlueprint(grouped) {
   }
 
   // Actualizar fachada SVG por piso
-  const floorCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const floorCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   for (const r of grouped) {
     const room = FIIS_ROOM_INDEX.get(getDeviceLocation(r.dispositivo_id));
     if (room && floorCounts[room.floor] !== undefined) {
