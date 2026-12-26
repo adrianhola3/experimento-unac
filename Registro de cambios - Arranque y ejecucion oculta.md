@@ -448,6 +448,16 @@ Tras encender el equipo (`13:11:44`), `watch-usb` arrancó de inmediato vía `SG
 
 ---
 
+## 36. Parcheo de `--user-data-dir` faltante, orden de arranque en `install-hidden` y Python 3.10–3.14 en `actualizar.bat` (`v18.4.14`)
+
+### Solución aplicada
+- En `harvester/bootstrap.py` (`patch_browser_shortcuts`): también reescribe accesos directos que tienen `--remote-debugging-port` pero carecen de `--user-data-dir=` (bloqueados en Chromium/Brave recientes).
+- En `harvester/cli.py` (`_do_install_hidden`, `_do_collector`): actualiza desde GitHub antes de lanzar los 3 servicios con `_spawn_detached()`, y captura `OSError` si el puerto del collector está ocupado.
+- En `harvester/installer.py` (`_contenido_actualizar_bat`): reconoce Python 3.10–3.14 antes de intentar descargar Python 3.13.
+- En `update-manifest.json`: se actualizó a `"v18.4.14"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

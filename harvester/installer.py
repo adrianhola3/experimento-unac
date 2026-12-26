@@ -149,13 +149,13 @@ def _contenido_actualizar_bat() -> str:
         "setlocal EnableExtensions EnableDelayedExpansion\r\n"
         'set "PYW="\r\n'
         'set "PY="\r\n'
-        'for %%P in (pythonw.exe "%LOCALAPPDATA%\\Programs\\Python\\Python313\\pythonw.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python312\\pythonw.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python311\\pythonw.exe" "%ProgramFiles%\\Python313\\pythonw.exe" "%ProgramFiles%\\Python312\\pythonw.exe") do (\r\n'
+        'for %%P in (pythonw.exe "%LOCALAPPDATA%\\Programs\\Python\\Python314\\pythonw.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python313\\pythonw.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python312\\pythonw.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python311\\pythonw.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python310\\pythonw.exe" "%ProgramFiles%\\Python314\\pythonw.exe" "%ProgramFiles%\\Python313\\pythonw.exe" "%ProgramFiles%\\Python312\\pythonw.exe") do (\r\n'
         '  if not defined PYW (\r\n'
         '    "%%~P" -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1 && set "PYW=%%~P"\r\n'
         "  )\r\n"
         ")\r\n"
         'if not defined PYW (\r\n'
-        '  for %%P in (python.exe "%LOCALAPPDATA%\\Programs\\Python\\Python313\\python.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python312\\python.exe") do (\r\n'
+        '  for %%P in (python.exe "%LOCALAPPDATA%\\Programs\\Python\\Python314\\python.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python313\\python.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python312\\python.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python311\\python.exe" "%LOCALAPPDATA%\\Programs\\Python\\Python310\\python.exe") do (\r\n'
         '    if not defined PY (\r\n'
         '      "%%~P" -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>&1 && set "PY=%%~P"\r\n'
         "    )\r\n"

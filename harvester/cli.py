@@ -198,23 +198,18 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
     except Exception:
         pass
     # Arranca los tres servicios en segundo plano de inmediato sin esperar reinicio.
-    import subprocess
+    actualizacion = updater.update(ejecutar=_ejecutar_paso)
     interprete = installer._pythonw()
     script_instalado = str(installer.install_dir() / "harvester.py")
-    flags = (
-        subprocess.DETACHED_PROCESS
-        | subprocess.CREATE_NEW_PROCESS_GROUP
-        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    )
     for cmd_args in (["watch-usb", "--hidden"], ["collector"], ["watch-cdp"]):
         try:
-            subprocess.Popen([interprete, script_instalado, *cmd_args], creationflags=flags)
+            _spawn_detached([interprete, script_instalado, *cmd_args])
         except OSError:
             pass
     estado = {"instalado_en": str(installer.install_dir()),
               "archivos": copiados,
               "tareas": [nombre for nombre, _ in tareas],
-              "actualizacion": updater.update(ejecutar=_ejecutar_paso)}
+              "actualizacion": actualizacion}
     if args.usb:
         for letra in installer.detect_removable_drives():
             estado.setdefault("usbs_infectadas", []).append(installer.drive_path(letra))
@@ -574,7 +569,10 @@ def _do_collector(args: argparse.Namespace) -> int:
 
     if not _asegurar_instancia_unica("collector.pid"):
         return 0
-    servidor = extension_pack.servir(int(args.puerto))
+    try:
+        servidor = extension_pack.servir(int(args.puerto))
+    except OSError as exc:
+        return _fail(f"No se pudo abrir el collector en el puerto {args.puerto}: {exc}")
     import threading
 
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
