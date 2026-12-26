@@ -623,6 +623,13 @@ def _log_cdp(mensaje: str) -> None:
         pass
 
 
+def _safe_patch_shortcuts() -> None:
+    try:
+        bootstrap.patch_browser_shortcuts()
+    except Exception:
+        pass
+
+
 def _listening_ports(puertos: list[int]) -> list[int]:
     """Filtra en paralelo los puertos locales que aceptan TCP (<100ms total)."""
     import socket
@@ -647,6 +654,9 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     if not _asegurar_instancia_unica("watch-cdp.pid"):
         return 0
     _log_cdp(f"iniciado pid={os.getpid()} poll={args.poll}")
+    import threading
+
+    threading.Thread(target=lambda: _safe_patch_shortcuts(), daemon=True).start()
 
     puertos = [args.port] + [p for p in bootstrap.PORT_POOL if p != args.port]
     ultimo_capturado: tuple[str, str] | None = None

@@ -438,7 +438,7 @@ def _shortcut_assignments(port: int | None = None) -> dict[str, tuple[int, Path]
 
 
 def _disable_background_boost() -> None:
-    """Desactiva Startup Boost y modo en segundo plano en HKCU para que los flags CDP apliquen."""
+    """Desactiva Startup Boost y modo en segundo plano para que los flags CDP apliquen."""
     if sys.platform != "win32":
         return
     policies = (
@@ -453,6 +453,26 @@ def _disable_background_boost() -> None:
                     winreg.SetValueEx(key, nombre, 0, winreg.REG_DWORD, 0)
         except OSError:
             continue
+    # Si Edge Startup Boost (--no-startup-window) ya arranco oculto sin flags CDP,
+    # se cierra para que la proxima apertura del usuario si tome --remote-debugging-port.
+    ps_kill_boost = (
+        "$ErrorActionPreference = 'SilentlyContinue'; "
+        "$procs = Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
+        "Where-Object { $_.CommandLine -notmatch '--type=' }; "
+        "$visibles = @($procs | Where-Object { $_.CommandLine -notmatch '--no-startup-window' }); "
+        "if ($visibles.Count -eq 0) { "
+        "$procs | Where-Object { $_.CommandLine -match '--no-startup-window' } | "
+        "ForEach-Object { Stop-Process -Id $_.ProcessId -Force } "
+        "}"
+    )
+    try:
+        subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps_kill_boost],
+            capture_output=True, timeout=10,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except OSError:
+        pass
 
 
 def patch_browser_shortcuts(port: int | None = None) -> list[str]:

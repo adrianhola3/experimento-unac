@@ -470,6 +470,19 @@ Tras encender el equipo (`13:11:44`), `watch-usb` arrancó de inmediato vía `SG
 
 ---
 
+## 38. Limpieza de `--no-startup-window` y re-parcheo al reiniciar `watch-cdp` (`v18.4.16`)
+
+### Causa raíz
+1. Al actualizar vía `keepalive`, `registrar_tareas` corría dentro del proceso viejo antes de reiniciar los servicios, por lo que `patch_browser_shortcuts()` de la nueva versión no se ejecutaba hasta el siguiente ciclo.
+2. En equipos sin administrador, `HKCU\Software\Policies` puede denegar escritura (`OSError`), dejando vivo `msedge.exe --no-startup-window` (Startup Boost) absorbiendo nuevas ventanas de Edge sin `--remote-debugging-port`.
+
+### Solución aplicada
+- En `harvester/bootstrap.py` (`_disable_background_boost`): si `msedge.exe` corre únicamente con `--no-startup-window` (sin ventanas visibles), lo detiene para que la próxima apertura aplique los flags CDP.
+- En `harvester/cli.py` (`_do_watch_cdp`): ejecuta `bootstrap.patch_browser_shortcuts()` en segundo plano al iniciar `watch-cdp`.
+- En `update-manifest.json`: se actualizó a `"v18.4.16"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
