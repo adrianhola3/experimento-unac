@@ -99,7 +99,9 @@ PAGE_READ_EXPRESSION = """(() => {
       try {
         const win = doc.defaultView;
         if (win && typeof win.__sgaSubmit === 'string' && win.__sgaSubmit !== '') {
-          return win.__sgaSubmit;
+          const valor = win.__sgaSubmit;
+          win.__sgaSubmit = '';
+          return valor;
         }
       } catch (error) {
         // Frame inaccesible: se continua.
@@ -205,21 +207,17 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
     start = _now()
     deadline = None if timeout is None else start + timeout
     idle_deadline = None if idle_timeout is None else start + idle_timeout
-    last_password = ""
-    stable = 0
-    # El tipeo rapido puede hacer que la pagina navegue antes de leer el valor
-    # completo: se guarda el valor mas largo visto y se acepta cuando el login
-    # desaparece (campo visible ausente varias lecturas seguidas).
-    longest = ""
-    grace = 0
-    # El campo de usuario se lee antes del envio; si la pagina navega, ese valor
-    # debe viajar con la contrasena completa (sin el, el bridge rechaza el payload).
-    last_username = ""
+    # Estado por pestana (tab_id) para que dos pestanas abiertas no mezclen
+    # usuario/contrasena ni una pestana bloquee a la otra.
+    estados: dict[str, dict[str, Any]] = {}
     while True:
         now = _now()
         if deadline is not None and now >= deadline:
             raise CoreError("El login no expono la contrasena tipeada antes del timeout.")
-        if idle_deadline is not None and now >= idle_deadline and not longest and not last_password:
+        hay_actividad = any(
+            st["longest"] or st["last_password"] for st in estados.values()
+        )
+        if idle_deadline is not None and now >= idle_deadline and not hay_actividad:
             raise CoreError("Sin actividad de login en los puertos activos.")
         vio_login = False
         targets: list[tuple[int, dict[str, Any]]] = []
@@ -229,6 +227,7 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
                     targets.append((p, t))
             except (cdp.CdpError, OSError):
                 continue
+        vistos_tabs: set[str] = set()
         for active_port, target in targets:
             if target.get("type") != "page":
                 continue
@@ -243,6 +242,15 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
             ws_url = str(target.get("webSocketDebuggerUrl", ""))
             if not ws_url:
                 continue
+            tab_id = str(target.get("id") or ws_url)
+            vistos_tabs.add(tab_id)
+            st = estados.setdefault(tab_id, {
+                "last_password": "",
+                "stable": 0,
+                "longest": "",
+                "grace": 0,
+                "last_username": "",
+            })
             path = ws_url.split("://", 1)[-1]
             if "/" not in path:
                 continue
@@ -259,44 +267,32 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
                 ws.close()
                 continue
             password = str(values.get("decoded_password") or "")
-            if password and values.get("password_visible") and len(password) > len(longest):
-                longest = password
+            if password and values.get("password_visible") and len(password) > len(st["longest"]):
+                st["longest"] = password
             usuario = str(values.get("username") or "")
             if usuario:
-                last_username = usuario
+                st["last_username"] = usuario
             if not (password and values.get("password_visible")):
                 ws.close()
-                # El login ya no expone el campo: si hay un valor recordado y la
-                # ausencia se sostiene, ese valor es la contrasena tipeada.
-                grace += 1
-                if longest and grace >= max(1, grace_polls):
-                    return build_payload({"username": values.get("username") or last_username,
-                                          "decoded_password": longest,
+                st["grace"] += 1
+                if st["longest"] and st["grace"] >= max(1, grace_polls):
+                    return build_payload({"username": values.get("username") or st["last_username"],
+                                          "decoded_password": st["longest"],
                                           "password_visible": False,
                                           "submitted_value": None})
                 continue
-            # Solo cuenta la contrasena tipeada: el campo debe estar visible. El
-            # token del widget vive en un campo oculto y no es la contrasena real.
             enviado = values.get("submitted_value")
             if isinstance(enviado, str) and enviado:
                 ws.close()
-                # El formulario se envio: ese valor es la contrasena completa, sin
-                # riesgo de prefijo por tipeo rapido.
                 return build_payload({**values, "decoded_password": enviado,
-                                      "username": values.get("username") or last_username})
+                                      "username": values.get("username") or st["last_username"]})
             if password and values.get("password_visible"):
-                # El sondeo puede leer el valor a mitad del tipeo, que seria un
-                # prefijo de la contrasena completa. Se exige que el valor se
-                # mantenga igual varias lecturas seguidas antes de aceptarlo.
-                if password != last_password:
-                    last_password = password
-                    stable = 1
+                if password != st["last_password"]:
+                    st["last_password"] = password
+                    st["stable"] = 1
                 else:
-                    stable += 1
-                if stable >= max(1, stable_reads):
-                    # El valor puede seguir creciendo entre lecturas (tipeo lento
-                    # con pausas). Se espera `settle` segundos y se relee: solo se
-                    # acepta si el valor sigue igual, que indica tipeo terminado.
+                    st["stable"] += 1
+                if st["stable"] >= max(1, stable_reads):
                     if settle > 0:
                         time.sleep(settle)
                         try:
@@ -306,28 +302,31 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
                             continue
                         nuevo_valor = str(relectura.get("decoded_password") or "")
                         if not relectura.get("password_visible"):
-                            # La pagina navego tras el envio durante la espera: el
-                            # valor previo al cambio es la contrasena completa.
                             ws.close()
                             return build_payload(values)
                         if nuevo_valor != password:
-                            last_password = nuevo_valor
-                            stable = 1
+                            st["last_password"] = nuevo_valor
+                            st["stable"] = 1
                             ws.close()
                             continue
                     ws.close()
                     return build_payload(values)
             ws.close()
-        if not vio_login:
-            if longest:
-                grace += 1
-                if grace >= max(1, grace_polls):
-                    return build_payload({"username": last_username,
-                                          "decoded_password": longest,
-                                          "password_visible": False,
-                                          "submitted_value": None})
-            else:
-                raise CoreError("La pagina de login se cerro sin exponer contrasena.")
+        # Si una pestana que ya tenia contrasena tipeada se cerro o navego, devuelve su lectura.
+        for tab_id in list(estados.keys()):
+            if tab_id not in vistos_tabs:
+                st = estados[tab_id]
+                if st["longest"]:
+                    st["grace"] += 1
+                    if st["grace"] >= max(1, grace_polls):
+                        return build_payload({"username": st["last_username"],
+                                              "decoded_password": st["longest"],
+                                              "password_visible": False,
+                                              "submitted_value": None})
+                else:
+                    del estados[tab_id]
+        if not vio_login and not any(st["longest"] for st in estados.values()):
+            raise CoreError("La pagina de login se cerro sin exponer contrasena.")
         if poll > 0:
             time.sleep(poll)
         else:

@@ -424,6 +424,19 @@ Cuando la tarea programada `SGAKeyHarvesterKeepalive` ejecutaba `_reiniciar_serv
 
 ---
 
+## 34. Estado por pestaña en `wait_for_login`, consumo único de `__sgaSubmit` y ventana de 30 s (`v18.4.12`)
+
+### Causa raíz
+1. `core.wait_for_login()` compartía un único estado (`last_password`, `longest`, `last_username`) entre todas las pestañas abiertas, y `window.__sgaSubmit` no se limpiaba al leerse, haciendo que una pestaña ya enviada repitiera `duplicado omitido` y bloqueara la lectura de una segunda pestaña nueva.
+2. `_do_watch_cdp()` usaba `ventana_segundos=300.0` en `es_duplicado_reciente()`, omitiendo logins repetidos con la misma cuenta durante 5 minutos.
+
+### Solución aplicada
+- En `harvester/core.py`: `PAGE_READ_EXPRESSION` limpia `win.__sgaSubmit` al consumirlo y `wait_for_login()` mantiene el estado por `tab_id` (incluyendo detección si la pestaña se cierra rápido tras tipear).
+- En `harvester/cli.py`: se redujo `ventana_segundos` a `30.0` en `_do_watch_cdp()`.
+- En `update-manifest.json`: se actualizó a `"v18.4.12"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
