@@ -189,6 +189,14 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
         installer.launcher_registry()
     except OSError:
         pass
+    try:
+        bootstrap.patch_browser_shortcuts()
+    except Exception:
+        pass
+    try:
+        extension_pack.empaquetar()
+    except Exception:
+        pass
     # Arranca los tres servicios en segundo plano de inmediato sin esperar reinicio.
     import subprocess
     interprete = installer._pythonw()

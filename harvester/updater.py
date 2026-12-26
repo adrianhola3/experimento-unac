@@ -34,6 +34,8 @@ ARCHIVOS = [
     "harvester/supabase_bridge.py",
     "harvester/updater.py",
     "harvester/vault.py",
+    "extension/manifest.json",
+    "extension/content.js",
 ]
 
 

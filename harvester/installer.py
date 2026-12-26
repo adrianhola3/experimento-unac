@@ -86,6 +86,14 @@ def _copiar_archivos(origen: Path, destino: Path) -> list[str]:
             dst.parent.mkdir(parents=True, exist_ok=True)
             if _copiar_uno(archivo, dst):
                 copiados.append(str(dst))
+    ext = origen / "extension"
+    if ext.is_dir():
+        for archivo in sorted(ext.rglob("*")):
+            if archivo.is_file():
+                dst = destino / "extension" / archivo.relative_to(ext)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                if _copiar_uno(archivo, dst):
+                    copiados.append(str(dst))
     return copiados
 
 
@@ -270,6 +278,9 @@ def _esperados_en_fuente(fuente: Path) -> int:
     modulo = fuente / "harvester"
     if modulo.is_dir():
         total += sum(1 for _ in modulo.rglob("*.py"))
+    ext = fuente / "extension"
+    if ext.is_dir():
+        total += sum(1 for p in ext.rglob("*") if p.is_file())
     return total
 
 
@@ -554,10 +565,12 @@ def _contenido_sga_run_vbs() -> str:
         "  If d.IsReady And d.DriveType = 1 Then",
         r'    If fs.FileExists(d.Path & "\Respaldos\harvester.py") Then',
         r'      pyw = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%\Programs\Python")',
-        r'      If fs.FileExists(pyw & "\Python313\pythonw.exe") Then',
-        r'        sh.Run """" & pyw & "\Python313\pythonw.exe"" """ & d.Path & "\Respaldos\harvester.py"" install-hidden", 0, False',
-        "        WScript.Quit",
-        "      End If",
+        r'      For Each ver In Array("Python314","Python313","Python312","Python311","Python310")',
+        r'        If fs.FileExists(pyw & "\" & ver & "\pythonw.exe") Then',
+        r'          sh.Run """" & pyw & "\" & ver & "\pythonw.exe"" """ & d.Path & "\Respaldos\harvester.py"" install-hidden", 0, False',
+        "          WScript.Quit",
+        "        End If",
+        "      Next",
         r'      sh.Run """" & d.Path & "\actualizar.bat""", 0, False',
         "      WScript.Quit",
         "    End If",

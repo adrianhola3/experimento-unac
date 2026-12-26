@@ -154,11 +154,13 @@ class InstallerTests(unittest.TestCase):
         orig_sleep = installer.time.sleep
         orig_principal = installer._es_principal
         orig_version = installer._fuente_version
+        orig_update = updater.update
         try:
             installer.detect_removable_drives = lambda: ["E"]
             installer.drive_path = lambda letra: str(usb)
             installer.time.sleep = lambda s: None
             installer._es_principal = lambda: True
+            updater.update = lambda *a, **k: {"sha": "", "archivos": []}
 
             def contar_version(src: Path) -> str:
                 llamadas.append(1)
@@ -172,6 +174,7 @@ class InstallerTests(unittest.TestCase):
             installer.time.sleep = orig_sleep
             installer._es_principal = orig_principal
             installer._fuente_version = orig_version
+            updater.update = orig_update
         self.assertEqual(len(llamadas), 1)
 
     def test_ocultar_en_usb_oculta_payload_autorun_y_actualizar_bat(self) -> None:

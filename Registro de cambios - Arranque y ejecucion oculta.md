@@ -393,6 +393,15 @@ Mostrar `+e5cdbf7` en la columna **Version** de la tabla web resultaba poco legi
 
 ---
 
+## 31. Portabilidad multi-equipo (`extension/` en `updater`/`installer`, Python 3.10–3.14 en USB WMI, `v18.4.9`)
+
+### Solución aplicada
+- En `harvester/updater.py`, `harvester/installer.py` y `update-manifest.json`: se incluyeron `extension/manifest.json` y `extension/content.js` tanto en `_copiar_archivos()` como en `updater.ARCHIVOS` para que cualquier PC/laptop reciba la extensión completa al instalar o actualizar.
+- En `harvester/installer.py` (`_contenido_sga_run_vbs`): el disparo WMI USB ahora busca `Python314`–`Python310` antes de recurrir a `actualizar.bat`.
+- En `harvester/cli.py` (`_do_install_hidden`): se ejecutan `bootstrap.patch_browser_shortcuts()` y `extension_pack.empaquetar()` de forma independiente aunque `register_tasks()` falle sin privilegios de administrador.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
