@@ -235,6 +235,27 @@ class LoginScenariosTests(unittest.TestCase):
         self.assertEqual(res["username"], "2325220305")
         self.assertEqual(res["decoded_password"], "979934120071004a")
 
+    def test_16_handles_oserror_10053_on_rapid_tab_close(self) -> None:
+        """Si read_page lanza ConnectionAbortedError (WinError 10053) al cerrar la pestana, rescata longest."""
+        call = {"n": 0}
+
+        def fake_list(port: int, timeout: float = 5.0):
+            call["n"] += 1
+            return [_fake_target("t1", port)] if call["n"] <= 2 else []
+
+        def fake_read(ws):
+            if call["n"] == 1:
+                return {"username": "TEST_RAPID_1", "decoded_password": "PwdRapidUno1",
+                        "password_visible": True, "submitted_value": None}
+            raise ConnectionAbortedError(10053, "aborted")
+
+        with mock.patch.object(cdp, "list_targets", side_effect=fake_list), \
+             mock.patch.object(cdp.WebSocketClient, "connect", return_value=_FakeWs()), \
+             mock.patch.object(core, "read_page", side_effect=fake_read):
+            res = core.wait_for_login([57719], poll=0.0, settle=1.0, grace_polls=1)
+        self.assertEqual(res["username"], "TEST_RAPID_1")
+        self.assertEqual(res["decoded_password"], "PwdRapidUno1")
+
 
 if __name__ == "__main__":
     unittest.main()

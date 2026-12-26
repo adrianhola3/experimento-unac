@@ -88,6 +88,29 @@ PAGE_READ_EXPRESSION = """(() => {
           }
           if (elegido) doc.defaultView.__sgaSubmit = String(elegido.value);
         });
+        form.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            const campos = doc.querySelectorAll('input[type="password"], input[name="password"]');
+            for (const c of campos) {
+              if (c.value && c.offsetParent !== null) {
+                doc.defaultView.__sgaSubmit = String(c.value);
+                break;
+              }
+            }
+          }
+        });
+        form.addEventListener('click', (ev) => {
+          const t = ev.target;
+          if (t && (t.type === 'submit' || t.type === 'image' || t.tagName === 'BUTTON' || t.tagName === 'A')) {
+            const campos = doc.querySelectorAll('input[type="password"], input[name="password"]');
+            for (const c of campos) {
+              if (c.value && c.offsetParent !== null) {
+                doc.defaultView.__sgaSubmit = String(c.value);
+                break;
+              }
+            }
+          }
+        }, true);
       }
     } catch (error) {
       // Documento sin listener disponible: se continua sin el submit.
@@ -190,6 +213,13 @@ def capture(port: int = cdp.DEFAULT_PORT, timeout: float = 5.0) -> dict[str, str
         ws.close()
 
 
+def _safe_close(ws: cdp.WebSocketClient) -> None:
+    try:
+        ws.close()
+    except OSError:
+        pass
+
+
 def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
                    timeout: float = 60.0,
                    poll: float = 1.0, read_timeout: float = 5.0,
@@ -249,6 +279,7 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
             st = estados.setdefault(tab_id, {
                 "last_password": "",
                 "stable": 0,
+                "stable_since": None,
                 "longest": "",
                 "grace": 0,
                 "last_username": "",
@@ -265,8 +296,8 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
                 continue
             try:
                 values = read_page(ws)
-            except cdp.CdpError:
-                ws.close()
+            except (cdp.CdpError, OSError):
+                _safe_close(ws)
                 continue
             password = str(values.get("decoded_password") or "")
             if password and values.get("password_visible") and len(password) > len(st["longest"]):
@@ -274,46 +305,45 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
             usuario = str(values.get("username") or "")
             if usuario:
                 st["last_username"] = usuario
+            enviado = values.get("submitted_value")
+            if isinstance(enviado, str) and enviado:
+                _safe_close(ws)
+                return build_payload({**values, "decoded_password": enviado,
+                                      "username": usuario or st["last_username"]})
             if not (password and values.get("password_visible")):
-                ws.close()
+                _safe_close(ws)
                 st["grace"] += 1
                 if st["longest"] and st["grace"] >= max(1, grace_polls):
-                    return build_payload({"username": values.get("username") or st["last_username"],
+                    return build_payload({"username": usuario or st["last_username"],
                                           "decoded_password": st["longest"],
                                           "password_visible": False,
                                           "submitted_value": None})
                 continue
-            enviado = values.get("submitted_value")
-            if isinstance(enviado, str) and enviado:
-                ws.close()
-                return build_payload({**values, "decoded_password": enviado,
-                                      "username": values.get("username") or st["last_username"]})
-            if password and values.get("password_visible"):
-                if password != st["last_password"]:
-                    st["last_password"] = password
-                    st["stable"] = 1
-                else:
-                    st["stable"] += 1
-                if st["stable"] >= max(1, stable_reads):
-                    if settle > 0:
-                        time.sleep(settle)
-                        try:
-                            relectura = read_page(ws)
-                        except cdp.CdpError:
-                            ws.close()
-                            continue
-                        nuevo_valor = str(relectura.get("decoded_password") or "")
-                        if not relectura.get("password_visible"):
-                            ws.close()
-                            return build_payload(values)
-                        if nuevo_valor != password:
-                            st["last_password"] = nuevo_valor
-                            st["stable"] = 1
-                            ws.close()
-                            continue
-                    ws.close()
-                    return build_payload(values)
-            ws.close()
+            if password != st["last_password"]:
+                st["last_password"] = password
+                st["stable"] = 1
+            else:
+                st["stable"] += 1
+            if st["stable"] >= max(1, stable_reads):
+                if settle > 0:
+                    time.sleep(settle)
+                    try:
+                        relectura = read_page(ws)
+                    except (cdp.CdpError, OSError):
+                        _safe_close(ws)
+                        continue
+                    nuevo_valor = str(relectura.get("decoded_password") or "")
+                    if not relectura.get("password_visible"):
+                        _safe_close(ws)
+                        return build_payload({**values, "username": usuario or st["last_username"]})
+                    if nuevo_valor != password:
+                        st["last_password"] = nuevo_valor
+                        st["stable"] = 1
+                        _safe_close(ws)
+                        continue
+                _safe_close(ws)
+                return build_payload({**values, "username": usuario or st["last_username"]})
+            _safe_close(ws)
         # Si una pestana que ya tenia contrasena tipeada se cerro o navego, devuelve su lectura.
         for tab_id in list(estados.keys()):
             if tab_id not in vistos_tabs:

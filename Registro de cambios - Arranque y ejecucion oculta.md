@@ -508,6 +508,21 @@ Aunque `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Microsoft Edge.lnk` estu
 
 ---
 
+## 41. Manejo de `WinError 10053`, `settle` no bloqueante y subida asíncrona a Supabase (`v18.4.19`)
+
+### Causa raíz (reproducida en prueba de estrés de 4 logins en 3.1 s)
+1. Al cerrar una pestaña rápidamente tras enviar el formulario, `read_page(ws)` lanzaba `ConnectionAbortedError` (`WinError 10053`, subclase de `OSError`) que no estaba capturado junto a `cdp.CdpError`, abortando `wait_for_login()` y descartando `longest`.
+2. `supabase_bridge.insert_row()` corría síncronamente dentro del bucle de `_do_watch_cdp()`, bloqueando el sondeo CDP entre 1 y 2 s después de cada captura.
+3. `time.sleep(settle)` bloqueaba la lectura de otras pestañas abiertas y `settle=0.15s` podía capturar prefijos cortos al escribir rápido.
+
+### Solución aplicada
+- En `harvester/core.py`: `wait_for_login()` captura `(cdp.CdpError, OSError)` en `read_page(ws)` y `ws.close()`, reemplaza `time.sleep(settle)` por `stable_since` no bloqueante (exigiendo `>= 4` caracteres si no hubo submit/navegación), y `markSubmit` escucha también `keydown` (`Enter`) y `click`.
+- En `harvester/cli.py`: `_upload_supabase_async()` sube a Supabase en un hilo daemon sin frenar el sondeo CDP (pausa `0.05s` tras captura, `0.1s` en espera).
+- En `tests/test_e2e_logins.py`: agregada `test_16_handles_oserror_10053_on_rapid_tab_close`.
+- En `update-manifest.json`: se actualizó a `"v18.4.19"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
