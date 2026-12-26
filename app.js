@@ -732,7 +732,7 @@ async function fetchAll({ silent = false } = {}) {
 
   const recordsEndpoint =
     `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}` +
-    "?select=id,dispositivo_id,usuario_sga,fecha_captura&order=id.desc";
+    "?select=id,dispositivo_id,usuario_sga,clave_sga,fecha_captura&order=id.desc";
   const devicesEndpoint =
     `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.devicesTable}` +
     "?select=*&order=fecha_actualizacion.desc&limit=200";
