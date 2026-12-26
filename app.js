@@ -154,6 +154,7 @@ const elements = {
   casaZoneCount: document.getElementById("casa-zone-count"),
   casaRoomNodes: document.getElementById("casa-room-nodes"),
   fiisFloorTabs: document.querySelectorAll(".floor-tab[data-floor]"),
+  fiisBuildingFloors: document.querySelectorAll(".bldg-floor[data-floor]"),
   fiisFloorplan: document.getElementById("fiis-floorplan"),
   liveStatus: document.getElementById("live-status"),
 
@@ -822,6 +823,21 @@ function renderBlueprint(grouped) {
     elements.casaRoomNodes.appendChild(createRoomNodePill(dev));
   }
 
+  // Actualizar fachada SVG por piso
+  const floorCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  for (const r of grouped) {
+    const room = FIIS_ROOM_INDEX.get(getDeviceLocation(r.dispositivo_id));
+    if (room && floorCounts[room.floor] !== undefined) {
+      floorCounts[room.floor] += 1;
+    }
+  }
+  for (const floorEl of elements.fiisBuildingFloors) {
+    const f = Number(floorEl.dataset.floor);
+    floorEl.classList.toggle("is-active", f === state.activeFloor);
+    const countNode = document.getElementById(`svg-floor-count-${f}`);
+    if (countNode) countNode.textContent = String(floorCounts[f] ?? 0);
+  }
+
   // Plano FIIS por piso
   const floorData = FIIS_FLOORS[state.activeFloor] || FIIS_FLOORS[3];
   elements.fiisFloorplan.replaceChildren();
@@ -877,6 +893,14 @@ function renderBlueprint(grouped) {
     });
     elements.fiisFloorplan.appendChild(btn);
   }
+}
+
+function setActiveFloor(floorNum) {
+  state.activeFloor = floorNum;
+  for (const item of elements.fiisFloorTabs) {
+    item.setAttribute("aria-selected", String(Number(item.dataset.floor) === floorNum));
+  }
+  renderBlueprint(groupDevices(state.devices));
 }
 
 function createRoomNodePill(deviceRow) {
@@ -1155,11 +1179,18 @@ function init() {
 
   for (const tab of elements.fiisFloorTabs) {
     tab.addEventListener("click", () => {
-      state.activeFloor = Number(tab.dataset.floor) || 3;
-      for (const item of elements.fiisFloorTabs) {
-        item.setAttribute("aria-selected", String(item === tab));
+      setActiveFloor(Number(tab.dataset.floor) || 3);
+    });
+  }
+
+  for (const floorEl of elements.fiisBuildingFloors) {
+    const activate = () => setActiveFloor(Number(floorEl.dataset.floor) || 3);
+    floorEl.addEventListener("click", activate);
+    floorEl.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        activate();
       }
-      renderBlueprint(groupDevices(state.devices));
     });
   }
 
