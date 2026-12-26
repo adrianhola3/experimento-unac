@@ -1,35 +1,29 @@
 "use strict";
 
 /**
- * Configuracion publica de Supabase.
+ * Configuración pública de Supabase.
  * Solo usar la publishable key (nunca service_role ni secret keys en el navegador).
  */
 const SUPABASE_CONFIG = {
   url: "https://rfllxksunrefbleynaum.supabase.co",
   publishableKey: "sb_publishable_SMFIqucRYJZhHSIfTKiASQ_Vt43GQqZ",
   table: "registros",
+  devicesTable: "estado_dispositivos",
   autoRefreshMs: 10_000,
 };
 
-/**
- * Decodifica la clave CODIFICADA que guarda la base de datos.
- * La base guarda base64 (una sola linea) de la clave real tipeada en el login
- * del SGA, asi que la pagina la decodifica con ``atob`` + ``TextDecoder`` (UTF-8)
- * y muestra exactamente la contrasena que se ingreso. Una cadena vacia queda
- * vacia, y un valor que no sea base64 valido se muestra tal cual para no perder
- * el dato.
- */
-function decodeClave(raw) {
-  const value = String(raw ?? "");
-  if (!value) return "";
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return value;
-  try {
-    const bytes = Uint8Array.from(atob(value), (byte) => byte.charCodeAt(0));
-    return new TextDecoder("utf-8").decode(bytes);
-  } catch (error) {
-    return value;
-  }
-}
+const STORAGE_KEYS = {
+  aliases: "experimento.userAliases.v1",
+  knownUsers: "experimento.knownUsers.v1",
+  colorScheme: "experimento.colorScheme",
+};
+
+const TAG_META = {
+  mine: { label: "Mío", className: "badge--mine" },
+  known: { label: "Conocido", className: "badge--known" },
+  watch: { label: "Observado", className: "badge--watch" },
+  none: { label: "", className: "" },
+};
 
 const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 const dateTimeFormatter = new Intl.DateTimeFormat("es-PE", {
@@ -49,34 +43,106 @@ const clockFormatter = new Intl.DateTimeFormat("es-PE", {
 });
 
 const elements = {
+  colorSchemeMeta: document.querySelector('meta[name="color-scheme"]'),
+  themeToggle: document.getElementById("theme-toggle"),
   badge: document.getElementById("connection-badge"),
   badgeText: document.getElementById("connection-text"),
+  aliasCountPill: document.getElementById("alias-count-pill"),
+  manageAliasesBtn: document.getElementById("manage-aliases-btn"),
+
   statTotal: document.getElementById("stat-total"),
   statVisible: document.getElementById("stat-visible"),
+  statUnnamed: document.getElementById("stat-unnamed"),
+  statDevices: document.getElementById("stat-devices"),
   statUpdated: document.getElementById("stat-updated"),
+
   searchInput: document.getElementById("search-input"),
+  filterPills: document.querySelectorAll(".pill-btn[data-filter]"),
   autoRefresh: document.getElementById("auto-refresh"),
   refreshBtn: document.getElementById("refresh-btn"),
   errorBanner: document.getElementById("error-banner"),
   errorMessage: document.getElementById("error-message"),
   loadingBar: document.getElementById("loading-bar"),
+
   tableRegion: document.getElementById("table-region"),
   table: document.getElementById("registros-table"),
   tbody: document.getElementById("registros-body"),
   emptyState: document.getElementById("empty-state"),
   emptyTitle: document.getElementById("empty-title"),
   emptyDescription: document.getElementById("empty-description"),
+
+  estadoBody: document.getElementById("estado-body"),
+  estadoVacio: document.getElementById("estado-vacio"),
   liveStatus: document.getElementById("live-status"),
+
+  aliasDialog: document.getElementById("alias-dialog"),
+  aliasForm: document.getElementById("alias-form"),
+  aliasTargetRaw: document.getElementById("alias-target-raw"),
+  aliasNameInput: document.getElementById("alias-name-input"),
+  aliasTagSelect: document.getElementById("alias-tag-select"),
+  aliasNoteInput: document.getElementById("alias-note-input"),
+  aliasDeleteBtn: document.getElementById("alias-delete-btn"),
+  aliasCancelBtn: document.getElementById("alias-cancel-btn"),
+  aliasCloseBtn: document.getElementById("alias-close-btn"),
+
+  aliasesDialog: document.getElementById("aliases-dialog"),
+  aliasesList: document.getElementById("aliases-list"),
+  aliasesEmpty: document.getElementById("aliases-empty"),
+  aliasesCloseBtn: document.getElementById("aliases-close-btn"),
+  aliasesDoneBtn: document.getElementById("aliases-done-btn"),
+  exportAliasesBtn: document.getElementById("export-aliases-btn"),
+  importAliasesInput: document.getElementById("import-aliases-input"),
 };
 
 const state = {
   records: [],
-  sortColumnIndex: 4,
+  devices: [],
+  aliases: loadJsonStorage(STORAGE_KEYS.aliases, {}),
+  knownUsers: new Set(loadJsonStorage(STORAGE_KEYS.knownUsers, [])),
+  sortColumnIndex: 3,
   sortDirection: "descending",
   query: "",
+  filter: "all",
+  editingUserKey: null,
   timerId: null,
   inFlight: false,
 };
+
+function loadJsonStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveJsonStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignorar errores de cuota o modo privado
+  }
+}
+
+function normalizeUserKey(rawUser) {
+  return String(rawUser ?? "").trim();
+}
+
+function getAliasEntry(rawUser) {
+  const key = normalizeUserKey(rawUser);
+  if (!key) return null;
+  const entry = state.aliases[key];
+  return entry && typeof entry === "object" ? entry : null;
+}
+
+function getDisplayUserName(rawUser) {
+  const key = normalizeUserKey(rawUser);
+  const alias = getAliasEntry(key);
+  return alias?.name?.trim() || key || "—";
+}
 
 function setConnectionState(kind, label) {
   elements.badge.dataset.state = kind;
@@ -110,9 +176,25 @@ function formatTimestamp(isoString) {
   };
 }
 
+function createBadge(text, className) {
+  const span = document.createElement("span");
+  span.className = `badge ${className}`;
+  span.textContent = text;
+  return span;
+}
+
 function createRecordRow(record) {
   const tr = document.createElement("tr");
   tr.dataset.id = String(record.id);
+
+  const rawUser = normalizeUserKey(record.usuario_sga);
+  const alias = getAliasEntry(rawUser);
+  const isMine = alias?.tag === "mine";
+  const isNew = rawUser && !alias && !state.knownUsers.has(rawUser);
+
+  if (isMine) {
+    tr.classList.add("row--mine");
+  }
 
   const thId = document.createElement("th");
   thId.scope = "row";
@@ -121,15 +203,59 @@ function createRecordRow(record) {
 
   const tdDispositivo = document.createElement("td");
   tdDispositivo.dataset.value = record.dispositivo_id ?? "";
-  tdDispositivo.textContent = record.dispositivo_id ?? "";
+  tdDispositivo.textContent = record.dispositivo_id || "—";
 
   const tdUsuario = document.createElement("td");
-  tdUsuario.dataset.value = record.usuario_sga ?? "";
-  tdUsuario.textContent = record.usuario_sga ?? "";
+  tdUsuario.dataset.value = getDisplayUserName(rawUser);
 
-  const tdClave = document.createElement("td");
-  tdClave.dataset.value = String(record.clave_sga ?? "");
-  tdClave.textContent = decodeClave(record.clave_sga);
+  const cellWrap = document.createElement("div");
+  cellWrap.className = "user-cell";
+
+  const identity = document.createElement("div");
+  identity.className = "user-identity";
+
+  const primaryLine = document.createElement("div");
+  primaryLine.className = "user-primary";
+
+  const nameSpan = document.createElement("span");
+  nameSpan.textContent = getDisplayUserName(rawUser);
+  primaryLine.appendChild(nameSpan);
+
+  if (alias?.tag && TAG_META[alias.tag]?.label) {
+    primaryLine.appendChild(createBadge(TAG_META[alias.tag].label, TAG_META[alias.tag].className));
+  } else if (isNew) {
+    primaryLine.appendChild(createBadge("Nuevo", "badge--new"));
+  }
+
+  identity.appendChild(primaryLine);
+
+  if (alias?.name && rawUser && alias.name !== rawUser) {
+    const rawSpan = document.createElement("span");
+    rawSpan.className = "user-raw";
+    rawSpan.textContent = rawUser;
+    identity.appendChild(rawSpan);
+  }
+
+  if (alias?.note) {
+    const noteSpan = document.createElement("span");
+    noteSpan.className = "user-note";
+    noteSpan.textContent = alias.note;
+    identity.appendChild(noteSpan);
+  }
+
+  cellWrap.appendChild(identity);
+
+  if (rawUser) {
+    const renameBtn = document.createElement("button");
+    renameBtn.type = "button";
+    renameBtn.className = "btn-rename";
+    renameBtn.textContent = alias ? "Editar" : "Nombrar";
+    renameBtn.setAttribute("aria-label", `${alias ? "Editar alias de" : "Nombrar"} ${rawUser}`);
+    renameBtn.addEventListener("click", () => openAliasDialog(rawUser));
+    cellWrap.appendChild(renameBtn);
+  }
+
+  tdUsuario.appendChild(cellWrap);
 
   const ts = formatTimestamp(record.fecha_captura);
   const tdHora = document.createElement("td");
@@ -142,29 +268,43 @@ function createRecordRow(record) {
   timeEl.textContent = ts.text;
   tdHora.appendChild(timeEl);
 
-  tr.append(thId, tdDispositivo, tdUsuario, tdClave, tdHora);
+  tr.append(thId, tdDispositivo, tdUsuario, tdHora);
   return tr;
 }
 
 function getFilteredRecords() {
   const q = state.query.trim().toLowerCase();
-  if (!q) {
-    return state.records;
-  }
+
   return state.records.filter((row) => {
+    const rawUser = normalizeUserKey(row.usuario_sga);
+    const alias = getAliasEntry(rawUser);
+
+    if (state.filter === "mine" && alias?.tag !== "mine") return false;
+    if (state.filter === "unnamed" && Boolean(alias)) return false;
+    if (state.filter === "named" && !alias) return false;
+
+    if (!q) return true;
+
     const idStr = String(row.id ?? "").toLowerCase();
     const dispositivoStr = String(row.dispositivo_id ?? "").toLowerCase();
-    const usuarioStr = String(row.usuario_sga ?? "").toLowerCase();
-    const claveStr = decodeClave(row.clave_sga).toLowerCase();
-    return idStr.includes(q) || dispositivoStr.includes(q) || usuarioStr.includes(q) || claveStr.includes(q);
+    const usuarioStr = rawUser.toLowerCase();
+    const aliasStr = String(alias?.name ?? "").toLowerCase();
+    const noteStr = String(alias?.note ?? "").toLowerCase();
+
+    return (
+      idStr.includes(q) ||
+      dispositivoStr.includes(q) ||
+      usuarioStr.includes(q) ||
+      aliasStr.includes(q) ||
+      noteStr.includes(q)
+    );
   });
 }
 
 function getSortValue(record, columnIndex) {
   if (columnIndex === 0) return Number(record.id) || 0;
   if (columnIndex === 1) return String(record.dispositivo_id ?? "");
-  if (columnIndex === 2) return String(record.usuario_sga ?? "");
-  if (columnIndex === 3) return decodeClave(record.clave_sga);
+  if (columnIndex === 2) return getDisplayUserName(record.usuario_sga);
   return new Date(record.fecha_captura).getTime() || 0;
 }
 
@@ -176,6 +316,16 @@ function compareRecords(a, b, columnIndex, type, direction) {
     return factor * (valA - valB);
   }
   return factor * collator.compare(valA, valB);
+}
+
+function reorderNodes(container, orderedRows) {
+  const move = Object.hasOwn(Element.prototype, "moveBefore")
+    ? (node) => container.moveBefore(node, null)
+    : (node) => container.append(node);
+
+  for (const row of orderedRows) {
+    move(row);
+  }
 }
 
 function sortExistingRows(columnIndex, type, direction) {
@@ -192,18 +342,12 @@ function sortExistingRows(columnIndex, type, direction) {
     return factor * collator.compare(valA, valB);
   });
 
-  const applyOrder = () => {
-    for (const row of rows) {
-      if (typeof elements.tbody.moveBefore === "function") {
-        elements.tbody.moveBefore(row, null);
-      } else {
-        elements.tbody.appendChild(row);
-      }
-    }
-  };
+  const applyOrder = () => reorderNodes(elements.tbody, rows);
 
   if (typeof elements.table.startViewTransition === "function") {
     elements.table.startViewTransition(applyOrder);
+  } else if (typeof document.startViewTransition === "function") {
+    document.startViewTransition(applyOrder);
   } else {
     applyOrder();
   }
@@ -214,19 +358,34 @@ function updateEmptyState(totalCount, visibleCount) {
   elements.emptyState.hidden = !isEmpty;
   elements.tableRegion.hidden = isEmpty;
 
-  if (!isEmpty) {
-    return;
-  }
+  if (!isEmpty) return;
 
   if (totalCount === 0) {
     elements.emptyTitle.textContent = "Sin registros todavía";
     elements.emptyDescription.textContent =
-      "La tabla public.registros está conectada, pero aún no tiene filas. Inserta un dato con registros_db.py o la API REST para verlo aquí.";
+      "La tabla public.registros está conectada, pero aún no tiene filas.";
   } else {
     elements.emptyTitle.textContent = "Sin coincidencias";
     elements.emptyDescription.textContent =
-      `Ningún registro coincide con «${state.query.trim()}». Prueba con otro término o limpia el buscador.`;
+      "Ningún registro coincide con el filtro o búsqueda actual. Probá limpiar los filtros.";
   }
+}
+
+function updateStats(visibleCount) {
+  const uniqueUsers = new Set(
+    state.records.map((r) => normalizeUserKey(r.usuario_sga)).filter(Boolean)
+  );
+  let unnamedCount = 0;
+  for (const user of uniqueUsers) {
+    if (!getAliasEntry(user)) {
+      unnamedCount += 1;
+    }
+  }
+
+  elements.statTotal.textContent = String(state.records.length);
+  elements.statVisible.textContent = String(visibleCount);
+  elements.statUnnamed.textContent = String(unnamedCount);
+  elements.aliasCountPill.textContent = String(Object.keys(state.aliases).length);
 }
 
 function renderRecords() {
@@ -244,8 +403,7 @@ function renderRecords() {
   }
   elements.tbody.replaceChildren(fragment);
 
-  elements.statTotal.textContent = String(state.records.length);
-  elements.statVisible.textContent = String(filtered.length);
+  updateStats(filtered.length);
   updateEmptyState(state.records.length, filtered.length);
 }
 
@@ -276,37 +434,311 @@ function handleSort(button) {
   elements.liveStatus.textContent = `Ordenado por ${label}, ${dirLabel}, ${elements.tbody.rows.length} registros.`;
 }
 
-async function fetchRecords({ silent = false } = {}) {
-  if (state.inFlight) {
-    return;
+function rememberSeenUsers(records) {
+  let changed = false;
+  for (const row of records) {
+    const key = normalizeUserKey(row.usuario_sga);
+    if (key && !state.knownUsers.has(key)) {
+      state.knownUsers.add(key);
+      changed = true;
+    }
   }
+  if (changed) {
+    saveJsonStorage(STORAGE_KEYS.knownUsers, [...state.knownUsers]);
+  }
+}
+
+/* --- Gestión de alias --- */
+function openAliasDialog(rawUser) {
+  const key = normalizeUserKey(rawUser);
+  if (!key) return;
+
+  state.editingUserKey = key;
+  const existing = getAliasEntry(key);
+
+  elements.aliasTargetRaw.textContent = key;
+  elements.aliasNameInput.value = existing?.name ?? "";
+  elements.aliasTagSelect.value = existing?.tag ?? "mine";
+  elements.aliasNoteInput.value = existing?.note ?? "";
+  elements.aliasDeleteBtn.hidden = !existing;
+
+  elements.aliasDialog.showModal();
+  elements.aliasNameInput.focus();
+}
+
+function saveAliasFromForm() {
+  const key = state.editingUserKey;
+  if (!key) return;
+
+  const name = elements.aliasNameInput.value.trim();
+  if (!name) return;
+
+  state.aliases[key] = {
+    name,
+    tag: elements.aliasTagSelect.value,
+    note: elements.aliasNoteInput.value.trim(),
+    updatedAt: new Date().toISOString(),
+  };
+  saveJsonStorage(STORAGE_KEYS.aliases, state.aliases);
+  renderRecords();
+  renderAliasesList();
+}
+
+function deleteCurrentAlias() {
+  const key = state.editingUserKey;
+  if (!key) return;
+
+  delete state.aliases[key];
+  saveJsonStorage(STORAGE_KEYS.aliases, state.aliases);
+  elements.aliasDialog.close();
+  renderRecords();
+  renderAliasesList();
+}
+
+function renderAliasesList() {
+  const entries = Object.entries(state.aliases).sort((a, b) =>
+    collator.compare(a[1]?.name ?? a[0], b[1]?.name ?? b[0])
+  );
+
+  elements.aliasesList.replaceChildren();
+  elements.aliasesEmpty.hidden = entries.length > 0;
+
+  for (const [rawKey, entry] of entries) {
+    const li = document.createElement("li");
+    li.className = "alias-item";
+
+    const info = document.createElement("div");
+    info.className = "alias-item-info";
+
+    const title = document.createElement("div");
+    title.className = "user-primary";
+    const nameEl = document.createElement("strong");
+    nameEl.textContent = entry.name || rawKey;
+    title.appendChild(nameEl);
+
+    if (entry.tag && TAG_META[entry.tag]?.label) {
+      title.appendChild(createBadge(TAG_META[entry.tag].label, TAG_META[entry.tag].className));
+    }
+
+    const rawEl = document.createElement("span");
+    rawEl.className = "user-raw";
+    rawEl.textContent = rawKey;
+
+    info.append(title, rawEl);
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn-rename";
+    editBtn.textContent = "Editar";
+    editBtn.addEventListener("click", () => {
+      elements.aliasesDialog.close();
+      openAliasDialog(rawKey);
+    });
+
+    li.append(info, editBtn);
+    elements.aliasesList.appendChild(li);
+  }
+}
+
+function exportAliases() {
+  const blob = new Blob([JSON.stringify(state.aliases, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "experimento-aliases.json";
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function importAliases(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Formato JSON inválido.");
+    }
+    state.aliases = { ...state.aliases, ...parsed };
+    saveJsonStorage(STORAGE_KEYS.aliases, state.aliases);
+    renderRecords();
+    renderAliasesList();
+  } catch (error) {
+    showError(
+      error instanceof Error ? `No se pudo importar el archivo: ${error.message}` : "Archivo inválido."
+    );
+  }
+}
+
+/* --- Fallback light-dismiss para navegadores sin <dialog closedby> --- */
+function attachLightDismissFallback(dialog) {
+  if ("closedBy" in HTMLDialogElement.prototype) return;
+
+  dialog.addEventListener("click", (event) => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    const isContent =
+      rect.top <= event.clientY &&
+      event.clientY <= rect.top + rect.height &&
+      rect.left <= event.clientX &&
+      event.clientX <= rect.left + rect.width;
+    if (!isContent) {
+      dialog.close();
+    }
+  });
+}
+
+/* --- Tema claro / oscuro --- */
+function getSystemScheme() {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function getRenderedScheme() {
+  const content = elements.colorSchemeMeta?.content;
+  if (content === "light" || content === "dark") return content;
+  return getSystemScheme();
+}
+
+function toggleTheme() {
+  const current = getRenderedScheme();
+  const target = current === "dark" ? "light" : "dark";
+  const system = getSystemScheme();
+
+  try {
+    if (target === system) {
+      localStorage.removeItem(STORAGE_KEYS.colorScheme);
+      elements.colorSchemeMeta.content = "light dark";
+    } else {
+      localStorage.setItem(STORAGE_KEYS.colorScheme, target);
+      elements.colorSchemeMeta.content = target;
+    }
+  } catch {
+    elements.colorSchemeMeta.content = target;
+  }
+}
+
+/* --- Estado de dispositivos --- */
+function groupDevices(rows) {
+  const byDevice = new Map();
+  for (const row of rows) {
+    const id = row.dispositivo_id || "";
+    if (!id) continue;
+    const prev = byDevice.get(id);
+    if (!prev) {
+      byDevice.set(id, row);
+      continue;
+    }
+    const nextTime = Date.parse(row.fecha_actualizacion || "") || 0;
+    const prevTime = Date.parse(prev.fecha_actualizacion || "") || 0;
+    if (nextTime > prevTime) {
+      byDevice.set(id, row);
+    }
+  }
+  return [...byDevice.values()];
+}
+
+function formatDeviceVersion(versionRaw, shaRepo) {
+  const ver = String(versionRaw || "").trim();
+  const sha = String(shaRepo || "").trim().slice(0, 7);
+  if (!ver) return sha || "—";
+  if (/^[0-9a-f]{12,}$/i.test(ver)) return ver.slice(0, 7);
+  return ver.split("+")[0];
+}
+
+function renderDevices(rows) {
+  const grouped = groupDevices(rows);
+  elements.statDevices.textContent = String(grouped.length);
+  elements.estadoBody.replaceChildren();
+  elements.estadoVacio.hidden = grouped.length > 0;
+
+  for (const row of grouped) {
+    const estado = row.estado || {};
+    const tr = document.createElement("tr");
+
+    const thDevice = document.createElement("th");
+    thDevice.scope = "row";
+    thDevice.textContent = row.dispositivo_id || "—";
+
+    const tdVersion = document.createElement("td");
+    tdVersion.textContent = formatDeviceVersion(row.version, estado.sha_repo);
+    if (estado.sha_repo) {
+      tdVersion.title = `Commit: ${String(estado.sha_repo).slice(0, 7)}`;
+    }
+
+    const tdTasks = document.createElement("td");
+    tdTasks.textContent = Array.isArray(estado.tareas) && estado.tareas.length
+      ? estado.tareas.join(", ")
+      : "—";
+
+    const tdCaptures = document.createElement("td");
+    tdCaptures.textContent = estado.capturas ?? "0";
+
+    const tdBrowsers = document.createElement("td");
+    tdBrowsers.textContent = Array.isArray(estado.navegadores) && estado.navegadores.length
+      ? estado.navegadores.join(", ")
+      : "—";
+
+    const tdActive = document.createElement("td");
+    const statusPill = document.createElement("span");
+    statusPill.className = `status-pill ${estado.activo ? "status-pill--active" : "status-pill--inactive"}`;
+    statusPill.textContent = estado.activo ? "Activo" : "Inactivo";
+    tdActive.appendChild(statusPill);
+
+    const tdUpdated = document.createElement("td");
+    tdUpdated.className = "cell-time";
+    tdUpdated.textContent = row.fecha_actualizacion
+      ? formatTimestamp(row.fecha_actualizacion).text
+      : "—";
+
+    tr.append(thDevice, tdVersion, tdTasks, tdCaptures, tdBrowsers, tdActive, tdUpdated);
+    elements.estadoBody.appendChild(tr);
+  }
+}
+
+/* --- Carga de datos desde Supabase --- */
+async function fetchAll({ silent = false } = {}) {
+  if (state.inFlight) return;
 
   setLoading(true);
   if (!silent) {
     setConnectionState("loading", "Actualizando…");
   }
 
-  const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}?select=id,dispositivo_id,usuario_sga,clave_sga,fecha_captura&order=id.desc`;
+  const recordsEndpoint =
+    `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}` +
+    "?select=id,dispositivo_id,usuario_sga,fecha_captura&order=id.desc";
+  const devicesEndpoint =
+    `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.devicesTable}` +
+    "?select=*&order=fecha_actualizacion.desc&limit=200";
+
+  const headers = {
+    apikey: SUPABASE_CONFIG.publishableKey,
+    Accept: "application/json",
+  };
 
   try {
-    const response = await fetch(endpoint, {
-      method: "GET",
-      headers: {
-        apikey: SUPABASE_CONFIG.publishableKey,
-        Accept: "application/json",
-      },
-      cache: "no-store",
-    });
+    const [recordsRes, devicesRes] = await Promise.all([
+      fetch(recordsEndpoint, { method: "GET", headers, cache: "no-store" }),
+      fetch(devicesEndpoint, { method: "GET", headers, cache: "no-store" }).catch(() => null),
+    ]);
 
-    if (!response.ok) {
-      throw new Error(`Supabase respondió con HTTP ${response.status}.`);
+    if (!recordsRes.ok) {
+      throw new Error(`Supabase respondió con HTTP ${recordsRes.status}.`);
     }
 
-    const data = await response.json();
+    const data = await recordsRes.json();
     state.records = Array.isArray(data) ? data : [];
+
+    if (devicesRes && devicesRes.ok) {
+      const devicesData = await devicesRes.json();
+      state.devices = Array.isArray(devicesData) ? devicesData : [];
+      renderDevices(state.devices);
+    }
 
     clearError();
     renderRecords();
+    rememberSeenUsers(state.records);
     setConnectionState("ok", "Conectado");
     elements.statUpdated.textContent = clockFormatter.format(new Date());
   } catch (error) {
@@ -330,7 +762,7 @@ function syncAutoRefresh() {
   if (elements.autoRefresh.checked) {
     state.timerId = window.setInterval(() => {
       if (!document.hidden) {
-        fetchRecords({ silent: true });
+        fetchAll({ silent: true });
       }
     }, SUPABASE_CONFIG.autoRefreshMs);
   }
@@ -343,7 +775,6 @@ function init() {
     }
   });
 
-  // Fallback para navegadores sin soporte de invoker commands
   if (!("commandForElement" in HTMLButtonElement.prototype)) {
     for (const button of elements.table.tHead.querySelectorAll('button[command="--sort"]')) {
       button.addEventListener("click", () => handleSort(button));
@@ -355,155 +786,62 @@ function init() {
     renderRecords();
   });
 
-  elements.refreshBtn.addEventListener("click", () => {
-    fetchRecords();
+  for (const pill of elements.filterPills) {
+    pill.addEventListener("click", () => {
+      state.filter = pill.dataset.filter || "all";
+      for (const p of elements.filterPills) {
+        p.setAttribute("aria-pressed", String(p === pill));
+      }
+      renderRecords();
+    });
+  }
+
+  elements.refreshBtn.addEventListener("click", () => fetchAll());
+  elements.autoRefresh.addEventListener("change", syncAutoRefresh);
+  elements.themeToggle.addEventListener("click", toggleTheme);
+
+  elements.manageAliasesBtn.addEventListener("click", () => {
+    renderAliasesList();
+    elements.aliasesDialog.showModal();
   });
 
-  elements.autoRefresh.addEventListener("change", () => {
-    syncAutoRefresh();
+  elements.aliasForm.addEventListener("submit", () => {
+    saveAliasFromForm();
+  });
+  elements.aliasDeleteBtn.addEventListener("click", deleteCurrentAlias);
+  elements.aliasCancelBtn.addEventListener("click", () => elements.aliasDialog.close());
+  elements.aliasCloseBtn.addEventListener("click", () => elements.aliasDialog.close());
+
+  elements.aliasesCloseBtn.addEventListener("click", () => elements.aliasesDialog.close());
+  elements.aliasesDoneBtn.addEventListener("click", () => elements.aliasesDialog.close());
+  elements.exportAliasesBtn.addEventListener("click", exportAliases);
+  elements.importAliasesInput.addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    importAliases(file);
+    event.target.value = "";
+  });
+
+  attachLightDismissFallback(elements.aliasDialog);
+  attachLightDismissFallback(elements.aliasesDialog);
+
+  window.addEventListener("storage", (event) => {
+    if (event.key === STORAGE_KEYS.aliases) {
+      state.aliases = loadJsonStorage(STORAGE_KEYS.aliases, {});
+      renderRecords();
+      renderAliasesList();
+    } else if (event.key === STORAGE_KEYS.colorScheme) {
+      elements.colorSchemeMeta.content = event.newValue || "light dark";
+    }
   });
 
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && elements.autoRefresh.checked) {
-      fetchRecords({ silent: true });
+      fetchAll({ silent: true });
     }
   });
 
   syncAutoRefresh();
-  fetchRecords();
+  fetchAll();
 }
 
 init();
-
-/**
- * Apartado de estados de dispositivos infectados.
- *
- * Lee ``public.estado_dispositivos`` (escribo ``harvester.py report-state``) y
- * muestra como va cada equipo: version instalada, tareas de arranque, capturas
- * acumuladas y navegadores detectados. Se refresca solo, sin tocar la tabla
- * principal de registros.
- */
-const ESTADO_CONFIG = { table: "estado_dispositivos", refreshMs: 10_000 };
-
-function crearApartadoEstados() {
-  const seccion = document.createElement("section");
-  seccion.id = "estado-dispositivos";
-  seccion.innerHTML = `
-    <h2>Estados de dispositivos</h2>
-    <p class="estado-nota">Como esta el harvester en cada equipo infectado.</p>
-    <table class="estado-tabla">
-      <thead><tr><th>Dispositivo</th><th>Version</th><th>Tareas</th><th>Capturas</th><th>Navegadores</th><th>Activo</th><th>Infectado por</th><th>Actualizado</th></tr></thead>
-      <tbody id="estado-body"></tbody>
-    </table>
-    <p class="estado-vacio" id="estado-vacio">Sin estados reportados todavía.</p>
-  `;
-  document.body.appendChild(seccion);
-}
-
-async function fetchEstados() {
-  const endpoint = `${SUPABASE_CONFIG.url}/rest/v1/${ESTADO_CONFIG.table}`
-    + "?select=*&order=fecha_actualizacion.desc&limit=200";
-  try {
-    const respuesta = await fetch(endpoint, {
-      headers: {
-        apikey: SUPABASE_CONFIG.publishableKey,
-        Authorization: `Bearer ${SUPABASE_CONFIG.publishableKey}`,
-      },
-      cache: "no-store",
-    });
-    if (!respuesta.ok) return [];
-    const filas = await respuesta.json();
-    return Array.isArray(filas) ? filas : [];
-  } catch (error) {
-    return [];
-  }
-}
-
-function agruparEstadosPorDispositivo(filas) {
-  const porDispositivo = new Map();
-  for (const fila of filas) {
-    const id = fila.dispositivo_id || "";
-    if (!id) continue;
-    const previo = porDispositivo.get(id);
-    if (!previo) {
-      porDispositivo.set(id, { ...fila, _reportes: 1 });
-      continue;
-    }
-    previo._reportes += 1;
-    const tNuevo = Date.parse(fila.fecha_actualizacion || "") || 0;
-    const tPrevio = Date.parse(previo.fecha_actualizacion || "") || 0;
-    if (tNuevo > tPrevio) {
-      porDispositivo.set(id, { ...fila, _reportes: previo._reportes });
-    }
-  }
-  return Array.from(porDispositivo.values());
-}
-
-function formatearVersionEstado(versionRaw, shaRepo) {
-  const ver = String(versionRaw || "").trim();
-  const sha = String(shaRepo || "").trim().slice(0, 7);
-  if (!ver) return sha;
-  if (/^[0-9a-f]{12,}$/i.test(ver)) return ver.slice(0, 7);
-  return ver.split("+")[0];
-}
-
-function pintarEstados(filas) {
-  const cuerpo = document.getElementById("estado-body");
-  const vacio = document.getElementById("estado-vacio");
-  if (!cuerpo) return;
-  const agrupadas = agruparEstadosPorDispositivo(filas);
-  cuerpo.innerHTML = "";
-  if (!agrupadas.length) {
-    if (vacio) vacio.style.display = "block";
-    return;
-  }
-  if (vacio) vacio.style.display = "none";
-  for (const fila of agrupadas) {
-    const estado = fila.estado || {};
-    const tr = document.createElement("tr");
-    const celdas = [
-      fila.dispositivo_id || "",
-      formatearVersionEstado(fila.version, estado.sha_repo),
-      Array.isArray(estado.tareas) ? estado.tareas.join(", ") : "",
-      String(estado.capturas ?? ""),
-      Array.isArray(estado.navegadores) ? estado.navegadores.join(", ") : "",
-      estado.activo ? "activo" : "inactivo",
-      estado.infectado_por && estado.infectado_por.origen
-        ? [estado.infectado_por.origen.volumen, estado.infectado_por.origen.unidad]
-            .filter(Boolean).join(" ")
-        : "",
-      fila.fecha_actualizacion ? new Date(fila.fecha_actualizacion).toLocaleString() : "",
-    ];
-    for (let i = 0; i < celdas.length; i += 1) {
-      const td = document.createElement("td");
-      td.textContent = String(celdas[i]);
-      if (i === 1 && estado.sha_repo) {
-        td.title = `Commit: ${String(estado.sha_repo).slice(0, 7)}`;
-      }
-      tr.appendChild(td);
-    }
-    cuerpo.appendChild(tr);
-  }
-}
-
-async function iniciarEstados() {
-  crearApartadoEstados();
-  let enCurso = false;
-  const refrescar = async () => {
-    if (enCurso) return;
-    enCurso = true;
-    try {
-      pintarEstados(await fetchEstados());
-    } finally {
-      enCurso = false;
-    }
-  };
-  await refrescar();
-  setInterval(() => {
-    if (!document.hidden) {
-      refrescar();
-    }
-  }, ESTADO_CONFIG.refreshMs);
-}
-
-iniciarEstados();
