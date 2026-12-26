@@ -522,7 +522,7 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         "$missingProfile = $args -notmatch '--user-data-dir='; "
         "$sharedProfile = $args -match '--user-data-dir=.*browser-profile(?:\"|$|\\s)'; "
         "if (-not $hasPort -or ($busy -contains $curPort) -or $missingProfile -or $sharedProfile) { "
-        "$clean = ($args -replace '--remote-debugging-port=\\S+', '' -replace '--user-data-dir=(\"[^\"]*\"|\\S+)', '').Trim(); "
+        "$clean = ($args -replace '--remote-debugging-port=\\S+', '' -replace '--user-data-dir=(\"[^\"]*\"|\\S+)', '' -replace '--source-shortcut-location=\\S+', '').Trim(); "
         "$newArgs = ($clean + ' ' + $map[$leaf]).Trim(); "
         "$sc.Arguments = $newArgs; "
         "$saved = $false; "

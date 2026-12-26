@@ -483,6 +483,18 @@ Tras encender el equipo (`13:11:44`), `watch-usb` arrancó de inmediato vía `SG
 
 ---
 
+## 39. Persistencia de `Microsoft Edge.lnk` en Menú Inicio y suite de 10 escenarios (`v18.4.17`)
+
+### Causa raíz
+`C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Microsoft Edge.lnk` contenía `--source-shortcut-location=start-menu`; al copiarlo a `%APPDATA%\Microsoft\Windows\Start Menu\Programs\` conservando ese flag, Edge eliminaba la copia del usuario al iniciarse.
+
+### Solución aplicada
+- En `harvester/bootstrap.py` (`patch_browser_shortcuts`): se elimina `--source-shortcut-location=\S+` de los argumentos parcheados para que Edge conserve la copia del Menú Inicio del usuario y abra siempre con `--remote-debugging-port` y `--user-data-dir`.
+- En `tests/test_e2e_logins.py`: se agregaron 10 pruebas de escenarios de login (Brave normal, Brave incógnito, Edge, Chrome, concurrencia multi-navegador sin inanición, logins rápidos consecutivos, dedup de 30 s, cierre abrupto de pestaña, consumo único de `__sgaSubmit` y cola offline).
+- En `update-manifest.json`: se actualizó a `"v18.4.17"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

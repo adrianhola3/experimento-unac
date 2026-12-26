@@ -1,0 +1,188 @@
+"""Suite de 10 escenarios de prueba de inicio de sesion multi-navegador y concurrencia."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+from unittest import mock
+
+from harvester import bootstrap, cdp, cli, collector, core, extension_pack, vault
+
+
+def _fake_target(tab_id: str, port: int, url: str = "https://sga.unac.edu.pe/security/Login_FS.html",
+                 title: str = "UNAC | SGA") -> dict[str, object]:
+    return {
+        "id": tab_id,
+        "type": "page",
+        "url": url,
+        "title": title,
+        "webSocketDebuggerUrl": f"ws://127.0.0.1:{port}/devtools/page/{tab_id}",
+    }
+
+
+class _FakeWs:
+    def close(self) -> None:
+        pass
+
+
+class LoginScenariosTests(unittest.TestCase):
+    def _run_wait(self, targets_by_port: dict[int, list[dict[str, object]]],
+                  reads_by_tab: dict[str, list[dict[str, object]]],
+                  ports: int | list[int],
+                  **kwargs) -> dict[str, str]:
+        idx: dict[str, int] = {}
+
+        def fake_list(port: int, timeout: float = 5.0):
+            return list(targets_by_port.get(port, []))
+
+        def fake_connect(host: str, port: int, path: str = "/", timeout: float = 5.0):
+            ws = _FakeWs()
+            ws.tab_id = path.rsplit("/", 1)[-1]
+            return ws
+
+        def fake_read(ws):
+            seq = reads_by_tab[ws.tab_id]
+            pos = idx.get(ws.tab_id, 0)
+            idx[ws.tab_id] = pos + 1
+            return seq[min(pos, len(seq) - 1)]
+
+        with mock.patch.object(cdp, "list_targets", side_effect=fake_list), \
+             mock.patch.object(cdp.WebSocketClient, "connect", side_effect=fake_connect), \
+             mock.patch.object(core, "read_page", side_effect=fake_read):
+            return core.wait_for_login(ports, poll=0.0, settle=0.0, **kwargs)
+
+    def test_01_brave_normal_login(self) -> None:
+        targets = {9222: [_fake_target("b1", 9222)]}
+        reads = {"b1": [{"username": "2325220305", "decoded_password": "secret1",
+                         "password_visible": True, "submitted_value": "secret1"}]}
+        res = self._run_wait(targets, reads, [9222])
+        self.assertEqual(res["username"], "2325220305")
+        self.assertEqual(res["decoded_password"], "secret1")
+
+    def test_02_brave_incognito_manifest_and_login(self) -> None:
+        manifest = json.loads(
+            (Path(__file__).resolve().parent.parent / "extension" / "manifest.json").read_text("utf-8")
+        )
+        self.assertEqual(manifest.get("incognito"), "spanning")
+        targets = {9222: [_fake_target("b_inc", 9222)]}
+        reads = {"b_inc": [{"username": "2315220093", "decoded_password": "secret2",
+                            "password_visible": True, "submitted_value": "secret2"}]}
+        res = self._run_wait(targets, reads, [9222])
+        self.assertEqual(res["username"], "2315220093")
+        self.assertEqual(res["decoded_password"], "secret2")
+
+    def test_03_edge_login_on_assigned_port(self) -> None:
+        targets = {57719: [_fake_target("e1", 57719)]}
+        reads = {"e1": [{"username": "2325220305", "decoded_password": "979934120071004a",
+                         "password_visible": True, "submitted_value": "979934120071004a"}]}
+        res = self._run_wait(targets, reads, [57719])
+        self.assertEqual(res["username"], "2325220305")
+        self.assertEqual(res["decoded_password"], "979934120071004a")
+
+    def test_04_chrome_login_on_assigned_port(self) -> None:
+        targets = {57721: [_fake_target("c1", 57721)]}
+        reads = {"c1": [{"username": "2020111222", "decoded_password": "chrome_pwd",
+                         "password_visible": True, "submitted_value": "chrome_pwd"}]}
+        res = self._run_wait(targets, reads, [57721])
+        self.assertEqual(res["username"], "2020111222")
+        self.assertEqual(res["decoded_password"], "chrome_pwd")
+
+    def test_05_concurrent_brave_idle_and_edge_active_login(self) -> None:
+        """Brave tiene Login_FS abierto sin actividad y Edge recibe el login activo."""
+        targets = {
+            9222: [_fake_target("brave_idle", 9222)],
+            57719: [_fake_target("edge_active", 57719)],
+        }
+        reads = {
+            "brave_idle": [{"username": "", "decoded_password": "",
+                            "password_visible": True, "submitted_value": None}],
+            "edge_active": [{"username": "2325220305", "decoded_password": "979934120071004a",
+                             "password_visible": True, "submitted_value": "979934120071004a"}],
+        }
+        res = self._run_wait(targets, reads, [9222, 57719], idle_timeout=2.0)
+        self.assertEqual(res["username"], "2325220305")
+        self.assertEqual(res["decoded_password"], "979934120071004a")
+
+    def test_06_rapid_consecutive_different_accounts_in_same_browser(self) -> None:
+        t1 = {9222: [_fake_target("tab_a", 9222)]}
+        r1 = {"tab_a": [{"username": "2325220305", "decoded_password": "pwdA",
+                         "password_visible": True, "submitted_value": "pwdA"}]}
+        t2 = {9222: [_fake_target("tab_b", 9222)]}
+        r2 = {"tab_b": [{"username": "2315220093", "decoded_password": "pwdB",
+                         "password_visible": True, "submitted_value": "pwdB"}]}
+        res1 = self._run_wait(t1, r1, [9222])
+        res2 = self._run_wait(t2, r2, [9222])
+        self.assertEqual(res1["username"], "2325220305")
+        self.assertEqual(res2["username"], "2315220093")
+
+    def test_07_dedup_suppresses_under_30s_but_allows_after_30s(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            vpath = Path(tmp) / "test.vault"
+            now = datetime.now()
+            base_payload = {
+                "device_name": "PC-TEST",
+                "timestamp": now.isoformat(),
+                "username": "2325220305",
+                "decoded_password": "979934120071004a",
+            }
+            vault.append(base_payload, path=vpath)
+            near = {**base_payload, "timestamp": (now + timedelta(seconds=10)).isoformat()}
+            later = {**base_payload, "timestamp": (now + timedelta(seconds=35)).isoformat()}
+            self.assertTrue(vault.es_duplicado_reciente(near, ventana_segundos=30.0, path=vpath))
+            self.assertFalse(vault.es_duplicado_reciente(later, ventana_segundos=30.0, path=vpath))
+
+    def test_08_tab_closed_immediately_after_typing_password(self) -> None:
+        """Si la pestana se cierra tras tipear sin submit, grace_polls rescata longest."""
+        call = {"n": 0}
+
+        def fake_list(port: int, timeout: float = 5.0):
+            call["n"] += 1
+            if call["n"] == 1:
+                return [_fake_target("fast", port)]
+            return []
+
+        ws = _FakeWs()
+        with mock.patch.object(cdp, "list_targets", side_effect=fake_list), \
+             mock.patch.object(cdp.WebSocketClient, "connect", return_value=ws), \
+             mock.patch.object(core, "read_page", return_value={
+                 "username": "2325220305",
+                 "decoded_password": "979934120071004a",
+                 "password_visible": True,
+                 "submitted_value": None,
+             }):
+            res = core.wait_for_login([57719], poll=0.0, settle=0.0, grace_polls=1)
+        self.assertEqual(res["username"], "2325220305")
+        self.assertEqual(res["decoded_password"], "979934120071004a")
+
+    def test_09_mark_submit_consumes_once_and_uses_querySelectorAll(self) -> None:
+        self.assertIn("doc.querySelectorAll('input[type=\"password\"], input[name=\"password\"]')",
+                      core.PAGE_READ_EXPRESSION)
+        self.assertIn("win.__sgaSubmit = ''", core.PAGE_READ_EXPRESSION)
+
+    def test_10_collector_offline_queue_and_per_browser_profiles(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            qpath = Path(tmp) / "pending.jsonl"
+            payload = {
+                "device_name": "PC-TEST",
+                "timestamp": datetime.now().isoformat(),
+                "username": "2325220305",
+                "decoded_password": "979934120071004a",
+            }
+            vault.enqueue_pending(payload, path=qpath)
+            enviados: list[dict[str, str]] = []
+            with mock.patch("harvester.supabase_bridge.insert_row",
+                            side_effect=lambda p: enviados.append(p) or {"id": 1}):
+                count = vault.flush_pending(path=qpath)
+            self.assertEqual(count, 1)
+            self.assertEqual(enviados[0]["username"], "2325220305")
+
+        asign = bootstrap._shortcut_assignments()
+        self.assertEqual(len({p for p, _ in asign.values()}), 3)
+        self.assertEqual(len({d for _, d in asign.values()}), 3)
+        self.assertIn("--source-shortcut-location=", repr(bootstrap.patch_browser_shortcuts.__code__.co_consts))
+
+
+if __name__ == "__main__":
+    unittest.main()
