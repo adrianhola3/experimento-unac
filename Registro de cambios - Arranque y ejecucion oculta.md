@@ -437,6 +437,17 @@ Cuando la tarea programada `SGAKeyHarvesterKeepalive` ejecutaba `_reiniciar_serv
 
 ---
 
+## 35. Arranque inmediato de `collector` y `watch-cdp` al iniciar sesión (`v18.4.13`)
+
+### Causa raíz
+Tras encender el equipo (`13:11:44`), `watch-usb` arrancó de inmediato vía `SGAKeyHarvesterUsb`, pero `collector` (`13:13:18`) y `watch-cdp` (`13:13:19`) tardaron ~95 segundos en iniciar por el retraso de Windows sobre `Startup`/`HKCU\Run`. El usuario abrió Brave (`13:12:02`) e inició sesión antes de que `watch-cdp` estuviera corriendo.
+
+### Solución aplicada
+- En `harvester/cli.py` (`_do_watch_usb`): apenas arranca `watch-usb`, verifica `collector.pid` y `watch-cdp.pid` y los lanza de inmediato con `_spawn_detached()` si no están activos, antes incluso de consultar actualizaciones.
+- En `update-manifest.json`: se actualizó a `"v18.4.13"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

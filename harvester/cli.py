@@ -237,6 +237,28 @@ def _do_watch_usb(args: argparse.Namespace) -> int:
 
     if not _asegurar_instancia_unica("watch-usb.pid"):
         return 0
+    # Arranca collector y watch-cdp de inmediato al iniciar sesion, sin esperar al
+    # retraso de Startup/HKCU Run ni al ciclo de 5 min de keepalive.
+    base = installer.install_dir()
+    script = installer.workspace_source() or base
+    harvester_script = script / "harvester.py" if script.is_dir() else script
+    interprete = installer._pythonw()
+    for pid_name, cmd_args in (
+        ("collector.pid", ["collector"]),
+        ("watch-cdp.pid", ["watch-cdp"]),
+    ):
+        pid_file = base / pid_name
+        vivo = False
+        if pid_file.exists():
+            try:
+                vivo = _pid_vivo(int(pid_file.read_text(encoding="utf-8").strip()))
+            except (OSError, ValueError):
+                vivo = False
+        if not vivo:
+            try:
+                _spawn_detached([interprete, str(harvester_script), *cmd_args])
+            except OSError:
+                pass
     _registrar_causa_infeccion()
     try:
         updater.update(ejecutar=_ejecutar_paso)
