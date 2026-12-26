@@ -1303,19 +1303,63 @@ th[aria-sort="descending"] .arrow-up {
 }
 
 .bldg-floor.is-active .bldg-slab {
-  fill: color-mix(in oklch, var(--surface) 86%, var(--unac-sky) 14%);
+  fill: color-mix(in oklch, var(--surface) 82%, #1d75cc 18%);
   stroke: var(--unac-gold);
   stroke-width: 1.8;
 }
 
+.bldg-spandrel {
+  fill: light-dark(#56a8e8, #28649c);
+  opacity: 0.85;
+}
+
+.bldg-soffit {
+  fill: light-dark(#ebe7dc, #3a3f4a);
+}
+
+.bldg-balcony {
+  fill: light-dark(#0e76d1, #195da3);
+  stroke: light-dark(#0a5ca6, #3c98dc);
+  stroke-width: 1;
+}
+
+.bldg-floor.is-active .bldg-balcony {
+  fill: light-dark(#0b63b3, #2374c7);
+  stroke: var(--unac-gold);
+  stroke-width: 1.6;
+}
+
+.bldg-porch {
+  fill: light-dark(#c7c2b4, #2b313c);
+}
+
+.bldg-lawn {
+  fill: light-dark(#6aa84f, #386631);
+}
+
+.bldg-sign-real {
+  fill: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 6.4px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.bldg-floor-label-light {
+  fill: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 7.8px;
+  font-weight: 700;
+}
+
 .bldg-window {
-  fill: light-dark(oklch(0.88 0.04 245), oklch(0.3 0.05 250));
+  fill: light-dark(#1e2a38, #141c26);
   stroke: var(--border);
   stroke-width: 0.8;
 }
 
 .bldg-window--lab {
-  fill: light-dark(oklch(0.84 0.075 240), oklch(0.34 0.08 245));
+  fill: light-dark(#183049, #1d3c5e);
 }
 
 .bldg-stair {

@@ -441,85 +441,95 @@
                     <svg
                       id="fiis-building-svg"
                       class="fiis-building-svg"
-                      viewBox="0 0 280 318"
+                      viewBox="0 0 300 326"
                       role="img"
-                      aria-label="Vista arquitectónica de los 5 pisos de la Facultad FIIS UNAC"
+                      aria-label="Fachada real de los 5 pisos de la Facultad de Ingeniería Industrial y de Sistemas (FIIS UNAC)"
                     >
-                      <!-- Cielo y grilla sutil -->
-                      <rect x="0" y="0" width="280" height="318" rx="10" class="bldg-sky" />
+                      <!-- Fondo cielo y base vereda -->
+                      <rect x="0" y="0" width="300" height="326" rx="10" class="bldg-sky" />
 
-                      <!-- Letrero institucional superior -->
-                      <rect x="26" y="14" width="228" height="22" rx="4" class="bldg-roof" />
-                      <line x1="26" y1="36" x2="254" y2="36" class="bldg-gold-trim" />
-                      <text x="140" y="29" text-anchor="middle" class="bldg-sign">FIIS · UNAC · BELLAVISTA</text>
-
-                      <!-- Piso 5: Posgrado e I+D -->
+                      <!-- Piso 5 (Balcón central proyectado + alas) -->
                       <g class="bldg-floor" data-floor="5" tabindex="0" role="button" aria-label="Seleccionar Piso 5: Posgrado e Investigación">
-                        <rect x="28" y="38" width="224" height="44" class="bldg-slab" />
-                        <rect x="36" y="46" width="44" height="22" rx="2" class="bldg-window" />
-                        <rect x="86" y="46" width="44" height="22" rx="2" class="bldg-window" />
-                        <rect x="136" y="46" width="54" height="22" rx="2" class="bldg-window" />
-                        <rect x="202" y="44" width="40" height="32" rx="2" class="bldg-stair" />
-                        <text x="36" y="77" class="bldg-floor-label">P5 · Posgrado / I+D</text>
-                        <circle cx="234" cy="56" r="8" class="bldg-count-bg" />
-                        <text x="234" y="59.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-5">0</text>
+                        <rect x="16" y="20" width="268" height="48" class="bldg-slab" />
+                        <rect x="22" y="26" width="70" height="20" rx="1" class="bldg-window" />
+                        <rect x="22" y="47" width="70" height="16" class="bldg-spandrel" />
+                        <rect x="208" y="26" width="70" height="20" rx="1" class="bldg-window" />
+                        <rect x="208" y="47" width="70" height="16" class="bldg-spandrel" />
+                        <!-- Balcón central proyectado P5 -->
+                        <rect x="96" y="20" width="108" height="22" class="bldg-soffit" />
+                        <rect x="92" y="42" width="116" height="26" rx="2" class="bldg-balcony" />
+                        <text x="150" y="58" text-anchor="middle" class="bldg-floor-label-light">P5 · Posgrado / I+D</text>
+                        <circle cx="272" cy="36" r="8" class="bldg-count-bg" />
+                        <text x="272" y="39.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-5">0</text>
                       </g>
 
-                      <!-- Piso 4: Aulas Superiores y Escuelas -->
+                      <!-- Piso 4 (Balcón con letrero metálico FACULTAD DE INGENIERIA INDUSTRIAL Y DE SISTEMAS) -->
                       <g class="bldg-floor" data-floor="4" tabindex="0" role="button" aria-label="Seleccionar Piso 4: Escuelas y Aulas">
-                        <rect x="28" y="84" width="224" height="44" class="bldg-slab" />
-                        <rect x="36" y="92" width="44" height="22" rx="2" class="bldg-window" />
-                        <rect x="86" y="92" width="44" height="22" rx="2" class="bldg-window" />
-                        <rect x="136" y="92" width="54" height="22" rx="2" class="bldg-window" />
-                        <rect x="202" y="90" width="40" height="32" rx="2" class="bldg-stair" />
-                        <text x="36" y="123" class="bldg-floor-label">P4 · Escuelas / Aulas 400</text>
-                        <circle cx="234" cy="102" r="8" class="bldg-count-bg" />
-                        <text x="234" y="105.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-4">0</text>
+                        <rect x="16" y="70" width="268" height="50" class="bldg-slab" />
+                        <rect x="22" y="76" width="70" height="20" rx="1" class="bldg-window" />
+                        <rect x="22" y="97" width="70" height="18" class="bldg-spandrel" />
+                        <rect x="208" y="76" width="70" height="20" rx="1" class="bldg-window" />
+                        <rect x="208" y="97" width="70" height="18" class="bldg-spandrel" />
+                        <!-- Balcón central proyectado P4 con letrero real -->
+                        <rect x="96" y="70" width="108" height="22" class="bldg-soffit" />
+                        <rect x="92" y="92" width="116" height="28" rx="2" class="bldg-balcony" />
+                        <text x="150" y="103.5" text-anchor="middle" class="bldg-sign-real">FACULTAD DE INGENIERÍA</text>
+                        <text x="150" y="113.5" text-anchor="middle" class="bldg-sign-real">INDUSTRIAL Y DE SISTEMAS</text>
+                        <circle cx="272" cy="86" r="8" class="bldg-count-bg" />
+                        <text x="272" y="89.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-4">0</text>
                       </g>
 
-                      <!-- Piso 3: Laboratorios de Cómputo A-D -->
+                      <!-- Piso 3 (Labs de Cómputo A-D) -->
                       <g class="bldg-floor is-active" data-floor="3" tabindex="0" role="button" aria-label="Seleccionar Piso 3: Laboratorios de Cómputo">
-                        <rect x="28" y="130" width="224" height="46" class="bldg-slab" />
-                        <rect x="36" y="138" width="34" height="23" rx="2" class="bldg-window bldg-window--lab" />
-                        <rect x="75" y="138" width="34" height="23" rx="2" class="bldg-window bldg-window--lab" />
-                        <rect x="114" y="138" width="34" height="23" rx="2" class="bldg-window bldg-window--lab" />
-                        <rect x="153" y="138" width="37" height="23" rx="2" class="bldg-window bldg-window--lab" />
-                        <rect x="202" y="136" width="40" height="34" rx="2" class="bldg-stair" />
-                        <text x="36" y="171" class="bldg-floor-label">P3 · Labs Cómputo A–D</text>
-                        <circle cx="234" cy="149" r="8" class="bldg-count-bg" />
-                        <text x="234" y="152.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-3">0</text>
+                        <rect x="16" y="122" width="268" height="50" class="bldg-slab" />
+                        <rect x="22" y="128" width="70" height="20" rx="1" class="bldg-window bldg-window--lab" />
+                        <rect x="22" y="149" width="70" height="18" class="bldg-spandrel" />
+                        <rect x="208" y="128" width="70" height="20" rx="1" class="bldg-window bldg-window--lab" />
+                        <rect x="208" y="149" width="70" height="18" class="bldg-spandrel" />
+                        <!-- Balcón central proyectado P3 -->
+                        <rect x="96" y="122" width="108" height="22" class="bldg-soffit" />
+                        <rect x="92" y="144" width="116" height="28" rx="2" class="bldg-balcony" />
+                        <text x="150" y="161" text-anchor="middle" class="bldg-floor-label-light">P3 · Labs Cómputo A–D</text>
+                        <circle cx="272" cy="138" r="8" class="bldg-count-bg" />
+                        <text x="272" y="141.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-3">0</text>
                       </g>
 
-                      <!-- Piso 2: Aulas y Ciencias -->
+                      <!-- Piso 2 (Aulas y Ciencias) -->
                       <g class="bldg-floor" data-floor="2" tabindex="0" role="button" aria-label="Seleccionar Piso 2: Aulas y Ciencias">
-                        <rect x="28" y="178" width="224" height="46" class="bldg-slab" />
-                        <rect x="36" y="186" width="44" height="23" rx="2" class="bldg-window" />
-                        <rect x="86" y="186" width="44" height="23" rx="2" class="bldg-window" />
-                        <rect x="136" y="186" width="54" height="23" rx="2" class="bldg-window" />
-                        <rect x="202" y="184" width="40" height="34" rx="2" class="bldg-stair" />
-                        <text x="36" y="219" class="bldg-floor-label">P2 · Aulas / Física-Quím.</text>
-                        <circle cx="234" cy="197" r="8" class="bldg-count-bg" />
-                        <text x="234" y="200.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-2">0</text>
+                        <rect x="16" y="174" width="268" height="50" class="bldg-slab" />
+                        <rect x="22" y="180" width="70" height="20" rx="1" class="bldg-window" />
+                        <rect x="22" y="201" width="70" height="18" class="bldg-spandrel" />
+                        <rect x="208" y="180" width="70" height="20" rx="1" class="bldg-window" />
+                        <rect x="208" y="201" width="70" height="18" class="bldg-spandrel" />
+                        <!-- Balcón central proyectado P2 -->
+                        <rect x="96" y="174" width="108" height="22" class="bldg-soffit" />
+                        <rect x="92" y="196" width="116" height="28" rx="2" class="bldg-balcony" />
+                        <text x="150" y="213" text-anchor="middle" class="bldg-floor-label-light">P2 · Aulas / Física-Quím.</text>
+                        <circle cx="272" cy="190" r="8" class="bldg-count-bg" />
+                        <text x="272" y="193.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-2">0</text>
                       </g>
 
-                      <!-- Piso 1: Ingreso, Decanato, Auditorio y Talleres -->
+                      <!-- Piso 1 (Porche de ingreso, Decanato, Auditorio y Talleres) -->
                       <g class="bldg-floor" data-floor="1" tabindex="0" role="button" aria-label="Seleccionar Piso 1: Acceso y Talleres">
-                        <rect x="28" y="226" width="224" height="50" class="bldg-slab" />
-                        <!-- Pórtico de ingreso -->
-                        <rect x="108" y="238" width="44" height="38" rx="2" class="bldg-portico" />
-                        <rect x="116" y="248" width="28" height="28" rx="1" class="bldg-door" />
-                        <rect x="36" y="236" width="60" height="24" rx="2" class="bldg-window" />
-                        <rect x="160" y="236" width="32" height="24" rx="2" class="bldg-window" />
-                        <rect x="202" y="234" width="40" height="34" rx="2" class="bldg-stair" />
-                        <text x="36" y="271" class="bldg-floor-label">P1 · Acceso / Talleres</text>
-                        <circle cx="234" cy="247" r="8" class="bldg-count-bg" />
-                        <text x="234" y="250.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-1">0</text>
+                        <rect x="16" y="226" width="268" height="54" class="bldg-slab" />
+                        <rect x="22" y="234" width="66" height="26" rx="1" class="bldg-window" />
+                        <!-- Ingreso central bajo el voladizo -->
+                        <rect x="96" y="232" width="108" height="48" class="bldg-porch" />
+                        <rect x="114" y="244" width="32" height="36" rx="1" class="bldg-door" />
+                        <rect x="152" y="244" width="34" height="36" rx="1" class="bldg-door" />
+                        <!-- Ingreso lateral derecho -->
+                        <rect x="216" y="242" width="30" height="38" rx="1" class="bldg-door" />
+                        <text x="150" y="239" text-anchor="middle" class="bldg-floor-label">P1 · Ingreso / Talleres</text>
+                        <circle cx="272" cy="242" r="8" class="bldg-count-bg" />
+                        <text x="272" y="245.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-1">0</text>
                       </g>
 
-                      <!-- Base / Av. Juan Pablo II -->
-                      <rect x="12" y="276" width="256" height="8" rx="2" class="bldg-ground" />
-                      <text x="140" y="302" text-anchor="middle" class="bldg-caption">
-                        5 niveles · Clic en un piso para ver su plano
+                      <!-- Jardineras frontales y vereda de terrazo -->
+                      <rect x="16" y="280" width="76" height="6" rx="1" class="bldg-lawn" />
+                      <rect x="208" y="280" width="76" height="6" rx="1" class="bldg-lawn" />
+                      <rect x="8" y="286" width="284" height="9" rx="2" class="bldg-ground" />
+                      <text x="150" y="311" text-anchor="middle" class="bldg-caption">
+                        Pabellón FIIS UNAC (5 pisos) · Clic en cualquier nivel
                       </text>
                     </svg>
                   </figure>
