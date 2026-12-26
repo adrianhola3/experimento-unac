@@ -1195,6 +1195,70 @@ th[aria-sort="descending"] .arrow-up {
   word-break: break-word;
 }
 
+.clave-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.clave-value--masked {
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.btn-eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+@media (hover: hover) {
+  .btn-eye {
+    opacity: 0.5;
+  }
+
+  .data-table tbody tr:hover .btn-eye,
+  .data-table tbody tr:focus-within .btn-eye,
+  .btn-eye:focus-visible,
+  .btn-eye[aria-pressed="true"] {
+    opacity: 1;
+  }
+}
+
+.btn-eye:hover {
+  color: var(--accent);
+  background: var(--surface-tint);
+  border-color: var(--border);
+}
+
+#toggle-claves-btn .icon-eye-closed {
+  display: none;
+}
+
+#toggle-claves-btn[aria-pressed="true"] {
+  background: var(--surface-tint);
+  border-color: var(--accent);
+  color: var(--heading);
+}
+
+#toggle-claves-btn[aria-pressed="true"] .icon-eye-open {
+  display: none;
+}
+
+#toggle-claves-btn[aria-pressed="true"] .icon-eye-closed {
+  display: block;
+}
+
 .col-time {
   inline-size: 14rem;
 }

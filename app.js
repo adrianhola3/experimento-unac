@@ -32,6 +32,7 @@ const STORAGE_KEYS = {
   aliases: "experimento.userAliases.v1",
   knownUsers: "experimento.knownUsers.v1",
   deviceLocations: "experimento.deviceLocations.v1",
+  hideAllClaves: "experimento.hideAllClaves.v1",
   colorScheme: "experimento.colorScheme",
 };
 
@@ -141,6 +142,8 @@ const elements = {
 
   searchInput: document.getElementById("search-input"),
   filterPills: document.querySelectorAll(".pill-btn[data-filter]"),
+  toggleClavesBtn: document.getElementById("toggle-claves-btn"),
+  toggleClavesLabel: document.getElementById("toggle-claves-label"),
   autoRefresh: document.getElementById("auto-refresh"),
   refreshBtn: document.getElementById("refresh-btn"),
   errorBanner: document.getElementById("error-banner"),
@@ -205,6 +208,8 @@ const state = {
   deviceFilter: "all",
   activeFloor: 3,
   selectedDeviceId: null,
+  hideAllClaves: loadJsonStorage(STORAGE_KEYS.hideAllClaves, false) === true,
+  claveOverrides: new Map(),
   editingUserKey: null,
   timerId: null,
   inFlight: false,
@@ -380,7 +385,40 @@ function createRecordRow(record) {
   const tdClave = document.createElement("td");
   tdClave.className = "cell-clave";
   tdClave.dataset.value = decodedClave;
-  tdClave.textContent = decodedClave || "—";
+
+  if (!decodedClave) {
+    tdClave.textContent = "—";
+  } else {
+    const isMasked = isRecordClaveMasked(record.id);
+    const claveWrap = document.createElement("div");
+    claveWrap.className = "clave-wrap";
+
+    const claveSpan = document.createElement("span");
+    claveSpan.className = isMasked ? "clave-value clave-value--masked" : "clave-value";
+    claveSpan.textContent = isMasked ? "••••••••" : decodedClave;
+
+    const eyeBtn = document.createElement("button");
+    eyeBtn.type = "button";
+    eyeBtn.className = "btn-eye";
+    eyeBtn.setAttribute("aria-pressed", String(isMasked));
+    eyeBtn.setAttribute("aria-label", isMasked ? "Mostrar clave" : "Ocultar clave");
+    eyeBtn.title = isMasked ? "Mostrar clave" : "Ocultar clave";
+    eyeBtn.innerHTML = isMasked ? EYE_CLOSED_SVG : EYE_OPEN_SVG;
+
+    eyeBtn.addEventListener("click", () => {
+      const nextMasked = !isRecordClaveMasked(record.id);
+      state.claveOverrides.set(record.id, nextMasked);
+      claveSpan.className = nextMasked ? "clave-value clave-value--masked" : "clave-value";
+      claveSpan.textContent = nextMasked ? "••••••••" : decodedClave;
+      eyeBtn.setAttribute("aria-pressed", String(nextMasked));
+      eyeBtn.setAttribute("aria-label", nextMasked ? "Mostrar clave" : "Ocultar clave");
+      eyeBtn.title = nextMasked ? "Mostrar clave" : "Ocultar clave";
+      eyeBtn.innerHTML = nextMasked ? EYE_CLOSED_SVG : EYE_OPEN_SVG;
+    });
+
+    claveWrap.append(claveSpan, eyeBtn);
+    tdClave.appendChild(claveWrap);
+  }
 
   const ts = formatTimestamp(record.fecha_captura);
   const tdHora = document.createElement("td");
@@ -1150,6 +1188,32 @@ function syncAutoRefresh() {
   }
 }
 
+const EYE_OPEN_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const EYE_CLOSED_SVG = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>`;
+
+function isRecordClaveMasked(recordId) {
+  if (state.claveOverrides.has(recordId)) {
+    return state.claveOverrides.get(recordId);
+  }
+  return state.hideAllClaves;
+}
+
+function syncGlobalClavesButton() {
+  elements.toggleClavesBtn.setAttribute("aria-pressed", String(state.hideAllClaves));
+  elements.toggleClavesLabel.textContent = state.hideAllClaves ? "Mostrar claves" : "Ocultar claves";
+}
+
+function toggleAllClaves() {
+  state.hideAllClaves = !state.hideAllClaves;
+  state.claveOverrides.clear();
+  saveJsonStorage(STORAGE_KEYS.hideAllClaves, state.hideAllClaves);
+  syncGlobalClavesButton();
+  renderRecords();
+  elements.liveStatus.textContent = state.hideAllClaves
+    ? "Todas las claves ocultas."
+    : "Todas las claves visibles.";
+}
+
 function init() {
   elements.table.addEventListener("command", (event) => {
     if (event.command === "--sort" && event.source) {
@@ -1222,6 +1286,8 @@ function init() {
   window.addEventListener("hashchange", syncRoute);
   syncRoute();
 
+  elements.toggleClavesBtn.addEventListener("click", toggleAllClaves);
+  syncGlobalClavesButton();
   elements.refreshBtn.addEventListener("click", () => fetchAll());
   elements.autoRefresh.addEventListener("change", syncAutoRefresh);
   elements.themeToggle.addEventListener("click", toggleTheme);
