@@ -248,7 +248,7 @@
           >
             <table id="registros-table" class="data-table">
               <caption id="registros-caption" class="visually-hidden">
-                Lista de registros de la tabla public.registros con identificador, dispositivo, usuario o alias y fecha de captura.
+                Lista de registros de la tabla public.registros con identificador, dispositivo, usuario o alias, clave y fecha de captura.
               </caption>
               <thead>
                 <tr>
@@ -288,6 +288,20 @@
                       aria-description="Ordenable"
                     >
                       <span>Usuario / Alias</span>
+                      <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path class="arrow-up" d="m7 10 5-5 5 5" />
+                        <path class="arrow-down" d="m7 14 5 5 5-5" />
+                      </svg>
+                    </button>
+                  </th>
+                  <th scope="col" data-type="text">
+                    <button
+                      type="button"
+                      commandfor="registros-table"
+                      command="--sort"
+                      aria-description="Ordenable"
+                    >
+                      <span>Clave</span>
                       <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path class="arrow-up" d="m7 10 5-5 5 5" />
                         <path class="arrow-down" d="m7 14 5 5 5-5" />

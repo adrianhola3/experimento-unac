@@ -765,14 +765,15 @@ h1 {
 
 .data-table {
   inline-size: 100%;
-  min-inline-size: 560px;
+  min-inline-size: 640px;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.925rem;
   --label-1: "ID";
   --label-2: "Dispositivo";
   --label-3: "Usuario / Alias";
-  --label-4: "Fecha de captura";
+  --label-4: "Clave";
+  --label-5: "Fecha de captura";
 }
 
 .data-table--devices {
@@ -898,6 +899,13 @@ th[aria-sort="descending"] .arrow-up {
 
 .col-id {
   inline-size: 5.5rem;
+}
+
+.cell-clave {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  color: var(--heading);
+  word-break: break-word;
 }
 
 .col-time {
@@ -1114,6 +1122,10 @@ th[aria-sort="descending"] .arrow-up {
 
   .data-table tbody td:nth-child(4)::before {
     content: var(--label-4);
+  }
+
+  .data-table tbody td:nth-child(5)::before {
+    content: var(--label-5);
   }
 
   .data-table--devices tbody td:nth-child(5)::before {

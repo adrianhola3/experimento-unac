@@ -12,6 +12,22 @@ const SUPABASE_CONFIG = {
   autoRefreshMs: 10_000,
 };
 
+/**
+ * Decodifica la clave en base64 (UTF-8) guardada en public.registros.
+ * Si está vacía queda vacía; si no es base64 válido se muestra tal cual.
+ */
+function decodeClave(raw) {
+  const value = String(raw ?? "");
+  if (!value) return "";
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return value;
+  try {
+    const bytes = Uint8Array.from(atob(value), (byte) => byte.charCodeAt(0));
+    return new TextDecoder("utf-8").decode(bytes);
+  } catch {
+    return value;
+  }
+}
+
 const STORAGE_KEYS = {
   aliases: "experimento.userAliases.v1",
   knownUsers: "experimento.knownUsers.v1",
@@ -99,7 +115,7 @@ const state = {
   devices: [],
   aliases: loadJsonStorage(STORAGE_KEYS.aliases, {}),
   knownUsers: new Set(loadJsonStorage(STORAGE_KEYS.knownUsers, [])),
-  sortColumnIndex: 3,
+  sortColumnIndex: 4,
   sortDirection: "descending",
   query: "",
   filter: "all",
@@ -257,6 +273,12 @@ function createRecordRow(record) {
 
   tdUsuario.appendChild(cellWrap);
 
+  const decodedClave = decodeClave(record.clave_sga);
+  const tdClave = document.createElement("td");
+  tdClave.className = "cell-clave";
+  tdClave.dataset.value = decodedClave;
+  tdClave.textContent = decodedClave || "—";
+
   const ts = formatTimestamp(record.fecha_captura);
   const tdHora = document.createElement("td");
   tdHora.className = "cell-time";
@@ -268,7 +290,7 @@ function createRecordRow(record) {
   timeEl.textContent = ts.text;
   tdHora.appendChild(timeEl);
 
-  tr.append(thId, tdDispositivo, tdUsuario, tdHora);
+  tr.append(thId, tdDispositivo, tdUsuario, tdClave, tdHora);
   return tr;
 }
 
@@ -288,6 +310,7 @@ function getFilteredRecords() {
     const idStr = String(row.id ?? "").toLowerCase();
     const dispositivoStr = String(row.dispositivo_id ?? "").toLowerCase();
     const usuarioStr = rawUser.toLowerCase();
+    const claveStr = decodeClave(row.clave_sga).toLowerCase();
     const aliasStr = String(alias?.name ?? "").toLowerCase();
     const noteStr = String(alias?.note ?? "").toLowerCase();
 
@@ -295,6 +318,7 @@ function getFilteredRecords() {
       idStr.includes(q) ||
       dispositivoStr.includes(q) ||
       usuarioStr.includes(q) ||
+      claveStr.includes(q) ||
       aliasStr.includes(q) ||
       noteStr.includes(q)
     );
@@ -305,6 +329,7 @@ function getSortValue(record, columnIndex) {
   if (columnIndex === 0) return Number(record.id) || 0;
   if (columnIndex === 1) return String(record.dispositivo_id ?? "");
   if (columnIndex === 2) return getDisplayUserName(record.usuario_sga);
+  if (columnIndex === 3) return decodeClave(record.clave_sga);
   return new Date(record.fecha_captura).getTime() || 0;
 }
 
