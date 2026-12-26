@@ -233,8 +233,10 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
                 continue
             url = str(target.get("url", ""))
             titulo = str(target.get("title", ""))
-            es_login = "security/Login" in url or (
-                "UNAC | SGA" in titulo and "Espacio de trabajo" not in titulo
+            es_login = (
+                "security/Login" in url
+                or ("UNAC | SGA" in titulo and "Espacio de trabajo" not in titulo)
+                or ("sga.unac.edu.pe" in url and "Identification" in titulo)
             )
             if not es_login:
                 continue

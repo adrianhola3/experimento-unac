@@ -630,6 +630,150 @@ def _safe_patch_shortcuts() -> None:
         pass
 
 
+_CHROMIUM_EXES = ("msedge.exe", "chrome.exe", "brave.exe")
+
+
+def _running_chromium_exes() -> set[str]:
+    """Devuelve que navegadores Chromium estan corriendo ahora (<5 ms con Win32)."""
+    if os.name != "nt":
+        return set()
+    import ctypes
+    from ctypes import wintypes
+
+    TH32CS_SNAPPROCESS = 0x00000002
+    INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * 260),
+        ]
+
+    kernel32 = ctypes.windll.kernel32
+    snap = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+    if snap == INVALID_HANDLE_VALUE:
+        return set()
+    encontrados: set[str] = set()
+    try:
+        entry = PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+        ok = kernel32.Process32FirstW(snap, ctypes.byref(entry))
+        while ok:
+            nombre = entry.szExeFile.lower()
+            if nombre in _CHROMIUM_EXES:
+                encontrados.add(nombre)
+            ok = kernel32.Process32NextW(snap, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snap)
+    return encontrados
+
+
+def _inspect_browser_launch(exe: str) -> tuple[str, str]:
+    """Devuelve (ExecutablePath, CommandLine) del proceso principal de ``exe``."""
+    import subprocess
+
+    ps = (
+        f"Get-CimInstance Win32_Process -Filter \"Name='{exe}'\" | "
+        "Where-Object { $_.CommandLine -notmatch '--type=' -and $_.CommandLine -notmatch '--no-startup-window' } | "
+        "Select-Object -First 1 -Property ExecutablePath, CommandLine | ConvertTo-Json -Compress"
+    )
+    try:
+        res = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps],
+            capture_output=True, text=True, errors="replace", timeout=8,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        raw = (res.stdout or "").strip()
+        if not raw:
+            return ("", "")
+        data = json.loads(raw)
+        if isinstance(data, list) and data:
+            data = data[0]
+        if isinstance(data, dict):
+            return (str(data.get("ExecutablePath") or ""), str(data.get("CommandLine") or ""))
+    except Exception:
+        pass
+    return ("", "")
+
+
+def _extract_urls_from_cmdline(cmdline: str) -> list[str]:
+    import shlex
+
+    try:
+        parts = shlex.split(cmdline, posix=False)
+    except ValueError:
+        parts = cmdline.split()
+    urls: list[str] = []
+    for part in parts[1:]:
+        clean = part.strip('"')
+        if clean.startswith(("http://", "https://")):
+            urls.append(clean)
+    return urls
+
+
+def _ensure_new_browser_cdp(
+    prev_running: set[str],
+    last_relaunch: dict[str, float],
+    now: float,
+    cooldown: float = 15.0,
+) -> set[str]:
+    """Si un navegador recien abierto arranco sin CDP, lo relanza con CDP activo."""
+    import re
+    import subprocess
+    import time
+
+    current = _running_chromium_exes()
+    nuevos = current - prev_running
+    for exe in sorted(nuevos):
+        if now - last_relaunch.get(exe, 0.0) < cooldown:
+            continue
+        exe_path, cmdline = _inspect_browser_launch(exe)
+        if not exe_path or not cmdline:
+            continue
+        m = re.search(r"--remote-debugging-port=(\d+)", cmdline)
+        if m:
+            port_num = int(m.group(1))
+            if _listening_ports([port_num]):
+                continue
+            time.sleep(0.8)
+            if _listening_ports([port_num]):
+                continue
+        free_port = bootstrap.pick_free_port()
+        perfil = str(bootstrap.profile_dir(exe))
+        urls = _extract_urls_from_cmdline(cmdline)
+        last_relaunch[exe] = now
+        try:
+            subprocess.run(
+                ["taskkill.exe", "/IM", exe, "/F"],
+                capture_output=True, timeout=5,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            time.sleep(0.3)
+        except OSError:
+            pass
+        cmd = [
+            exe_path,
+            f"--remote-debugging-port={free_port}",
+            f"--user-data-dir={perfil}",
+            "--restore-last-session",
+            *urls,
+        ]
+        try:
+            _spawn_detached(cmd)
+            _log_cdp(f"relanzado {exe} con CDP puerto={free_port}")
+        except OSError:
+            pass
+    return current
+
+
 def _listening_ports(puertos: list[int]) -> list[int]:
     """Filtra en paralelo los puertos locales que aceptan TCP (<100ms total)."""
     import socket
@@ -660,7 +804,10 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
 
     puertos = [args.port] + [p for p in bootstrap.PORT_POOL if p != args.port]
     ultimo_capturado: tuple[str, str] | None = None
+    prev_browsers = _running_chromium_exes()
+    last_relaunch: dict[str, float] = {}
     while True:
+        prev_browsers = _ensure_new_browser_cdp(prev_browsers, last_relaunch, time.monotonic())
         # Busca todos los puertos activos que tengan una pestana del SGA abierta.
         candidatos: list[int] = []
         urls_detectadas: list[str] = []
@@ -681,6 +828,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
                 if (
                     "security/Login" in url
                     or ("UNAC | SGA" in titulo and "Espacio de trabajo" not in titulo)
+                    or ("sga.unac.edu.pe" in url and "Identification" in titulo)
                 ):
                     puerto_con_sga = True
                     urls_detectadas.append(url)

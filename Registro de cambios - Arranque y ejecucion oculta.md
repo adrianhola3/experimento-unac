@@ -495,6 +495,19 @@ Tras encender el equipo (`13:11:44`), `watch-usb` arrancó de inmediato vía `SG
 
 ---
 
+## 40. Relanzamiento automático de navegadores sin CDP y 15 pruebas E2E (`v18.4.18`)
+
+### Causa raíz
+Aunque `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Microsoft Edge.lnk` estuviera parcheado, el Menú Inicio / Búsqueda de Windows 11 seguía lanzando `C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Microsoft Edge.lnk` sin `--remote-debugging-port` ni `--user-data-dir`.
+
+### Solución aplicada
+- En `harvester/cli.py`: se agregaron `_running_chromium_exes()` (vía Win32 `CreateToolhelp32Snapshot`, `<5 ms`) y `_ensure_new_browser_cdp()` dentro de `_do_watch_cdp()`. Si un navegador recién abierto (`msedge.exe`, `chrome.exe`, `brave.exe`) arrancó sin un puerto CDP escuchando, `watch-cdp` lo relanza automáticamente en ~1 s con `--remote-debugging-port`, `--user-data-dir` propio y `--restore-last-session` (preservando URLs).
+- En `harvester/core.py` y `harvester/cli.py`: se reconoce también `sga.unac.edu.pe` con título `Identification` como pantalla de login.
+- En `tests/test_e2e_logins.py`: se amplió la suite a 15 pruebas cubriendo el relanzamiento automático y las variantes de URL.
+- En `update-manifest.json`: se actualizó a `"v18.4.18"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

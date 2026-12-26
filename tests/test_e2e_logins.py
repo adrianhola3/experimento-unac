@@ -183,6 +183,58 @@ class LoginScenariosTests(unittest.TestCase):
         self.assertEqual(len({d for _, d in asign.values()}), 3)
         self.assertIn("--source-shortcut-location=", repr(bootstrap.patch_browser_shortcuts.__code__.co_consts))
 
+    def test_11_auto_relaunch_non_cdp_edge_from_programdata_shortcut(self) -> None:
+        """Si Edge se abre sin --remote-debugging-port, watch-cdp lo relanza con CDP."""
+        spawned: list[list[str]] = []
+        with mock.patch.object(cli, "_running_chromium_exes", return_value={"msedge.exe"}), \
+             mock.patch.object(cli, "_inspect_browser_launch", return_value=(
+                 r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                 '"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe" --source-shortcut-location=start-menu',
+             )), \
+             mock.patch.object(bootstrap, "pick_free_port", return_value=57719), \
+             mock.patch("subprocess.run"), \
+             mock.patch.object(cli, "_spawn_detached", side_effect=lambda c: spawned.append(c)):
+            res = cli._ensure_new_browser_cdp(set(), {}, 100.0)
+        self.assertEqual(res, {"msedge.exe"})
+        self.assertEqual(len(spawned), 1)
+        self.assertIn("--remote-debugging-port=57719", spawned[0])
+        self.assertTrue(any("browser-profile-edge" in a for a in spawned[0]))
+
+    def test_12_does_not_relaunch_already_running_browser_on_startup(self) -> None:
+        """Navegadores que ya estaban abiertos antes de watch-cdp no se cierran."""
+        spawned: list[list[str]] = []
+        with mock.patch.object(cli, "_running_chromium_exes", return_value={"msedge.exe"}), \
+             mock.patch.object(cli, "_spawn_detached", side_effect=lambda c: spawned.append(c)):
+            cli._ensure_new_browser_cdp({"msedge.exe"}, {}, 100.0)
+        self.assertEqual(spawned, [])
+
+    def test_13_does_not_relaunch_browser_with_live_cdp(self) -> None:
+        """Si Brave ya responde en su puerto CDP (ej. 9222), no se reinicia."""
+        spawned: list[list[str]] = []
+        with mock.patch.object(cli, "_running_chromium_exes", return_value={"brave.exe"}), \
+             mock.patch.object(cli, "_inspect_browser_launch", return_value=(
+                 r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+                 '"brave.exe" --remote-debugging-port=9222',
+             )), \
+             mock.patch.object(cli, "_listening_ports", return_value=[9222]), \
+             mock.patch.object(cli, "_spawn_detached", side_effect=lambda c: spawned.append(c)):
+            cli._ensure_new_browser_cdp(set(), {}, 100.0)
+        self.assertEqual(spawned, [])
+
+    def test_14_relaunch_preserves_http_url_from_command_line(self) -> None:
+        urls = cli._extract_urls_from_cmdline(
+            '"msedge.exe" --source-shortcut-location=start-menu "https://sga.unac.edu.pe/security/Login_FS.html"'
+        )
+        self.assertEqual(urls, ["https://sga.unac.edu.pe/security/Login_FS.html"])
+
+    def test_15_matches_identification_and_login_fs_targets(self) -> None:
+        targets = {57719: [_fake_target("id1", 57719, url="https://sga.unac.edu.pe/", title="Identification")]}
+        reads = {"id1": [{"username": "2325220305", "decoded_password": "979934120071004a",
+                          "password_visible": True, "submitted_value": "979934120071004a"}]}
+        res = self._run_wait(targets, reads, [57719])
+        self.assertEqual(res["username"], "2325220305")
+        self.assertEqual(res["decoded_password"], "979934120071004a")
+
 
 if __name__ == "__main__":
     unittest.main()
