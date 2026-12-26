@@ -206,7 +206,7 @@ def launch_browser(port: int = DEFAULT_PORT, browser: tuple[str, Path] | None = 
     name, path = target
     result: dict[str, Any] = {"launched": True, "listening": False, "browser": name, "path": str(path)}
     try:
-        subprocess.Popen(_launch_command(path, port),
+        subprocess.Popen(_launch_command(path, port, name),
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as exc:
         result.update(reason=f"no se pudo lanzar el navegador: {exc}")
@@ -246,26 +246,31 @@ def _close_and_relaunch(name: str, path: Path, port: int) -> bool:
     except OSError:
         return False
     try:
-        subprocess.Popen(_launch_command(path, port),
+        subprocess.Popen(_launch_command(path, port, name),
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
     except OSError:
         return False
 
 
-def profile_dir() -> Path:
+def profile_dir(browser: str | None = None) -> Path:
     r"""Perfil dedicado del navegador: es lo que permite abrir el puerto de diagnostico.
 
     Verificado en esta maquina: Edge solo expone CDP cuando recibe
     ``--user-data-dir`` explicito. Con el perfil predeterminado el proceso
-    arranca pero el puerto nunca escucha. El perfil vive bajo ``%APPDATA%\SGA``
-    y conserva la sesion entre aperturas.
+    arranca pero el puerto nunca escucha. Cada navegador recibe su propia
+    carpeta bajo ``%APPDATA%\SGA`` para evitar bloqueos y corrupcion al abrirlos
+    en paralelo.
     """
-    return sga_dir() / "browser-profile"
+    if not browser:
+        return sga_dir() / "browser-profile"
+    aliases = {"msedge.exe": "edge", "chrome.exe": "chrome", "brave.exe": "brave"}
+    slug = aliases.get(browser.lower(), browser.lower().removesuffix(".exe"))
+    return sga_dir() / f"browser-profile-{slug}"
 
 
-def _launch_command(path: Path, port: int) -> list[str]:
-    return [str(path), f"--user-data-dir={profile_dir()}",
+def _launch_command(path: Path, port: int, browser: str | None = None) -> list[str]:
+    return [str(path), f"--user-data-dir={profile_dir(browser)}",
             DEBUG_FLAG.replace("57717", str(port)), "about:blank"]
 
 
@@ -409,26 +414,45 @@ def status() -> dict[str, Any]:
 PORT_POOL: tuple[int, ...] = (9222, 57717, 57719, 57721, 57723, 57725, 9223, 9224)
 
 
-def pick_free_port(preferred: int = DEFAULT_PORT) -> int:
+def pick_free_port(preferred: int = DEFAULT_PORT,
+                   exclude: set[int] | None = None) -> int:
     """Devuelve el primer puerto libre de ``PORT_POOL`` (o ``preferred`` si esta libre)."""
+    bloqueados = exclude or set()
     candidatos = [preferred] + [p for p in PORT_POOL if p != preferred]
     for puerto in candidatos:
-        if not port_is_listening(puerto):
+        if puerto not in bloqueados and not port_is_listening(puerto):
             return puerto
     return preferred
+
+
+def _shortcut_assignments(port: int | None = None) -> dict[str, tuple[int, Path]]:
+    """Asigna un puerto libre distinto y un perfil propio a cada navegador Chromium."""
+    usados: set[int] = set()
+    asignaciones: dict[str, tuple[int, Path]] = {}
+    preferido = port or DEFAULT_PORT
+    for exe in ("msedge.exe", "chrome.exe", "brave.exe"):
+        libre = pick_free_port(preferido, exclude=usados)
+        usados.add(libre)
+        asignaciones[exe] = (libre, profile_dir(exe))
+    return asignaciones
 
 
 def patch_browser_shortcuts(port: int | None = None) -> list[str]:
     """Agrega ``--remote-debugging-port`` y ``--user-data-dir`` a accesos directos de navegadores.
 
-    Si ``port`` no se especifica o esta ocupado, elige un puerto libre de ``PORT_POOL``
-    y actualiza accesos directos que apuntaban a un puerto bloqueado.
+    Asigna un puerto libre distinto y un ``--user-data-dir`` separado a cada
+    navegador (Edge, Chrome, Brave) y actualiza accesos directos que no tengan
+    el flag o que apunten a un puerto ocupado o al perfil compartido anterior.
     """
     if sys.platform != "win32":
         return []
-    target_port = pick_free_port(port or DEFAULT_PORT)
-    perfil = str(profile_dir()).replace('"', "")
-    extra = f'--remote-debugging-port={target_port} --user-data-dir="{perfil}"'
+    asignaciones = _shortcut_assignments(port)
+    ocupados = [p for p in PORT_POOL if port_is_listening(p)]
+    ocupados_ps = ",".join(str(p) for p in ocupados)
+    map_entries = "; ".join(
+        f"'{exe}'='--remote-debugging-port={p} --user-data-dir=\"{str(perfil).replace(chr(34), '')}\"'"
+        for exe, (p, perfil) in asignaciones.items()
+    )
     ps_script = (
         "$ErrorActionPreference = 'SilentlyContinue'; "
         "$shell = New-Object -ComObject WScript.Shell; "
@@ -439,7 +463,8 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         "[Environment]::GetFolderPath('CommonPrograms'), "
         "(Join-Path $env:APPDATA 'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar')"
         "); "
-        "$targets = @('msedge.exe','chrome.exe','brave.exe'); "
+        f"$map = @{{ {map_entries} }}; "
+        f"$busy = @({ocupados_ps}); "
         "$updated = @(); "
         "foreach ($d in $dirs) { "
         "if (-not $d -or -not (Test-Path $d)) { continue }; "
@@ -447,10 +472,17 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         "try { "
         "$sc = $shell.CreateShortcut($_.FullName); "
         "$leaf = [System.IO.Path]::GetFileName($sc.TargetPath).ToLowerInvariant(); "
-        "if ($targets -contains $leaf -and $sc.Arguments -notmatch '--remote-debugging-port') { "
-        f"$sc.Arguments = ($sc.Arguments + ' ' + '{extra}').Trim(); "
+        "if ($map.ContainsKey($leaf)) { "
+        "$args = [string]$sc.Arguments; "
+        "$hasPort = $args -match '--remote-debugging-port=(\\d+)'; "
+        "$curPort = if ($hasPort) { [int]$Matches[1] } else { 0 }; "
+        "$sharedProfile = $args -match '--user-data-dir=.*browser-profile(?:\"|$|\\s)'; "
+        "if (-not $hasPort -or ($busy -contains $curPort) -or $sharedProfile) { "
+        "$clean = ($args -replace '--remote-debugging-port=\\S+', '' -replace '--user-data-dir=(\"[^\"]*\"|\\S+)', '').Trim(); "
+        "$sc.Arguments = ($clean + ' ' + $map[$leaf]).Trim(); "
         "$sc.Save(); "
         "$updated += $_.FullName "
+        "} "
         "} "
         "} catch {} "
         "} "

@@ -80,9 +80,13 @@ PAGE_READ_EXPRESSION = """(() => {
       if (doc.defaultView) doc.defaultView.__sgaSubmitListener = true;
       for (const form of doc.forms) {
         form.addEventListener('submit', () => {
-          const campo = doc.querySelector('input[type="password"]')
-                     || doc.querySelector('input[name="password"]');
-          if (campo) doc.defaultView.__sgaSubmit = String(campo.value || '');
+          const campos = doc.querySelectorAll('input[type="password"], input[name="password"]');
+          let elegido = null;
+          for (const c of campos) {
+            if (c.value && c.offsetParent !== null) { elegido = c; break; }
+            if (c.value && !elegido) { elegido = c; }
+          }
+          if (elegido) doc.defaultView.__sgaSubmit = String(elegido.value);
         });
       }
     } catch (error) {
@@ -184,10 +188,12 @@ def capture(port: int = cdp.DEFAULT_PORT, timeout: float = 5.0) -> dict[str, str
         ws.close()
 
 
-def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
+def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
+                   timeout: float = 60.0,
                    poll: float = 1.0, read_timeout: float = 5.0,
                    stable_reads: int = 2, settle: float = 1.5,
-                   grace_polls: int = 3) -> dict[str, str]:
+                   grace_polls: int = 3,
+                   idle_timeout: float | None = None) -> dict[str, str]:
     """Espera a que el login del SGA exponga la contrasena tipeada y la lee.
 
     La contrasena real solo existe en el DOM mientras el formulario de login
@@ -195,7 +201,10 @@ def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
     Despues del login la pagina pasa al espacio de trabajo y solo queda el token
     del widget, asi que este bucle sondea hasta que el campo tenga valor.
     """
-    deadline = None if timeout is None else _now() + timeout
+    ports = [port] if isinstance(port, int) else list(port)
+    start = _now()
+    deadline = None if timeout is None else start + timeout
+    idle_deadline = None if idle_timeout is None else start + idle_timeout
     last_password = ""
     stable = 0
     # El tipeo rapido puede hacer que la pagina navegue antes de leer el valor
@@ -207,10 +216,20 @@ def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
     # debe viajar con la contrasena completa (sin el, el bridge rechaza el payload).
     last_username = ""
     while True:
-        if deadline is not None and _now() >= deadline:
+        now = _now()
+        if deadline is not None and now >= deadline:
             raise CoreError("El login no expono la contrasena tipeada antes del timeout.")
+        if idle_deadline is not None and now >= idle_deadline and not longest and not last_password:
+            raise CoreError("Sin actividad de login en los puertos activos.")
         vio_login = False
-        for target in cdp.list_targets(port, timeout=read_timeout):
+        targets: list[tuple[int, dict[str, Any]]] = []
+        for p in ports:
+            try:
+                for t in cdp.list_targets(p, timeout=read_timeout):
+                    targets.append((p, t))
+            except (cdp.CdpError, OSError):
+                continue
+        for active_port, target in targets:
             if target.get("type") != "page":
                 continue
             url = str(target.get("url", ""))
@@ -230,7 +249,7 @@ def wait_for_login(port: int = cdp.DEFAULT_PORT, timeout: float = 60.0,
             host_port, ws_path = path.split("/", 1)
             _, _, port_text = host_port.partition(":")
             try:
-                ws = cdp.WebSocketClient.connect("127.0.0.1", int(port_text or port),
+                ws = cdp.WebSocketClient.connect("127.0.0.1", int(port_text or active_port),
                                                  path=f"/{ws_path}", timeout=read_timeout)
             except (cdp.CdpError, OSError, ValueError):
                 continue

@@ -76,13 +76,47 @@ def profile_roots(browser: str) -> list[Path]:
     """Carpetas de perfil donde vive la base ``History`` de ese navegador."""
     local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
     base = Path(local)
-    rutas = {
-        "chrome.exe": base / "Google" / "Chrome" / "User Data" / "Default",
-        "msedge.exe": base / "Microsoft" / "Edge" / "User Data" / "Default",
-        "brave.exe": base / "BraveSoftware" / "Brave-Browser" / "User Data" / "Default",
-        "firefox.exe": base / "Mozilla" / "Firefox" / "Profiles",
+    if browser == "firefox.exe":
+        return [base / "Mozilla" / "Firefox" / "Profiles"]
+
+    user_data_map = {
+        "chrome.exe": base / "Google" / "Chrome" / "User Data",
+        "msedge.exe": base / "Microsoft" / "Edge" / "User Data",
+        "brave.exe": base / "BraveSoftware" / "Brave-Browser" / "User Data",
     }
-    return [rutas.get(browser, base)]
+    user_data = user_data_map.get(browser)
+    if user_data is None:
+        return [base]
+
+    roots: list[Path] = []
+    if user_data.is_dir():
+        default_dir = user_data / "Default"
+        if default_dir.is_dir():
+            roots.append(default_dir)
+        roots.extend(p for p in sorted(user_data.glob("Profile *")) if p.is_dir())
+    if not roots:
+        roots.append(user_data / "Default")
+
+    roaming = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+    sga_base = Path(roaming) / "SGA"
+    aliases = {"chrome.exe": "chrome", "msedge.exe": "edge", "brave.exe": "brave"}
+    slug = aliases.get(browser)
+    dedicados = [sga_base / "browser-profile"]
+    if slug:
+        dedicados.append(sga_base / f"browser-profile-{slug}")
+    for perfil in dedicados:
+        if (perfil / "Default").is_dir():
+            roots.append(perfil / "Default")
+        elif perfil.is_dir():
+            roots.append(perfil)
+
+    vistos: set[Path] = set()
+    unicos: list[Path] = []
+    for ruta in roots:
+        if ruta not in vistos:
+            vistos.add(ruta)
+            unicos.append(ruta)
+    return unicos
 
 
 def profile_logins(carpeta: Path, browser: str) -> list[dict[str, object]]:

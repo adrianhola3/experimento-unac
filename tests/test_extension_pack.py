@@ -24,6 +24,12 @@ class ExtensionPackTests(unittest.TestCase):
             self.assertIn("content.js", nombres)
             manifeste = json.loads(zipfile.ZipFile(destino).read("manifest.json"))
             self.assertEqual(manifeste["manifest_version"], 3)
+            crx_path = Path(resultado["crx"])
+            self.assertTrue(crx_path.exists())
+            self.assertTrue(crx_path.read_bytes().startswith(b"Cr24\x03\x00\x00\x00"))
+            xml = extension_pack.update_manifest_xml(57718).decode("utf-8")
+            self.assertIn("http://127.0.0.1:57718/ext.crx", xml)
+            self.assertIn(extension_pack.DEFAULT_EXTENSION_ID, xml)
 
 
 class ServidorTests(unittest.TestCase):

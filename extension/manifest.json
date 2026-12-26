@@ -3,7 +3,8 @@
   "name": "SGA Sesion Observer",
   "version": "1.0.1",
   "description": "Observa el inicio de sesion del SGA y envia las credenciales al harvester local.",
-  "key": "MFgwEgYHKoZIbkgBAQYHKoZIbkgEGQNCAARFLv2TAFyiZ4unLkRVH9Sea2Sxr7WmUPNyZSDpzzmIuGWftNqqM0uNZGY+Nx+s4lx0jln+BWzpe8jLXyf/QNoE",
+  "incognito": "spanning",
+  "key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEu/X2Vh47rcG8Duh/bErNDfiLhCBANahcWX/hYZ4uWnTp16TxtClB2tx2rkkzUbaiF5t9QNvRZqXs7f3vJWdqNA==",
   "permissions": [],
   "content_scripts": [
     {

@@ -360,6 +360,27 @@ Mostrar `+e5cdbf7` en la columna **Version** de la tabla web resultaba poco legi
 
 ---
 
+## 29. Modo incógnito en Brave, CRX3 + Update Manifest XML, CDP multi-puerto y escaneo multi-perfil (`v18.4.7`)
+
+### Causa raíz
+1. `extension/manifest.json` no declaraba `"incognito": "spanning"`.
+2. `ExtensionInstallForcelist` en `cli.py` y `extension_pack.py` apuntaba a `/ext.zip` crudo en lugar de un Update Manifest XML que referencie un `.crx` firmado.
+3. `patch_browser_shortcuts()` en `harvester/bootstrap.py` asignaba el mismo puerto CDP y el mismo `--user-data-dir` (`%APPDATA%\SGA\browser-profile`) a Edge, Chrome y Brave, y la condición `-notmatch '--remote-debugging-port'` impedía actualizar accesos directos con puertos ocupados.
+4. `_do_watch_cdp()` en `harvester/cli.py` se bloqueaba hasta 300s en un único candidato dentro de `core.wait_for_login()` sin rotar a otros puertos de `PORT_POOL`.
+5. `markSubmit` en `harvester/core.py` usaba `doc.querySelector('input[type="password"]')`, capturando campos ocultos vacíos en lugar de la contraseña tipeada.
+6. `argparse` en `harvester/cli.py` duplicaba `--port`, `--url`, `--key` y `--no-supabase` entre el parser raíz y los subcomandos `login` / `watch-cdp`, sobrescribiendo los argumentos globales.
+7. `profile_roots()` en `harvester/browser_scan.py` solo revisaba `Default`, ignorando `Profile 1`, `Profile 2` y `%APPDATA%\SGA\browser-profile*`.
+
+### Solución aplicada
+- En `extension/manifest.json`: se agregó `"incognito": "spanning"` y se fijó la clave pública P-256 correspondiente al ID `eiiicmlpijhmlbbcefhnmjfginlajcac`.
+- En `harvester/extension_pack.py` y `harvester/cli.py`: se implementó empaquetado CRX3 firmado en Python puro (`build_crx3`), servido en `/ext.crx` junto con `/update.xml` (`update_manifest_xml`), y `install-elevated` / `write-policies` ahora apuntan a `/update.xml`.
+- En `harvester/core.py` y `harvester/cli.py`: `wait_for_login()` acepta múltiples puertos con `idle_timeout=3.0`, `_do_watch_cdp()` vigila todos los puertos activos en paralelo, `markSubmit` usa `querySelectorAll` priorizando el campo visible con valor, y los subcomandos usan `default=argparse.SUPPRESS`.
+- En `harvester/bootstrap.py`: `profile_dir(browser)` separa el perfil por navegador (`browser-profile-edge`, `browser-profile-chrome`, `browser-profile-brave`) y `patch_browser_shortcuts()` asigna puertos libres distintos y reescribe accesos directos con puertos ocupados o perfil compartido.
+- En `harvester/browser_scan.py`: `profile_roots()` escanea `Default`, `Profile *` y `%APPDATA%\SGA\browser-profile*`.
+- En `update-manifest.json`: se actualizó a `"v18.4.7"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

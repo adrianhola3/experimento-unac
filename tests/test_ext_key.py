@@ -130,7 +130,7 @@ if __name__ == "__main__":
 class ManifestKeyTests(unittest.TestCase):
     """The committed manifest key must pin the forced-install policy id."""
 
-    EXPECTED_ID = "bdbmaioloejmdhbghgbiipkaiojhamfj"
+    EXPECTED_ID = "eiiicmlpijhmlbbcefhnmjfginlajcac"
 
     def test_manifest_key_matches_policy_id(self):
         import json
@@ -140,3 +140,4 @@ class ManifestKeyTests(unittest.TestCase):
         der = base64.b64decode(manifest["key"])
         self.assertEqual(extension_id(der), self.EXPECTED_ID)
         self.assertRegex(self.EXPECTED_ID, r"^[a-p]{32}$")
+        self.assertEqual(manifest.get("incognito"), "spanning")

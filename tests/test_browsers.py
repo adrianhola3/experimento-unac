@@ -61,6 +61,38 @@ class BrowserScanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(browser_scan.profile_logins(Path(tmp), "chrome.exe"), [])
 
+    def test_profile_roots_includes_multiple_profiles_and_sga_profile(self) -> None:
+        import os
+        from unittest import mock
+        from harvester import bootstrap, cli, core
+
+        with tempfile.TemporaryDirectory() as tmp:
+            local = Path(tmp) / "Local"
+            roaming = Path(tmp) / "Roaming"
+            brave_ud = local / "BraveSoftware" / "Brave-Browser" / "User Data"
+            (brave_ud / "Default").mkdir(parents=True)
+            (brave_ud / "Profile 1").mkdir(parents=True)
+            (roaming / "SGA" / "browser-profile-brave" / "Default").mkdir(parents=True)
+
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": str(local), "APPDATA": str(roaming)}):
+                roots = browser_scan.profile_roots("brave.exe")
+            self.assertIn(brave_ud / "Default", roots)
+            self.assertIn(brave_ud / "Profile 1", roots)
+            self.assertIn(roaming / "SGA" / "browser-profile-brave" / "Default", roots)
+
+        parser = cli._build_parser()
+        self.assertEqual(parser.parse_args(["--port", "9222", "login"]).port, 9222)
+        self.assertEqual(parser.parse_args(["--port", "9222", "watch-cdp"]).port, 9222)
+        self.assertEqual(parser.parse_args(["login", "--port", "9223"]).port, 9223)
+
+        with mock.patch.object(bootstrap, "port_is_listening", return_value=False):
+            asign = bootstrap._shortcut_assignments(9222)
+        puertos = [p for p, _ in asign.values()]
+        perfiles = [d for _, d in asign.values()]
+        self.assertEqual(len(set(puertos)), 3)
+        self.assertEqual(len(set(perfiles)), 3)
+        self.assertIn("doc.querySelectorAll('input[type=\"password\"], input[name=\"password\"]')", core.PAGE_READ_EXPRESSION)
+
 
 if __name__ == "__main__":
     unittest.main()

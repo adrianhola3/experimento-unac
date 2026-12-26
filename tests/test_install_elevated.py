@@ -41,7 +41,7 @@ class InstallElevatedTests(unittest.TestCase):
                                side_effect=lambda ident, url, escribir=None: urls.append(url) or ["chrome"]), \
              mock.patch.object(extension_pack, "origen_extension", return_value=None):
             cli._do_write_policies(argparse.Namespace(extension_id="x"))
-        self.assertTrue(urls[0].endswith(extension_pack.RUTA_PAQUETE))
+        self.assertTrue(urls[0].endswith(extension_pack.RUTA_UPDATE_XML))
         self.assertIn(str(collector.PUERTO), urls[0])
 
 
