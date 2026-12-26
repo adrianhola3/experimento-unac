@@ -523,6 +523,18 @@ Aunque `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Microsoft Edge.lnk` estu
 
 ---
 
+## 42. Ventana de deduplicación reducida a `3 s` para ciclos rápidos de login/logout (`v18.4.20`)
+
+### Causa raíz
+Al iniciar sesión, cerrar sesión y volver a iniciar con las mismas 2 cuentas en menos de 30 s (`14:15:22`, `14:15:30`, `14:15:39`, `14:15:50`, `14:15:59`), `watch-cdp` detectó los 5 inicios de sesión pero descartó los 3 últimos como `duplicado omitido` por `ventana_segundos=30.0` (y `60.0` en `collector.py`).
+
+### Solución aplicada
+- En `harvester/cli.py` (`_do_watch_cdp`) y `harvester/collector.py` (`_guardar_por_defecto`): se redujo `ventana_segundos` a `3.0` (suficiente para evitar dobles lecturas del mismo click entre CDP y extensión, sin descartar re-logins legítimos tras cerrar sesión).
+- En `tests/test_e2e_logins.py`: se actualizó `test_07` y se agregó `test_17_five_consecutive_logins_alternating_two_accounts`.
+- En `update-manifest.json`: se actualizó a `"v18.4.20"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

@@ -42,7 +42,7 @@ def procesar(payload: dict[str, str],
 def _guardar_por_defecto(datos: dict[str, str]) -> dict[str, object]:
     from harvester import supabase_bridge, vault
 
-    if vault.es_duplicado_reciente(datos, ventana_segundos=60.0):
+    if vault.es_duplicado_reciente(datos, ventana_segundos=3.0):
         return {"id": None, "duplicado": True}
     vault.append(datos)
     try:

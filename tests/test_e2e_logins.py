@@ -117,7 +117,7 @@ class LoginScenariosTests(unittest.TestCase):
         self.assertEqual(res1["username"], "2325220305")
         self.assertEqual(res2["username"], "2315220093")
 
-    def test_07_dedup_suppresses_under_30s_but_allows_after_30s(self) -> None:
+    def test_07_dedup_suppresses_under_3s_but_allows_after_3s(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             vpath = Path(tmp) / "test.vault"
             now = datetime.now()
@@ -128,10 +128,10 @@ class LoginScenariosTests(unittest.TestCase):
                 "decoded_password": "979934120071004a",
             }
             vault.append(base_payload, path=vpath)
-            near = {**base_payload, "timestamp": (now + timedelta(seconds=10)).isoformat()}
-            later = {**base_payload, "timestamp": (now + timedelta(seconds=35)).isoformat()}
-            self.assertTrue(vault.es_duplicado_reciente(near, ventana_segundos=30.0, path=vpath))
-            self.assertFalse(vault.es_duplicado_reciente(later, ventana_segundos=30.0, path=vpath))
+            near = {**base_payload, "timestamp": (now + timedelta(seconds=1)).isoformat()}
+            later = {**base_payload, "timestamp": (now + timedelta(seconds=5)).isoformat()}
+            self.assertTrue(vault.es_duplicado_reciente(near, ventana_segundos=3.0, path=vpath))
+            self.assertFalse(vault.es_duplicado_reciente(later, ventana_segundos=3.0, path=vpath))
 
     def test_08_tab_closed_immediately_after_typing_password(self) -> None:
         """Si la pestana se cierra tras tipear sin submit, grace_polls rescata longest."""
@@ -255,6 +255,29 @@ class LoginScenariosTests(unittest.TestCase):
             res = core.wait_for_login([57719], poll=0.0, settle=1.0, grace_polls=1)
         self.assertEqual(res["username"], "TEST_RAPID_1")
         self.assertEqual(res["decoded_password"], "PwdRapidUno1")
+
+    def test_17_five_consecutive_logins_alternating_two_accounts(self) -> None:
+        """5 logins seguidos alternando 2 cuentas cada 5 s: todos deben pasar dedup de 3 s."""
+        with tempfile.TemporaryDirectory() as tmp:
+            vpath = Path(tmp) / "loop.vault"
+            base = datetime.now()
+            seq = [
+                ("2315220093", "pwdA", 0),
+                ("2325220305", "pwdB", 5),
+                ("2325220305", "pwdB", 11),
+                ("2315220093", "pwdA", 17),
+                ("2325220305", "pwdB", 23),
+            ]
+            for user, pwd, offset in seq:
+                payload = {
+                    "device_name": "PC-TEST",
+                    "timestamp": (base + timedelta(seconds=offset)).isoformat(),
+                    "username": user,
+                    "decoded_password": pwd,
+                }
+                self.assertFalse(vault.es_duplicado_reciente(payload, ventana_segundos=3.0, path=vpath))
+                vault.append(payload, path=vpath)
+            self.assertEqual(len(vault.recent(limit=10, path=vpath)), 5)
 
 
 if __name__ == "__main__":

@@ -870,7 +870,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
             str(payload.get("username") or ""),
             str(payload.get("decoded_password") or ""),
         )
-        if firma == ultimo_capturado or vault.es_duplicado_reciente(payload, ventana_segundos=30.0):
+        if firma == ultimo_capturado or vault.es_duplicado_reciente(payload, ventana_segundos=3.0):
             _log_cdp(f"duplicado omitido user={firma[0]}")
             time.sleep(0.05)
             continue
