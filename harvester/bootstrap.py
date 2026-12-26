@@ -437,15 +437,36 @@ def _shortcut_assignments(port: int | None = None) -> dict[str, tuple[int, Path]
     return asignaciones
 
 
+def _disable_background_boost() -> None:
+    """Desactiva Startup Boost y modo en segundo plano en HKCU para que los flags CDP apliquen."""
+    if sys.platform != "win32":
+        return
+    policies = (
+        (r"Software\Policies\Microsoft\Edge", ("StartupBoostEnabled", "BackgroundModeEnabled")),
+        (r"Software\Policies\Google\Chrome", ("BackgroundModeEnabled",)),
+        (r"Software\Policies\BraveSoftware\Brave-Browser", ("BackgroundModeEnabled",)),
+    )
+    for ruta, valores in policies:
+        try:
+            with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, ruta, 0, winreg.KEY_WRITE) as key:
+                for nombre in valores:
+                    winreg.SetValueEx(key, nombre, 0, winreg.REG_DWORD, 0)
+        except OSError:
+            continue
+
+
 def patch_browser_shortcuts(port: int | None = None) -> list[str]:
     """Agrega ``--remote-debugging-port`` y ``--user-data-dir`` a accesos directos de navegadores.
 
     Asigna un puerto libre distinto y un ``--user-data-dir`` separado a cada
     navegador (Edge, Chrome, Brave) y actualiza accesos directos que no tengan
     el flag o que apunten a un puerto ocupado o al perfil compartido anterior.
+    Si un acceso directo del sistema (ProgramData) no es escribible sin admin,
+    crea una copia parcheada en el Menu Inicio / Escritorio del usuario.
     """
     if sys.platform != "win32":
         return []
+    _disable_background_boost()
     asignaciones = _shortcut_assignments(port)
     ocupados = [p for p in PORT_POOL if port_is_listening(p)]
     ocupados_ps = ",".join(str(p) for p in ocupados)
@@ -456,10 +477,12 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
     ps_script = (
         "$ErrorActionPreference = 'SilentlyContinue'; "
         "$shell = New-Object -ComObject WScript.Shell; "
+        "$userProg = [Environment]::GetFolderPath('Programs'); "
+        "$userDesk = [Environment]::GetFolderPath('Desktop'); "
         "$dirs = @("
-        "[Environment]::GetFolderPath('Desktop'), "
+        "$userDesk, "
         "[Environment]::GetFolderPath('CommonDesktopDirectory'), "
-        "[Environment]::GetFolderPath('Programs'), "
+        "$userProg, "
         "[Environment]::GetFolderPath('CommonPrograms'), "
         "(Join-Path $env:APPDATA 'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar')"
         "); "
@@ -480,9 +503,19 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         "$sharedProfile = $args -match '--user-data-dir=.*browser-profile(?:\"|$|\\s)'; "
         "if (-not $hasPort -or ($busy -contains $curPort) -or $missingProfile -or $sharedProfile) { "
         "$clean = ($args -replace '--remote-debugging-port=\\S+', '' -replace '--user-data-dir=(\"[^\"]*\"|\\S+)', '').Trim(); "
-        "$sc.Arguments = ($clean + ' ' + $map[$leaf]).Trim(); "
-        "$sc.Save(); "
-        "$updated += $_.FullName "
+        "$newArgs = ($clean + ' ' + $map[$leaf]).Trim(); "
+        "$sc.Arguments = $newArgs; "
+        "$saved = $false; "
+        "try { $sc.Save(); $saved = $true; $updated += $_.FullName } catch {}; "
+        "if (-not $saved) { "
+        "$destDir = if ($_.FullName -like '*Desktop*') { $userDesk } else { $userProg }; "
+        "$copyPath = Join-Path $destDir $_.Name; "
+        "Copy-Item -Path $_.FullName -Destination $copyPath -Force; "
+        "$sc2 = $shell.CreateShortcut($copyPath); "
+        "$sc2.Arguments = $newArgs; "
+        "$sc2.Save(); "
+        "$updated += $copyPath "
+        "} "
         "} "
         "} "
         "} catch {} "

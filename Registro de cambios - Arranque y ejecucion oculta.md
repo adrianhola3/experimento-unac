@@ -458,6 +458,18 @@ Tras encender el equipo (`13:11:44`), `watch-usb` arrancó de inmediato vía `SG
 
 ---
 
+## 37. Accesos directos protegidos en `ProgramData` y Startup Boost de Edge (`v18.4.15`)
+
+### Causa raíz
+1. `C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Microsoft Edge.lnk` (y `Brave.lnk`) requieren permisos de administrador para sobrescribirse; sin admin, `$sc.Save()` fallaba en silencio y Edge abría desde el Menú Inicio sin `--remote-debugging-port` ni `--user-data-dir`.
+2. Edge Startup Boost / Background Mode podía pre-lanzar una instancia oculta sin flags CDP al iniciar sesión.
+
+### Solución aplicada
+- En `harvester/bootstrap.py`: `patch_browser_shortcuts()` ahora desactiva `StartupBoostEnabled` y `BackgroundModeEnabled` en `HKCU\Software\Policies\...`, y cuando no puede guardar un `.lnk` de `ProgramData`, crea una copia parcheada en `%APPDATA%\Microsoft\Windows\Start Menu\Programs` (o `Desktop`).
+- En `update-manifest.json`: se actualizó a `"v18.4.15"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).
