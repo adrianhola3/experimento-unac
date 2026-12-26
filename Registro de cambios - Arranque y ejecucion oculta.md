@@ -402,6 +402,17 @@ Mostrar `+e5cdbf7` en la columna **Version** de la tabla web resultaba poco legi
 
 ---
 
+## 32. Procesos hijos matados al salir `SGAKeyHarvesterKeepalive` (`v18.4.10`)
+
+### Causa raíz
+Cuando la tarea programada `SGAKeyHarvesterKeepalive` ejecutaba `_reiniciar_servicios()` o revivía `collector`, `watch-cdp` y `watch-usb`, los procesos hijos heredaban el **Job Object** de Task Scheduler; al terminar `keepalive` (~25 s después), Windows cerraba el Job Object y terminaba los tres procesos recién lanzados, impidiendo que `watch-usb` quedara vivo para auto-actualizar cada 15 s.
+
+### Solución aplicada
+- En `harvester/cli.py`: se agregó `_spawn_detached()`, que lanza los servicios con `CREATE_BREAKAWAY_FROM_JOB` y, si el Job Object bloquea el breakaway, usa `Win32_Process.Create` vía CIM para desacoplarlos por completo de Task Scheduler.
+- En `update-manifest.json`: se actualizó a `"v18.4.10"`.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

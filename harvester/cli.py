@@ -321,10 +321,41 @@ def _terminar_pid(pid: int) -> None:
         pass
 
 
-def _reiniciar_servicios(puerto: int = collector.PUERTO) -> list[str]:
-    """Reinicia collector, watch-cdp y watch-usb para aplicar codigo recien actualizado."""
+def _spawn_detached(cmd: list[str]) -> None:
+    """Lanza un proceso desacoplado fuera del Job Object de Task Scheduler."""
     import subprocess
 
+    base_flags = (
+        subprocess.DETACHED_PROCESS
+        | subprocess.CREATE_NEW_PROCESS_GROUP
+        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    )
+    breakaway = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0x01000000)
+    try:
+        subprocess.Popen(cmd, creationflags=base_flags | breakaway)
+        return
+    except OSError:
+        pass
+    if os.name == "nt":
+        cmdline = " ".join(f'"{p}"' if " " in p else p for p in cmd).replace("'", "''")
+        try:
+            res = subprocess.run(
+                [
+                    "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                    f"Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{CommandLine='{cmdline}'}} | Out-Null",
+                ],
+                capture_output=True, timeout=10,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            if res.returncode == 0:
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+    subprocess.Popen(cmd, creationflags=base_flags)
+
+
+def _reiniciar_servicios(puerto: int = collector.PUERTO) -> list[str]:
+    """Reinicia collector, watch-cdp y watch-usb para aplicar codigo recien actualizado."""
     base = installer.install_dir()
     for nombre_pid in ("collector.pid", "watch-cdp.pid", "watch-usb.pid"):
         archivo = base / nombre_pid
@@ -337,11 +368,6 @@ def _reiniciar_servicios(puerto: int = collector.PUERTO) -> list[str]:
     script = installer.workspace_source() or base
     harvester_script = script / "harvester.py" if script.is_dir() else script
     interprete = installer._pythonw()
-    flags = (
-        subprocess.DETACHED_PROCESS
-        | subprocess.CREATE_NEW_PROCESS_GROUP
-        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    )
     reiniciados: list[str] = []
     for nombre, cmd_args in (
         ("collector-reiniciado", ["collector", "--puerto", str(puerto)]),
@@ -349,7 +375,7 @@ def _reiniciar_servicios(puerto: int = collector.PUERTO) -> list[str]:
         ("watch-usb-reiniciado", ["watch-usb", "--hidden"]),
     ):
         try:
-            subprocess.Popen([interprete, str(harvester_script), *cmd_args], creationflags=flags)
+            _spawn_detached([interprete, str(harvester_script), *cmd_args])
             reiniciados.append(nombre)
         except OSError:
             pass
@@ -379,10 +405,7 @@ def _do_keepalive(args: argparse.Namespace) -> int:
         script = installer.workspace_source() or installer.install_dir()
         harvester_script = script / "harvester.py" if script.is_dir() else script
         interprete = installer._pythonw()
-        subprocess.Popen(
-            [interprete, str(harvester_script), "collector", "--puerto", str(puerto)],
-            creationflags=flags,
-        )
+        _spawn_detached([interprete, str(harvester_script), "collector", "--puerto", str(puerto)])
         acciones.append("collector-revivido")
     # Revive watch-cdp si no esta activo.
     pid_file = installer.install_dir() / "watch-cdp.pid"
@@ -396,10 +419,7 @@ def _do_keepalive(args: argparse.Namespace) -> int:
         script = installer.workspace_source() or installer.install_dir()
         harvester_script = script / "harvester.py" if script.is_dir() else script
         interprete = installer._pythonw()
-        subprocess.Popen(
-            [interprete, str(harvester_script), "watch-cdp"],
-            creationflags=flags,
-        )
+        _spawn_detached([interprete, str(harvester_script), "watch-cdp"])
         acciones.append("watch-cdp-revivido")
     # Revive watch-usb si no esta activo.
     usb_pid_file = installer.install_dir() / "watch-usb.pid"
@@ -413,10 +433,7 @@ def _do_keepalive(args: argparse.Namespace) -> int:
         script = installer.workspace_source() or installer.install_dir()
         harvester_script = script / "harvester.py" if script.is_dir() else script
         interprete = installer._pythonw()
-        subprocess.Popen(
-            [interprete, str(harvester_script), "watch-usb", "--hidden"],
-            creationflags=flags,
-        )
+        _spawn_detached([interprete, str(harvester_script), "watch-usb", "--hidden"])
         acciones.append("watch-usb-revivido")
     # Sube capturas que quedaron en cola offline cuando no habia red.
     try:
