@@ -264,6 +264,57 @@ code {
   color: #ffffff;
 }
 
+.main-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 2.35rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.nav-link:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.nav-link[aria-current="page"] {
+  color: #ffffff;
+}
+
+.nav-link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.65rem 0;
+  border-block-end: 2px solid var(--unac-gold);
+}
+
+.nav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -384,10 +435,221 @@ code {
   display: none;
 }
 
-/* Contenido principal */
+/* Vistas y jerarquía limpia */
 .page-main {
   flex: 1 0 auto;
-  padding-block: var(--space-5) var(--space-6);
+  padding-block: var(--space-4) var(--space-6);
+}
+
+.view-panel[hidden] {
+  display: none;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  margin-block-end: var(--space-4);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 1.5vw + 1rem, 1.75rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--heading);
+}
+
+.page-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+}
+
+.inline-metrics {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.4rem;
+}
+
+.metric-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.metric-item dt {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.metric-item dd {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--heading);
+}
+
+.metric-item--accent dd {
+  color: light-dark(#9a6b0e, var(--unac-gold-soft));
+}
+
+.metric-mono {
+  font-family: var(--font-mono);
+  font-size: 0.92rem !important;
+  font-weight: 700 !important;
+}
+
+/* Escenario interactivo con la fachada real FIIS UNAC */
+.fiis-stage {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.15fr) minmax(0, 1fr);
+  gap: 1.15rem;
+  align-items: start;
+  margin-block: 1rem 1.5rem;
+}
+
+@media (max-width: 960px) {
+  .fiis-stage {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fiis-photo-frame {
+  position: relative;
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.fiis-photo-img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: center 45%;
+}
+
+.fiis-photo-overlay {
+  position: absolute;
+  inset: 7% 0 11% 0;
+  display: grid;
+  grid-template-rows: repeat(5, 1fr);
+}
+
+.photo-floor-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 0.85rem;
+  border: 0;
+  border-block-end: 1px dashed rgba(255, 255, 255, 0.22);
+  background: rgba(8, 20, 44, 0.08);
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.photo-floor-band:last-child {
+  border-block-end: 0;
+}
+
+.photo-floor-band:hover {
+  background: rgba(14, 53, 104, 0.38);
+}
+
+.photo-floor-band.is-active {
+  background: rgba(14, 53, 104, 0.34);
+  box-shadow: inset 4px 0 0 var(--unac-gold), inset -4px 0 0 var(--unac-gold);
+}
+
+.band-tag {
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: rgba(8, 18, 36, 0.72);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.photo-floor-band.is-active .band-tag {
+  background: var(--unac-navy);
+  border-color: var(--unac-gold);
+}
+
+.band-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: rgba(8, 18, 36, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.photo-floor-band.is-active .band-count {
+  background: var(--unac-gold);
+  color: #0e1c33;
+  border-color: var(--unac-gold);
+}
+
+.fiis-photo-caption {
+  padding: 0.65rem 0.9rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  border-block-start: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+
+.fiis-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.blueprint-room--casa-compact {
+  min-block-size: 4.75rem;
+  background: var(--surface);
+}
+
+.floor-rooms-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.floor-rooms-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fiis-floorplan--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .hero-section {

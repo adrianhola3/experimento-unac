@@ -165,8 +165,11 @@ const elements = {
   blueprintCasa: document.getElementById("blueprint-casa"),
   casaZoneCount: document.getElementById("casa-zone-count"),
   casaRoomNodes: document.getElementById("casa-room-nodes"),
+  navLinks: document.querySelectorAll(".nav-link[data-view]"),
+  viewRegistros: document.getElementById("view-registros"),
+  viewDispositivos: document.getElementById("view-dispositivos"),
   fiisFloorTabs: document.querySelectorAll(".floor-tab[data-floor]"),
-  fiisBuildingFloors: document.querySelectorAll(".bldg-floor[data-floor]"),
+  fiisBuildingFloors: document.querySelectorAll(".photo-floor-band[data-floor]"),
   fiisFloorplan: document.getElementById("fiis-floorplan"),
   liveStatus: document.getElementById("live-status"),
 
@@ -845,7 +848,9 @@ function renderBlueprint(grouped) {
   }
   for (const floorEl of elements.fiisBuildingFloors) {
     const f = Number(floorEl.dataset.floor);
-    floorEl.classList.toggle("is-active", f === state.activeFloor);
+    const active = f === state.activeFloor;
+    floorEl.classList.toggle("is-active", active);
+    floorEl.setAttribute("aria-pressed", String(active));
     const countNode = document.getElementById(`svg-floor-count-${f}`);
     if (countNode) countNode.textContent = String(floorCounts[f] ?? 0);
   }
@@ -1196,15 +1201,26 @@ function init() {
   }
 
   for (const floorEl of elements.fiisBuildingFloors) {
-    const activate = () => setActiveFloor(Number(floorEl.dataset.floor) || 3);
-    floorEl.addEventListener("click", activate);
-    floorEl.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        activate();
-      }
+    floorEl.addEventListener("click", () => {
+      setActiveFloor(Number(floorEl.dataset.floor) || 3);
     });
   }
+
+  const syncRoute = () => {
+    const hash = window.location.hash.replace(/^#/, "");
+    const activeView = hash === "dispositivos" ? "dispositivos" : "registros";
+    elements.viewRegistros.hidden = activeView !== "registros";
+    elements.viewDispositivos.hidden = activeView !== "dispositivos";
+    for (const link of elements.navLinks) {
+      if (link.dataset.view === activeView) {
+        link.setAttribute("aria-current", "page");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    }
+  };
+  window.addEventListener("hashchange", syncRoute);
+  syncRoute();
 
   elements.refreshBtn.addEventListener("click", () => fetchAll());
   elements.autoRefresh.addEventListener("change", syncAutoRefresh);

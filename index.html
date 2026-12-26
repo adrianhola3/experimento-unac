@@ -64,9 +64,17 @@
           </svg>
           <div class="brand-copy">
             <span class="brand-kicker">Universidad Nacional del Callao</span>
-            <strong class="brand-title">Experimento · Panel Supabase</strong>
+            <strong class="brand-title">Experimento</strong>
           </div>
         </div>
+
+        <nav class="main-nav" aria-label="Vistas principales">
+          <a href="#registros" class="nav-link" data-view="registros" aria-current="page">Registros</a>
+          <a href="#dispositivos" class="nav-link" data-view="dispositivos">
+            <span>Mapa FIIS</span>
+            <span id="stat-devices" class="nav-count">0</span>
+          </a>
+        </nav>
 
         <div class="header-actions">
           <span class="connection-badge" id="connection-badge" data-state="loading" aria-label="Estado de conexión">
@@ -118,104 +126,6 @@
 
     <main class="page-main">
       <div class="container">
-        <section class="hero-section" aria-labelledby="main-heading">
-          <div class="intro-copy">
-            <h1 id="main-heading" tabindex="-1">Monitoreo de registros</h1>
-            <p class="intro-lead">
-              Consulta en vivo de <code>public.registros</code> y <code>public.estado_dispositivos</code>. Nombrá cualquier usuario nuevo para identificarlo al instante y destacar el tuyo.
-            </p>
-          </div>
-
-          <dl class="kpi-grid" aria-label="Resumen de datos">
-            <div class="kpi-card">
-              <dt>Total</dt>
-              <dd id="stat-total" class="kpi-value">0</dd>
-            </div>
-            <div class="kpi-card">
-              <dt>Mostrando</dt>
-              <dd id="stat-visible" class="kpi-value">0</dd>
-            </div>
-            <div class="kpi-card kpi-card--accent">
-              <dt>Sin nombrar</dt>
-              <dd id="stat-unnamed" class="kpi-value">0</dd>
-            </div>
-            <div class="kpi-card">
-              <dt>Dispositivos</dt>
-              <dd id="stat-devices" class="kpi-value">0</dd>
-            </div>
-            <div class="kpi-card">
-              <dt>Última lectura</dt>
-              <dd id="stat-updated" class="kpi-time">—</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section class="toolbar" aria-label="Controles de consulta">
-          <div class="toolbar-left">
-            <div class="search-field">
-              <label for="search-input" class="visually-hidden">Buscar registro</label>
-              <div class="search-input-wrap">
-                <svg
-                  class="icon"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="11" cy="11" r="8" />
-                  <path d="m21 21-4.3-4.3" />
-                </svg>
-                <input
-                  id="search-input"
-                  type="search"
-                  placeholder="Buscar por ID, usuario, alias o dispositivo…"
-                  autocomplete="off"
-                >
-              </div>
-            </div>
-
-            <div class="filter-pills" role="group" aria-label="Filtrar por estado de alias">
-              <button type="button" class="pill-btn" data-filter="all" aria-pressed="true">Todos</button>
-              <button type="button" class="pill-btn" data-filter="mine" aria-pressed="false">Míos</button>
-              <button type="button" class="pill-btn" data-filter="unnamed" aria-pressed="false">Sin nombrar</button>
-              <button type="button" class="pill-btn" data-filter="named" aria-pressed="false">Nombrados</button>
-            </div>
-          </div>
-
-          <div class="toolbar-actions">
-            <label class="toggle-control" for="auto-refresh">
-              <input id="auto-refresh" type="checkbox" checked>
-              <span>Auto (10&nbsp;s)</span>
-            </label>
-
-            <button id="refresh-btn" class="btn-primary" type="button">
-              <svg
-                class="icon"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                <path d="M3 3v5h5" />
-                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
-                <path d="M16 16h5v5" />
-              </svg>
-              <span>Actualizar</span>
-            </button>
-          </div>
-        </section>
-
         <div id="error-banner" class="alert-banner" role="alert" hidden>
           <svg
             class="icon"
@@ -236,129 +146,194 @@
           <span id="error-message">No se pudieron cargar los registros.</span>
         </div>
 
-        <section class="data-surface" aria-labelledby="registros-caption">
-          <div id="loading-bar" class="loading-bar" aria-hidden="true" hidden></div>
-
-          <div
-            tabindex="0"
-            role="region"
-            aria-labelledby="registros-caption"
-            class="table-wrapper"
-            id="table-region"
-          >
-            <table id="registros-table" class="data-table">
-              <caption id="registros-caption" class="visually-hidden">
-                Lista de registros de la tabla public.registros con identificador, dispositivo, usuario o alias, clave y fecha de captura.
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col" data-type="number" class="col-id">
-                    <button
-                      type="button"
-                      commandfor="registros-table"
-                      command="--sort"
-                      aria-description="Ordenable"
-                    >
-                      <span>ID</span>
-                      <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path class="arrow-up" d="m7 10 5-5 5 5" />
-                        <path class="arrow-down" d="m7 14 5 5 5-5" />
-                      </svg>
-                    </button>
-                  </th>
-                  <th scope="col" data-type="text">
-                    <button
-                      type="button"
-                      commandfor="registros-table"
-                      command="--sort"
-                      aria-description="Ordenable"
-                    >
-                      <span>Dispositivo</span>
-                      <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path class="arrow-up" d="m7 10 5-5 5 5" />
-                        <path class="arrow-down" d="m7 14 5 5 5-5" />
-                      </svg>
-                    </button>
-                  </th>
-                  <th scope="col" data-type="text">
-                    <button
-                      type="button"
-                      commandfor="registros-table"
-                      command="--sort"
-                      aria-description="Ordenable"
-                    >
-                      <span>Usuario / Alias</span>
-                      <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path class="arrow-up" d="m7 10 5-5 5 5" />
-                        <path class="arrow-down" d="m7 14 5 5 5-5" />
-                      </svg>
-                    </button>
-                  </th>
-                  <th scope="col" data-type="text">
-                    <button
-                      type="button"
-                      commandfor="registros-table"
-                      command="--sort"
-                      aria-description="Ordenable"
-                    >
-                      <span>Clave</span>
-                      <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path class="arrow-up" d="m7 10 5-5 5 5" />
-                        <path class="arrow-down" d="m7 14 5 5 5-5" />
-                      </svg>
-                    </button>
-                  </th>
-                  <th scope="col" data-type="number" aria-sort="descending" class="col-time">
-                    <button
-                      type="button"
-                      commandfor="registros-table"
-                      command="--sort"
-                      aria-description="Ordenable"
-                    >
-                      <span>Fecha de captura</span>
-                      <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path class="arrow-up" d="m7 10 5-5 5 5" />
-                        <path class="arrow-down" d="m7 14 5 5 5-5" />
-                      </svg>
-                    </button>
-                  </th>
-                </tr>
-              </thead>
-              <tbody id="registros-body"></tbody>
-            </table>
+        <!-- Vista 1: Registros -->
+        <section id="view-registros" class="view-panel" aria-labelledby="main-heading">
+          <div class="page-head">
+            <h1 id="main-heading" tabindex="-1">Registros</h1>
+            <dl class="inline-metrics" aria-label="Resumen de datos">
+              <div class="metric-item">
+                <dt>Total</dt>
+                <dd id="stat-total">0</dd>
+              </div>
+              <div class="metric-item">
+                <dt>Mostrando</dt>
+                <dd id="stat-visible">0</dd>
+              </div>
+              <div class="metric-item metric-item--accent">
+                <dt>Sin nombrar</dt>
+                <dd id="stat-unnamed">0</dd>
+              </div>
+              <div class="metric-item">
+                <dt>Lectura</dt>
+                <dd id="stat-updated" class="metric-mono">—</dd>
+              </div>
+            </dl>
           </div>
 
-          <div id="empty-state" class="empty-state" hidden>
-            <svg
-              class="empty-icon"
-              width="32"
-              height="32"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
+          <section class="toolbar" aria-label="Controles de consulta">
+            <div class="toolbar-left">
+              <div class="search-field">
+                <label for="search-input" class="visually-hidden">Buscar registro</label>
+                <div class="search-input-wrap">
+                  <svg
+                    class="icon"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+                  <input
+                    id="search-input"
+                    type="search"
+                    placeholder="Buscar por ID, usuario, alias o clave…"
+                    autocomplete="off"
+                  >
+                </div>
+              </div>
+
+              <div class="filter-pills" role="group" aria-label="Filtrar por estado de alias">
+                <button type="button" class="pill-btn" data-filter="all" aria-pressed="true">Todos</button>
+                <button type="button" class="pill-btn" data-filter="mine" aria-pressed="false">Míos</button>
+                <button type="button" class="pill-btn" data-filter="unnamed" aria-pressed="false">Sin nombrar</button>
+                <button type="button" class="pill-btn" data-filter="named" aria-pressed="false">Nombrados</button>
+              </div>
+            </div>
+
+            <div class="toolbar-actions">
+              <label class="toggle-control" for="auto-refresh">
+                <input id="auto-refresh" type="checkbox" checked>
+                <span>Auto (10&nbsp;s)</span>
+              </label>
+
+              <button id="refresh-btn" class="btn-primary" type="button">
+                <svg
+                  class="icon"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                </svg>
+                <span>Actualizar</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="data-surface" aria-labelledby="registros-caption">
+            <div id="loading-bar" class="loading-bar" aria-hidden="true" hidden></div>
+
+            <div
+              tabindex="0"
+              role="region"
+              aria-labelledby="registros-caption"
+              class="table-wrapper"
+              id="table-region"
             >
-              <ellipse cx="12" cy="5" rx="9" ry="3" />
-              <path d="M3 5v14a9 3 0 0 0 18 0V5" />
-              <path d="M3 12a9 3 0 0 0 18 0" />
-            </svg>
-            <h2 id="empty-title">Sin registros todavía</h2>
-            <p id="empty-description">
-              La tabla <code>public.registros</code> está conectada, pero aún no tiene filas.
-            </p>
-          </div>
+              <table id="registros-table" class="data-table">
+                <caption id="registros-caption" class="visually-hidden">
+                  Lista de registros de la tabla public.registros con identificador, dispositivo, usuario o alias, clave y fecha de captura.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" data-type="number" class="col-id">
+                      <button type="button" commandfor="registros-table" command="--sort" aria-description="Ordenable">
+                        <span>ID</span>
+                        <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path class="arrow-up" d="m7 10 5-5 5 5" />
+                          <path class="arrow-down" d="m7 14 5 5 5-5" />
+                        </svg>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="text">
+                      <button type="button" commandfor="registros-table" command="--sort" aria-description="Ordenable">
+                        <span>Dispositivo</span>
+                        <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path class="arrow-up" d="m7 10 5-5 5 5" />
+                          <path class="arrow-down" d="m7 14 5 5 5-5" />
+                        </svg>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="text">
+                      <button type="button" commandfor="registros-table" command="--sort" aria-description="Ordenable">
+                        <span>Usuario / Alias</span>
+                        <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path class="arrow-up" d="m7 10 5-5 5 5" />
+                          <path class="arrow-down" d="m7 14 5 5 5-5" />
+                        </svg>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="text">
+                      <button type="button" commandfor="registros-table" command="--sort" aria-description="Ordenable">
+                        <span>Clave</span>
+                        <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path class="arrow-up" d="m7 10 5-5 5 5" />
+                          <path class="arrow-down" d="m7 14 5 5 5-5" />
+                        </svg>
+                      </button>
+                    </th>
+                    <th scope="col" data-type="number" aria-sort="descending" class="col-time">
+                      <button type="button" commandfor="registros-table" command="--sort" aria-description="Ordenable">
+                        <span>Fecha de captura</span>
+                        <svg class="sort-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path class="arrow-up" d="m7 10 5-5 5 5" />
+                          <path class="arrow-down" d="m7 14 5 5 5-5" />
+                        </svg>
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="registros-body"></tbody>
+              </table>
+            </div>
+
+            <div id="empty-state" class="empty-state" hidden>
+              <svg
+                class="empty-icon"
+                width="32"
+                height="32"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <ellipse cx="12" cy="5" rx="9" ry="3" />
+                <path d="M3 5v14a9 3 0 0 0 18 0V5" />
+                <path d="M3 12a9 3 0 0 0 18 0" />
+              </svg>
+              <h2 id="empty-title">Sin registros todavía</h2>
+              <p id="empty-description">
+                La tabla <code>public.registros</code> está conectada, pero aún no tiene filas.
+              </p>
+            </div>
+          </section>
         </section>
 
-        <section id="estado-dispositivos" class="data-surface devices-section" aria-labelledby="devices-heading">
-          <div class="section-header">
+        <!-- Vista 2: Dispositivos y Mapa FIIS -->
+        <section id="view-dispositivos" class="view-panel" aria-labelledby="devices-heading" hidden>
+          <div class="page-head">
             <div>
-              <h2 id="devices-heading">Mapa espacial y estado de dispositivos</h2>
-              <p class="section-subtitle">
-                Distribución gráfica entre <strong>Casa</strong> y la <strong>FIIS · UNAC</strong> (Bellavista, Callao). Seleccioná un equipo y hacé clic en un ambiente para ubicarlo.
-              </p>
+              <h1 id="devices-heading" tabindex="-1">Mapa FIIS y Dispositivos</h1>
+              <p class="page-subtitle">Seleccioná un equipo y asignalo a <strong>Casa</strong> o a un piso de la <strong>FIIS — UNAC</strong>.</p>
             </div>
 
             <div class="filter-pills" role="group" aria-label="Filtrar dispositivos por ubicación">
@@ -369,7 +344,7 @@
                 Casa <span id="loc-count-casa" class="pill-count">0</span>
               </button>
               <button type="button" class="pill-btn" data-device-filter="facultad" aria-pressed="false">
-                FIIS UNAC <span id="loc-count-facultad" class="pill-count">0</span>
+                FIIS <span id="loc-count-facultad" class="pill-count">0</span>
               </button>
               <button type="button" class="pill-btn" data-device-filter="unassigned" aria-pressed="false">
                 Sin asignar <span id="loc-count-unassigned" class="pill-count">0</span>
@@ -377,190 +352,100 @@
             </div>
           </div>
 
-          <div class="spatial-console" aria-label="Distribución gráfica de dispositivos">
-            <div class="device-selector-bar">
-              <span class="selector-label">Equipo a ubicar:</span>
-              <div id="device-chips-tray" class="device-chips-tray" role="group" aria-label="Seleccionar dispositivo para ubicar en el mapa"></div>
-            </div>
+          <div class="device-selector-bar">
+            <span class="selector-label">Equipo a ubicar</span>
+            <div id="device-chips-tray" class="device-chips-tray" role="group" aria-label="Seleccionar dispositivo para ubicar"></div>
+          </div>
 
-            <div class="blueprint-grid">
-              <!-- Zona Casa -->
-              <div class="zone-panel zone-panel--casa">
-                <div class="zone-header">
-                  <div>
-                    <span class="zone-kicker">Entorno personal</span>
-                    <h3 class="zone-title">Casa</h3>
-                  </div>
-                  <span id="casa-zone-count" class="zone-badge">0</span>
-                </div>
-
-                <button
-                  type="button"
-                  id="blueprint-casa"
-                  class="blueprint-room blueprint-room--casa"
-                  data-room-id="casa"
-                >
-                  <div class="room-head">
-                    <span class="room-code">HOME-01</span>
-                    <span class="room-type">Estación local</span>
-                  </div>
-                  <span class="room-name">PC / Laptop de Casa</span>
-                  <div id="casa-room-nodes" class="room-nodes"></div>
+          <div class="fiis-stage">
+            <!-- Imagen real interactiva de la fachada FIIS UNAC -->
+            <figure class="fiis-photo-frame">
+              <img
+                src="./assets/fiis-unac-front.jpg"
+                alt="Alzado frontal de la Facultad de Ingeniería Industrial y de Sistemas (FIIS UNAC) con 5 pisos"
+                class="fiis-photo-img"
+              >
+              <div class="fiis-photo-overlay" role="group" aria-label="Seleccionar piso sobre la fachada FIIS UNAC">
+                <button type="button" class="photo-floor-band" data-floor="5" aria-pressed="false">
+                  <span class="band-tag">P5 · Posgrado / I+D</span>
+                  <span class="band-count" id="svg-floor-count-5">0</span>
+                </button>
+                <button type="button" class="photo-floor-band" data-floor="4" aria-pressed="false">
+                  <span class="band-tag">P4 · Escuelas y Aulas</span>
+                  <span class="band-count" id="svg-floor-count-4">0</span>
+                </button>
+                <button type="button" class="photo-floor-band is-active" data-floor="3" aria-pressed="true">
+                  <span class="band-tag">P3 · Decanato y Labs A–D</span>
+                  <span class="band-count" id="svg-floor-count-3">0</span>
+                </button>
+                <button type="button" class="photo-floor-band" data-floor="2" aria-pressed="false">
+                  <span class="band-tag">P2 · FIIS2L / SL01LA / OTIC</span>
+                  <span class="band-count" id="svg-floor-count-2">0</span>
+                </button>
+                <button type="button" class="photo-floor-band" data-floor="1" aria-pressed="false">
+                  <span class="band-tag">P1 · FIIS1A / Auditorio</span>
+                  <span class="band-count" id="svg-floor-count-1">0</span>
                 </button>
               </div>
+              <figcaption class="fiis-photo-caption">
+                Fachada principal FIIS — UNAC (Av. Juan Pablo II 306) · Hacé clic en un nivel
+              </figcaption>
+            </figure>
 
-              <!-- Zona Facultad FIIS UNAC -->
-              <div class="zone-panel zone-panel--fiis">
-                <div class="zone-header">
-                  <div>
-                    <span class="zone-kicker">Av. Juan Pablo II 306 · Bellavista</span>
-                    <h3 class="zone-title">Facultad FIIS — UNAC</h3>
-                  </div>
+            <!-- Panel derecho: Casa + Salones del piso elegido -->
+            <div class="fiis-side-panel">
+              <button
+                type="button"
+                id="blueprint-casa"
+                class="blueprint-room blueprint-room--casa-compact"
+                data-room-id="casa"
+              >
+                <div class="room-head">
+                  <span class="room-code">HOME-01 · CASA</span>
+                  <span id="casa-zone-count" class="zone-badge">0</span>
+                </div>
+                <span class="room-name">PC / Laptop de Casa</span>
+                <div id="casa-room-nodes" class="room-nodes"></div>
+              </button>
 
+              <div class="floor-rooms-panel">
+                <div class="floor-rooms-head">
                   <div id="fiis-floor-tabs" class="floor-tabs" role="tablist" aria-label="Pisos de la facultad FIIS">
-                    <button type="button" role="tab" class="floor-tab" data-floor="1" aria-selected="false">
-                      P1 <span class="floor-sub">1A / Aud.</span>
-                    </button>
-                    <button type="button" role="tab" class="floor-tab" data-floor="2" aria-selected="false">
-                      P2 <span class="floor-sub">2L / OTIC</span>
-                    </button>
-                    <button type="button" role="tab" class="floor-tab" data-floor="3" aria-selected="true">
-                      P3 <span class="floor-sub">Dec. / Labs</span>
-                    </button>
-                    <button type="button" role="tab" class="floor-tab" data-floor="4" aria-selected="false">
-                      P4 <span class="floor-sub">Escuelas</span>
-                    </button>
-                    <button type="button" role="tab" class="floor-tab" data-floor="5" aria-selected="false">
-                      P5 <span class="floor-sub">Posgrado</span>
-                    </button>
+                    <button type="button" role="tab" class="floor-tab" data-floor="1" aria-selected="false">P1</button>
+                    <button type="button" role="tab" class="floor-tab" data-floor="2" aria-selected="false">P2</button>
+                    <button type="button" role="tab" class="floor-tab" data-floor="3" aria-selected="true">P3</button>
+                    <button type="button" role="tab" class="floor-tab" data-floor="4" aria-selected="false">P4</button>
+                    <button type="button" role="tab" class="floor-tab" data-floor="5" aria-selected="false">P5</button>
                   </div>
                 </div>
-
-                <div class="fiis-workspace">
-                  <figure class="fiis-elevation-card">
-                    <svg
-                      id="fiis-building-svg"
-                      class="fiis-building-svg"
-                      viewBox="0 0 300 326"
-                      role="img"
-                      aria-label="Fachada real de los 5 pisos de la Facultad de Ingeniería Industrial y de Sistemas (FIIS UNAC)"
-                    >
-                      <!-- Fondo cielo y base vereda -->
-                      <rect x="0" y="0" width="300" height="326" rx="10" class="bldg-sky" />
-
-                      <!-- Piso 5 (Balcón central proyectado + alas) -->
-                      <g class="bldg-floor" data-floor="5" tabindex="0" role="button" aria-label="Seleccionar Piso 5: Posgrado e Investigación">
-                        <rect x="16" y="20" width="268" height="48" class="bldg-slab" />
-                        <rect x="22" y="26" width="70" height="20" rx="1" class="bldg-window" />
-                        <rect x="22" y="47" width="70" height="16" class="bldg-spandrel" />
-                        <rect x="208" y="26" width="70" height="20" rx="1" class="bldg-window" />
-                        <rect x="208" y="47" width="70" height="16" class="bldg-spandrel" />
-                        <!-- Balcón central proyectado P5 -->
-                        <rect x="96" y="20" width="108" height="22" class="bldg-soffit" />
-                        <rect x="92" y="42" width="116" height="26" rx="2" class="bldg-balcony" />
-                        <text x="150" y="58" text-anchor="middle" class="bldg-floor-label-light">P5 · Posgrado / I+D</text>
-                        <circle cx="272" cy="36" r="8" class="bldg-count-bg" />
-                        <text x="272" y="39.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-5">0</text>
-                      </g>
-
-                      <!-- Piso 4 (Balcón con letrero metálico FACULTAD DE INGENIERIA INDUSTRIAL Y DE SISTEMAS) -->
-                      <g class="bldg-floor" data-floor="4" tabindex="0" role="button" aria-label="Seleccionar Piso 4: Escuelas y Aulas">
-                        <rect x="16" y="70" width="268" height="50" class="bldg-slab" />
-                        <rect x="22" y="76" width="70" height="20" rx="1" class="bldg-window" />
-                        <rect x="22" y="97" width="70" height="18" class="bldg-spandrel" />
-                        <rect x="208" y="76" width="70" height="20" rx="1" class="bldg-window" />
-                        <rect x="208" y="97" width="70" height="18" class="bldg-spandrel" />
-                        <!-- Balcón central proyectado P4 con letrero real -->
-                        <rect x="96" y="70" width="108" height="22" class="bldg-soffit" />
-                        <rect x="92" y="92" width="116" height="28" rx="2" class="bldg-balcony" />
-                        <text x="150" y="103.5" text-anchor="middle" class="bldg-sign-real">FACULTAD DE INGENIERÍA</text>
-                        <text x="150" y="113.5" text-anchor="middle" class="bldg-sign-real">INDUSTRIAL Y DE SISTEMAS</text>
-                        <circle cx="272" cy="86" r="8" class="bldg-count-bg" />
-                        <text x="272" y="89.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-4">0</text>
-                      </g>
-
-                      <!-- Piso 3 (Labs de Cómputo A-D) -->
-                      <g class="bldg-floor is-active" data-floor="3" tabindex="0" role="button" aria-label="Seleccionar Piso 3: Laboratorios de Cómputo">
-                        <rect x="16" y="122" width="268" height="50" class="bldg-slab" />
-                        <rect x="22" y="128" width="70" height="20" rx="1" class="bldg-window bldg-window--lab" />
-                        <rect x="22" y="149" width="70" height="18" class="bldg-spandrel" />
-                        <rect x="208" y="128" width="70" height="20" rx="1" class="bldg-window bldg-window--lab" />
-                        <rect x="208" y="149" width="70" height="18" class="bldg-spandrel" />
-                        <!-- Balcón central proyectado P3 -->
-                        <rect x="96" y="122" width="108" height="22" class="bldg-soffit" />
-                        <rect x="92" y="144" width="116" height="28" rx="2" class="bldg-balcony" />
-                        <text x="150" y="161" text-anchor="middle" class="bldg-floor-label-light">P3 · Decanato / Labs A–D</text>
-                        <circle cx="272" cy="138" r="8" class="bldg-count-bg" />
-                        <text x="272" y="141.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-3">0</text>
-                      </g>
-
-                      <!-- Piso 2 (Aulas y Ciencias) -->
-                      <g class="bldg-floor" data-floor="2" tabindex="0" role="button" aria-label="Seleccionar Piso 2: Aulas y Ciencias">
-                        <rect x="16" y="174" width="268" height="50" class="bldg-slab" />
-                        <rect x="22" y="180" width="70" height="20" rx="1" class="bldg-window" />
-                        <rect x="22" y="201" width="70" height="18" class="bldg-spandrel" />
-                        <rect x="208" y="180" width="70" height="20" rx="1" class="bldg-window" />
-                        <rect x="208" y="201" width="70" height="18" class="bldg-spandrel" />
-                        <!-- Balcón central proyectado P2 -->
-                        <rect x="96" y="174" width="108" height="22" class="bldg-soffit" />
-                        <rect x="92" y="196" width="116" height="28" rx="2" class="bldg-balcony" />
-                        <text x="150" y="213" text-anchor="middle" class="bldg-floor-label-light">P2 · FIIS2L / SL01LA / OTIC</text>
-                        <circle cx="272" cy="190" r="8" class="bldg-count-bg" />
-                        <text x="272" y="193.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-2">0</text>
-                      </g>
-
-                      <!-- Piso 1 (Porche de ingreso, Decanato, Auditorio y Talleres) -->
-                      <g class="bldg-floor" data-floor="1" tabindex="0" role="button" aria-label="Seleccionar Piso 1: Acceso y Talleres">
-                        <rect x="16" y="226" width="268" height="54" class="bldg-slab" />
-                        <rect x="22" y="234" width="66" height="26" rx="1" class="bldg-window" />
-                        <!-- Ingreso central bajo el voladizo -->
-                        <rect x="96" y="232" width="108" height="48" class="bldg-porch" />
-                        <rect x="114" y="244" width="32" height="36" rx="1" class="bldg-door" />
-                        <rect x="152" y="244" width="34" height="36" rx="1" class="bldg-door" />
-                        <!-- Ingreso lateral derecho -->
-                        <rect x="216" y="242" width="30" height="38" rx="1" class="bldg-door" />
-                        <text x="150" y="239" text-anchor="middle" class="bldg-floor-label">P1 · FIIS1A / Auditorio</text>
-                        <circle cx="272" cy="242" r="8" class="bldg-count-bg" />
-                        <text x="272" y="245.5" text-anchor="middle" class="bldg-count-text" id="svg-floor-count-1">0</text>
-                      </g>
-
-                      <!-- Jardineras frontales y vereda de terrazo -->
-                      <rect x="16" y="280" width="76" height="6" rx="1" class="bldg-lawn" />
-                      <rect x="208" y="280" width="76" height="6" rx="1" class="bldg-lawn" />
-                      <rect x="8" y="286" width="284" height="9" rx="2" class="bldg-ground" />
-                      <text x="150" y="311" text-anchor="middle" class="bldg-caption">
-                        Pabellón FIIS UNAC (5 pisos) · Clic en cualquier nivel
-                      </text>
-                    </svg>
-                  </figure>
-
-                  <div id="fiis-floorplan" class="fiis-floorplan" role="tabpanel" aria-label="Plano arquitectónico del piso seleccionado"></div>
-                </div>
+                <div id="fiis-floorplan" class="fiis-floorplan fiis-floorplan--two" role="tabpanel" aria-label="Ambientes del piso seleccionado"></div>
               </div>
             </div>
           </div>
 
-          <div tabindex="0" role="region" aria-labelledby="devices-heading" class="table-wrapper table-wrapper--compact">
-            <table id="estado-table" class="data-table data-table--devices">
-              <thead>
-                <tr>
-                  <th scope="col">Dispositivo</th>
-                  <th scope="col">Ubicación</th>
-                  <th scope="col">Versión</th>
-                  <th scope="col">Tareas</th>
-                  <th scope="col">Capturas</th>
-                  <th scope="col">Navegadores</th>
-                  <th scope="col">Estado</th>
-                  <th scope="col">Actualizado</th>
-                </tr>
-              </thead>
-              <tbody id="estado-body"></tbody>
-            </table>
-          </div>
+          <section id="estado-dispositivos" class="data-surface devices-section" aria-label="Tabla de dispositivos">
+            <div tabindex="0" role="region" aria-label="Estado de dispositivos" class="table-wrapper table-wrapper--compact">
+              <table id="estado-table" class="data-table data-table--devices">
+                <thead>
+                  <tr>
+                    <th scope="col">Dispositivo</th>
+                    <th scope="col">Ubicación</th>
+                    <th scope="col">Versión</th>
+                    <th scope="col">Tareas</th>
+                    <th scope="col">Capturas</th>
+                    <th scope="col">Navegadores</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Actualizado</th>
+                  </tr>
+                </thead>
+                <tbody id="estado-body"></tbody>
+              </table>
+            </div>
 
-          <p class="empty-state empty-state--inline" id="estado-vacio" hidden>
-            Sin estados reportados todavía.
-          </p>
+            <p class="empty-state empty-state--inline" id="estado-vacio" hidden>
+              Sin estados reportados todavía.
+            </p>
+          </section>
         </section>
 
         <div id="live-status" class="visually-hidden" role="status" aria-live="polite"></div>
