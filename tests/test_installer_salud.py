@@ -189,6 +189,18 @@ class RepararDestinoTests(_EntornoTemporal):
             installer.reparar_destino()
         self.assertTrue(popen.called)
 
+    def test_pid_vivo_real_para_proceso_actual_y_pid_invalido(self) -> None:
+        """_pid_vivo debe devolver True para el proceso actual y False para PID <= 0 o inexistente."""
+        self.assertTrue(installer._pid_vivo(os.getpid()))
+        self.assertFalse(installer._pid_vivo(0))
+        self.assertFalse(installer._pid_vivo(-1))
+        self.assertFalse(installer._pid_vivo(99999999))
+
+    def test_contenido_decoy_bat_usa_crlf_completo(self) -> None:
+        """La senal temprana del decoy .bat debe terminar en CRLF para no fusionarse con la siguiente linea."""
+        bat = installer._contenido_decoy_bat("originales/harvester.py")
+        self.assertIn("installation.started.flag\" echo 1\r\nset \"PY=", bat)
+
 
 class ResilienciaEscrituraUSBTests(unittest.TestCase):
     """S2: resiliencia de escritura en la USB (+h+s / lock transitorio) con reintento."""

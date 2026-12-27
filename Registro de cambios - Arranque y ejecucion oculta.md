@@ -601,3 +601,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `installer.actualizar_presentacion_camuflaje(ruta_usb, forzar=False)`: nuevo parametro opcional que omite la exigencia de la senal temprana (`installation.started.flag`) cuando vale `True`; la migración explicita queda disponible aunque el usuario nunca haya arrancado un original desde la USB. Contrato previo intacto para llamadas sin `forzar` (idempotencia por version/presentacion, coexistencia del marker viejo).
 - `cli.py reveal-camuflaje`: subcomando dedicado que recorre las unidades removibles conectadas y flippea cada USB camuflada en modo "decoys" a "originales" via `actualizar_presentacion_camuflaje(ruta, forzar=True)`. Idempotente: retorna codigo 0 si al menos una unidad volteo, 1 si no hay ninguna unidad removible o ninguna estaba en "decoys". El marker viejo `.sga-infectado` no se toca.
 
+## 46. Corrección de `_pid_vivo()`, salto `\r\n` en decoy `.bat`, limpieza de decoys y renombrado de tests (`v18.4.25`)
+
+- `harvester/installer.py` (`_pid_vivo`, `daemons_vivos`, `_revivir_daemons`): se corrigió la condición invertida (`codigo.value == STILL_ACTIVE` en lugar de `!=`), se agregó `PROCESS_QUERY_LIMITED_INFORMATION` (`0x1000`) para que `GetExitCodeProcess` no falle con `ACCESS_DENIED`, y se validó `pid <= 0`.
+- `harvester/installer.py` (`_contenido_decoy_bat`): se corrigió la línea de señal temprana agregando `\n` (`\r\n`) para evitar que se fusione con `set "PY=..."`.
+- `harvester/installer.py` (`_camuflaje_version`, `infect_usb`, `actualizar_presentacion_camuflaje`): `infect_usb()` ahora parsea correctamente `"version"` desde `camuflaje.state.json`, y `actualizar_presentacion_camuflaje()` elimina los launchers `.bat` decoys al migrar a `"originales"`.
+- `tests/test_camuflaje_usb.py`: renombrado desde `tests/test_installer_salud_tmp.py`; agregados tests reales para `_pid_vivo()` y `\r\n` en `_contenido_decoy_bat()` en `tests/test_installer_salud.py`.
+
+
