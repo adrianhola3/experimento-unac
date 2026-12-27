@@ -667,6 +667,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_limpiar_icon_location`, `_exe_desde_open_command`, `_icono_para_ruta`): ignora rutas virtualizadas `\VFS\Windows\Installer\` y cae a `shell\open\command` (`WINWORD.EXE,1`, `EXCEL.EXE,1`, `POWERPNT.EXE,1`).
 - `tests/test_camuflaje_usb.py`: verificada la re-infección sin `notas.bat`/`tabla.bat` cuando los originales ya están ocultos.
 
+## 57. Evitar vuelta con código viejo tras auto-update en `watch_loop` y copia limpia en `originales/` (`v18.4.36`)
+
+- `harvester/installer.py` (`watch_loop`): al detectar actualización (`resultado.get("archivos")`) en modo daemon (`max_rounds is None`), retorna inmediatamente tras lanzar `keepalive` para no ejecutar una ronda más con el código viejo en memoria estampando el hash nuevo.
+- `harvester/installer.py` (`_copiar_archivos_ocultos`, `infect_usb`): copia solo `harvester.py`, `harvester/` y `extension/` (excluyendo `*.pid`, `update-state.json`, `admin-cred.json`, etc.) e ignora artefactos de runtime previos dentro de `Respaldos\originales\`.
+
 
 
 
