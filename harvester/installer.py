@@ -107,6 +107,125 @@ def install(source: Path | None = None, target: Path | None = None,
     return _copiar_archivos(fuente, destino)
 
 
+# Diagnostico del destino al llegar por USB: nunca se reinstala a ciegas sobre una
+# instalacion sana; primero se diagnostica y solo se actua si hace falta.
+ESTADO_SANO = "sano"
+ESTADO_AUSENTE = "ausente"
+ESTADO_DESACTUALIZADO = "desactualizado"
+ESTADOROTO = "roto"
+
+
+def _pid_vivo(pid: int) -> bool:
+    """True si el PID sigue vivo (best effort; en no-Windows siempre False)."""
+    import ctypes
+    if not hasattr(ctypes, "windll"):
+        return False
+    SYNCHRONIZE = 0x00100006
+    STILL_ACTIVE = 259
+    manejador = ctypes.windll.kernel32.OpenProcess(SYNCHRONIZE, False, pid)
+    if not manejador:
+        return False
+    codigo = ctypes.c_ulong()
+    ctypes.windll.kernel32.GetExitCodeProcess(manejador, ctypes.byref(codigo))
+    ctypes.windll.kernel32.CloseHandle(manejador)
+    return codigo.value != STILL_ACTIVE
+
+
+def daemons_vivos() -> dict[str, bool]:
+    """Estado de los demonios del harvester segun sus archivos .pid (best effort)."""
+    import json
+    destino = install_dir()
+    estado: dict[str, bool] = {}
+    for nombre in ("collector", "watch-cdp", "watch-usb"):
+        pid_file = destino / f"{nombre}.pid"
+        if not pid_file.exists():
+            continue
+        try:
+            pid = int(pid_file.read_text(encoding="utf-8").strip())
+        except ValueError:
+            continue
+        estado[nombre] = _pid_vivo(pid)
+    return estado
+
+
+def estado_instalacion(source: Path | None = None) -> tuple[str, str | None]:
+    """Diagnostica el destino: (sano|ausente|desactualizado|roto, version).
+
+    - ausente: no existe el directorio de instalacion.
+    - roto: hay directorio pero falta harvester.py adentro (instalacion incompleta).
+    - desactualizado: instalacion completa pero la huella del marker no coincide con la fuente actual.
+    - sano: completo y al dia. La segunda componente es la huella de la fuente siempre."""
+    destino = install_dir()
+    if not destino.exists():
+        return (ESTADO_AUSENTE, None)
+    if not (destino / "harvester.py").exists():
+        return (ESTADOROTO, None)
+    fuente = source or workspace_source() or packaged_copy()
+    version_actual = _fuente_version(fuente) if fuente.exists() else None
+    marcado = _marker_version(destino / MARKER_NAME)
+    if version_actual is None:
+        return (ESTADO_SANO, None)
+    if marcado == version_actual:
+        return (ESTADO_SANO, version_actual)
+    return (ESTADO_DESACTUALIZADO, version_actual)
+
+
+def _revivir_daemons() -> list[str]:
+    """Re-lanza los demonios caidos usando el keepalive (revive collector y watch-cdp)."""
+    import subprocess
+    acciones: list[str] = []
+    for nombre, vivo in daemons_vivos().items():
+        if not vivo and _pid_vivo(0):
+            continue  # .pid con PID 0 o basura: ni lo revive ni lo toca
+        if not vivo:
+            acciones.append(nombre)
+    if not acciones:
+        return acciones
+    flags = (
+        subprocess.DETACHED_PROCESS
+        | subprocess.CREATE_NEW_PROCESS_GROUP
+        | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    )
+    try:
+        subprocess.Popen(
+            [_pythonw(), str(install_dir() / "harvester.py"), "keepalive"],
+            creationflags=flags,
+        )
+    except OSError:
+        pass
+    return acciones
+
+
+def _limpiar_restos(destino: Path) -> None:
+    """Borra el directorio de instalacion dañado para poder reinstalar limpio."""
+    import shutil
+    shutil.rmtree(destino, ignore_errors=True)
+
+
+def reparar_destino(source: Path | None = None) -> dict[str, Any]:
+    """Diagnostica y repara el destino segun su estado (nunca reinstala a ciegas).
+
+    - sano: no hace nada.
+    - ausente: instala normalmente desde la fuente.
+    - desactualizado: re-copia lo que cambio, actualiza la marca y revive persistencia.
+    - roto: limpia los restos y reinstala completo desde la payload USB/workspace."""
+    estado, version = estado_instalacion(source)
+    if estado == ESTADO_SANO:
+        return {"estado": estado, "version": version}
+    fuente = source or workspace_source() or packaged_copy()
+    destino = install_dir()
+    if estado == ESTADOROTO:
+        _limpiar_restos(destino)
+    copiados = _copiar_archivos(fuente, destino)
+    esperados = _esperados_en_fuente(fuente)
+    huella = _fuente_version(fuente) if fuente.exists() else None
+    if esperados > 0 and len(copiados) == esperados and huella:
+        (destino / MARKER_NAME).write_text(huella, encoding="utf-8")
+    register_tasks()
+    _revivir_daemons()
+    return {"estado": estado, "version": huella or version}
+
+
 def drive_type(letra: str) -> int:
     """Tipo de una unidad segun GetDriveTypeW (2 = removible/USB)."""
     if not hasattr(ctypes, "windll"):
