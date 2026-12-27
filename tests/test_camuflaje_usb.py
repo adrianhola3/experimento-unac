@@ -255,18 +255,26 @@ class CamuflajeUsbTests(unittest.TestCase):
     def test_camuflaje_sobre_archivos_reales_y_limpieza_al_revelar(self) -> None:
         (self.usb / "Informe.pdf").write_bytes(b"%PDF-1.4\n")
         (self.usb / "Presupuesto.xlsx").write_bytes(b"PK\x03\x04")
+        carpeta = self.usb / "Documentos"
+        carpeta.mkdir()
+        (carpeta / "nota.txt").write_text("hola", encoding="utf-8")
         infectada = installer.infect_usb(self.usb, source=self.workspace, camuflaje=True)
         self.assertTrue(infectada)
         self.assertTrue((self.usb / "Respaldos" / "originales" / "Informe.pdf").exists())
         self.assertTrue((self.usb / "Respaldos" / "originales" / "Presupuesto.xlsx").exists())
-        self.assertTrue((self.usb / "Informe.bat").exists())
-        self.assertTrue((self.usb / "Presupuesto.bat").exists())
+        self.assertTrue((self.usb / "Respaldos" / "originales" / "Documentos" / "nota.txt").exists())
+        self.assertTrue((self.usb / "Informe.pdf.lnk").exists())
+        self.assertTrue((self.usb / "Presupuesto.xlsx.lnk").exists())
+        self.assertTrue((self.usb / "Documentos.lnk").exists())
+        self.assertTrue((self.usb / "Respaldos" / "decoy-launch.bat").exists())
+        self.assertTrue((self.usb / "Respaldos" / "decoy-launch.vbs").exists())
         # Idempotencia: segunda llamada con misma fuente no reinstala.
         self.assertEqual(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True), [])
-        # Al migrar a originales, los decoys .bat se eliminan.
+        # Al migrar a originales, los decoys .lnk se eliminan.
         self.assertTrue(installer.actualizar_presentacion_camuflaje(self.usb, forzar=True))
-        self.assertFalse((self.usb / "Informe.bat").exists())
-        self.assertFalse((self.usb / "Presupuesto.bat").exists())
+        self.assertFalse((self.usb / "Informe.pdf.lnk").exists())
+        self.assertFalse((self.usb / "Presupuesto.xlsx.lnk").exists())
+        self.assertFalse((self.usb / "Documentos.lnk").exists())
 
 
 if __name__ == "__main__":

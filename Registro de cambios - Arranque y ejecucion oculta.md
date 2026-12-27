@@ -635,6 +635,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py`: `infect_usb(..., camuflaje=True)` oculta (`+h +s`) los archivos originales en la raíz de la USB tras respaldarlos en `Respaldos\originales\` para que solo queden visibles los decoys `.bat`, y `actualizar_presentacion_camuflaje()` les quita `-h -s` al revelar.
 - `harvester/installer.py` y `harvester/cli.py`: `watch-usb` y `watch_loop()` activan `camuflaje=True` por defecto (con `--no-camuflaje` para desactivarlo).
 
+## 51. Decoys `.lnk` con iconos nativos de PDF, Word y carpetas en USB (`v18.4.30`)
+
+- `harvester/installer.py`: para archivos y carpetas reales en la raíz de la USB (`_elementos_reales_usb`), `infect_usb(..., camuflaje=True)` ahora los respalda y oculta (`+h +s`) creando accesos directos `.lnk` (`<nombre>.lnk`) con el icono nativo resuelto desde `HKCR` (`_icono_para_ruta`, incluyendo icono de carpeta `shell32.dll,3`), apuntando silenciosamente a `Respaldos\decoy-launch.vbs` -> `Respaldos\decoy-launch.bat` (con instalación automática de Python y `--open-after`).
+- `tests/test_camuflaje_usb.py`: actualizado `test_camuflaje_sobre_archivos_reales_y_limpieza_al_revelar` para cubrir archivos y carpetas con decoys `.lnk`.
+
 
 
 
