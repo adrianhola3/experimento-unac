@@ -608,4 +608,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_camuflaje_version`, `infect_usb`, `actualizar_presentacion_camuflaje`): `infect_usb()` ahora parsea correctamente `"version"` desde `camuflaje.state.json`, y `actualizar_presentacion_camuflaje()` elimina los launchers `.bat` decoys al migrar a `"originales"`.
 - `tests/test_camuflaje_usb.py`: renombrado desde `tests/test_installer_salud_tmp.py`; agregados tests reales para `_pid_vivo()` y `\r\n` en `_contenido_decoy_bat()` en `tests/test_installer_salud.py`.
 
+## 47. Persistencia de `"version"` en `update-state.json` aunque falle un paso del manifiesto (`v18.4.26`)
+
+- `harvester/updater.py` (`aplicar_manifeste`): ahora escribe `"version"` en `update-state.json` antes de ejecutar `"pasos"` y aísla cada paso en `try/except Exception` para que una falla en `registrar_tareas` no impida registrar la versión legible (evitando que el tablero web caiga al fallback del SHA corto).
+- `tests/test_manifest.py`: agregada prueba que verifica el guardado de `"version"` ante un fallo en `ejecutar`.
+
+
 

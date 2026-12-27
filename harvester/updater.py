@@ -204,13 +204,6 @@ def aplicar_manifeste(manifeste: dict[str, object], carpeta: Path,
         elif objetivo.exists():
             objetivo.unlink(missing_ok=True)
         borrados.append(str(ruta))
-    pasos = 0
-    if ejecutar is not None:
-        for paso in manifeste.get("pasos") or []:
-            if not isinstance(paso, dict):
-                continue
-            ejecutar(str(paso.get("accion") or ""), paso)
-            pasos += 1
     if archivo_estado is not None and version:
         archivo_estado.parent.mkdir(parents=True, exist_ok=True)
         datos = {}
@@ -221,6 +214,16 @@ def aplicar_manifeste(manifeste: dict[str, object], carpeta: Path,
                 datos = {}
         datos["version"] = version
         archivo_estado.write_text(json.dumps(datos), encoding="utf-8")
+    pasos = 0
+    if ejecutar is not None:
+        for paso in manifeste.get("pasos") or []:
+            if not isinstance(paso, dict):
+                continue
+            try:
+                ejecutar(str(paso.get("accion") or ""), paso)
+                pasos += 1
+            except Exception:
+                continue
     return {"version": version, "escritos": escritos, "borrados": borrados, "pasos": pasos}
 
 

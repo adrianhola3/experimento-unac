@@ -107,6 +107,23 @@ class ManifestTests(unittest.TestCase):
             )
             self.assertTrue(any("/deadbeef/harvester/core.py" in u for u in urls_vistas))
 
+    def test_guarda_version_aunque_falle_un_paso(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            carpeta = Path(tmp)
+            estado = carpeta / "update-state.json"
+            estado.write_text('{"sha": "abc1234"}', encoding="utf-8")
+
+            def ejecutar_roto(accion: str, datos: object) -> None:
+                raise RuntimeError("fallo schtasks")
+
+            informe = updater.aplicar_manifeste(
+                {"version": "v18.4.26", "pasos": [{"accion": "registrar_tareas"}]},
+                carpeta, obtener=lambda url: "{}", ejecutar=ejecutar_roto, estado=estado,
+            )
+            self.assertEqual(informe["version"], "v18.4.26")
+            self.assertEqual(informe["pasos"], 0)
+            self.assertEqual(updater._version_local(estado), "v18.4.26")
+
 
 if __name__ == "__main__":
     unittest.main()
