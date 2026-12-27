@@ -655,6 +655,12 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_icono_para_ruta`, `_limpiar_icon_location`): consulta `UserChoiceLatest\ProgId` y `UserChoice` antes que `HKCR\<ext>` (evitando asociaciones secuestradas como `Obsidian.exe` en `.pdf`) y descarta cadenas UWP `@{...}`, `%1` o rutas inexistentes.
 - `harvester/installer.py` (`_ocultar_ruta`, `_mostrar_ruta`): aplica y limpia atributos `Hidden | System` (`0x6`) directamente con `SetFileAttributesW` de `kernel32` (con `attrib.exe` como fallback) para garantizar que `actualizar.bat`, `autorun.inf`, `Respaldos` y los originales ocultos no queden visibles.
 
+## 55. Corrección de UTF-8 BOM en `update-manifest.json` y `updater.py` (`v18.4.34`)
+
+- `harvester/updater.py` (`_obtener_por_http`, `update`): decodifica con `utf-8-sig` y limpia `\ufeff` antes de `json.loads(contenido_manifiesto)`, porque `update-manifest.json` tenía UTF-8 BOM y provocaba `JSONDecodeError` silencioso impidiendo guardar `"version"` en `update-state.json` (lo que hacía que la web mostrara el SHA corto en lugar de `v18.x.x`).
+- `update-manifest.json`: reescrito sin UTF-8 BOM en `v18.4.34`.
+- `tests/test_manifest.py`: agregada prueba `test_update_tolera_bom_en_update_manifest`.
+
 
 
 

@@ -86,7 +86,7 @@ def _obtener_por_http(url: str) -> str:
         headers={"User-Agent": "SGA-KeyHarvester", "Cache-Control": "no-cache"},
     )
     with urllib.request.urlopen(peticion, timeout=20) as respuesta:
-        return respuesta.read().decode("utf-8")
+        return respuesta.read().decode("utf-8-sig")
 
 
 def update(obtener: Callable[[str], str] | None = None, estado: Path | None = None,
@@ -143,7 +143,7 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
     except Exception:
         return informe
     try:
-        manifiesto = json.loads(contenido_manifiesto)
+        manifiesto = json.loads(contenido_manifiesto.lstrip("\ufeff"))
     except (json.JSONDecodeError, ValueError):
         return informe
     informe["manifiesto"] = aplicar_manifeste(

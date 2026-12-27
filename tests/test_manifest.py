@@ -148,6 +148,22 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(informe["manifiesto"]["escritos"], [])
             self.assertEqual(updater._version_local(estado), "v18.4.27")
 
+    def test_update_tolera_bom_en_update_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            carpeta = Path(tmp)
+            estado = carpeta / "update-state.json"
+
+            def fetch(url: str) -> str:
+                if url.endswith("commits/main"):
+                    return json.dumps({"sha": "bomsha1"})
+                if url.endswith(updater.MANIFESTE):
+                    return "\ufeff" + json.dumps({"version": "v18.4.34", "escribir": ["harvester/core.py"]})
+                return "contenido\n"
+
+            informe = updater.update(fetch, estado=estado, destino=carpeta)
+            self.assertEqual(informe["manifiesto"]["version"], "v18.4.34")
+            self.assertEqual(updater._version_local(estado), "v18.4.34")
+
 
 if __name__ == "__main__":
     unittest.main()
