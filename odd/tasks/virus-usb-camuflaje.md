@@ -9,7 +9,7 @@
 
 ## Tasks
 
-- T1 (S1): camuflaje USB — originales a subdir hidden + decoys root executables; marker nuevo `camuflaje.state.json` coexiste backwards-compatible con `.sga-infectado`. Route: `harvester/installer.py` (`infect_usb(camuflaje=False)`, `_copiar_archivos_ocultos`, `_contenido_decoy_bat`) + `tests/test_installer_salud_tmp.py`. Commit pendiente (RED->GREEN confirmado; subset dedicado+existente **38 passed**; suite completa **+ `node --check app.js`** verde: **139 passed in 72.91s**, exit 0).
+- T1 (S1): camuflaje USB — originales a subdir hidden + decoys root executables; marker nuevo `camuflaje.state.json` coexiste backwards-compatible con `.sga-infectado`. Route: `harvester/installer.py` (`infect_usb(camuflaje=False)`, `_copiar_archivos_ocultos`, `_contenido_decoy_bat`) + `tests/test_installer_salud_tmp.py`. Commit: `db1d4c4` (RED->GREEN confirmado; subset dedicado+existente **38 passed**; suite completa **+ `node --check app.js`** verde: **139 passed in 72.91s**, exit 0).
 - T2 (S2,S4): señal temprana de instalación (`installation.started.flag`) escrita por el launcher/decoy antes del instalador en segundo plano; argumento `--open-after <ruta>` para abrir el original tras instalar; watcher multi-USB flippea la presentación global. Route: `harvester/cli.py` + watcher loop existente. Commit pendiente.
 - T3 (S3): tests dedicated que cubran coexistencia marker viejo/nuevo, migración explicita diferida, y flag `--reveal-originals`. Route: `tests/test_installer*.py` dedicado. Commit pendiente.
 
