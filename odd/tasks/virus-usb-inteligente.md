@@ -40,4 +40,6 @@ Orden: A (diagnóstico/reparación) → C (resiliencia USB + plan B) → B (WMI 
 
 ## Log
 
-- L1: Pedido original del usuario (verbatim, resumido en S1-S4 desde la conversación 2026-12-26): investigar propagación de virus por USB (AutoRun histórico), diseñar e implementar diagnóstico/reparación del destino y resiliencia ante bloqueos; "Quisiera implementar todo lo que dijiste, tú decide el orden."
+- L1: Pedido original del usuario (verbatim, resumido en S1-S4 desde la conversación 2026-12-26): investigar propagación de virus por USB (AutoRun histórico), diseñar e implementar diagnóstico/reparación del destino y resiliencia ante bloqueos; "Quisiera implementar todo lo que dijiste, tú decide el orden."- L2: Slice A verificado (33 tests OK) y commiteado `c3dc8d2`; T1-T2 cubiertos.
+- L3: Slice C verificado (36 tests subset OK) y commiteado `91a5172`; T3 cubierto (resiliencia USB + degradacion sin marker).
+- L4: Slice B verificado (15 tests subset OK) y commiteado `922b0cd`; T4 cubierto. Version manifest subida a v18.4.21 (Slice docs pendiente de commit).

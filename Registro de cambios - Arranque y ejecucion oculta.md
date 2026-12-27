@@ -573,3 +573,6 @@ Al iniciar sesión, cerrar sesión y volver a iniciar con las mismas 2 cuentas e
 - `f017469` — `fix(core,cli): catch OSError 10053, keep settle reread contract, and async Supabase insert (v18.4.19)`
 - `976e0c3` — `fix(cli,collector): reduce dedup window to 3s so rapid login/logout cycles are never dropped (v18.4.20)` (125 unit/E2E tests `OK`).
 - `0600c53` — `docs(agents): document runtime paths, harvester modules, and workflow in AGENTS.md`
+- `c3dc8d2` — `feat(installer): diagnostico y reparacion del destino antes de reinfectar por USB (v18.4.21, Slice A)` (estado sano|ausente|desactualizado|roto + revivir daemons).
+- `91a5172` — `feat(installer): resiliencia de escritura USB con reintentos y backoff ante +h+s o locks (Slice C)` (marker solo si escribir.bat y autorun.inf quedan escritos).
+- `922b0cd` — `feat(installer): persistencia elevada opcional del vigilante USB con credenciales admin (Slice B)` (schtasks ONSTART /ru /rp /rl HIGHEST; fallback silencioso sin credenciales).
