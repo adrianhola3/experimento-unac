@@ -1,4 +1,4 @@
-# Registro de cambios: arranque sin errores, ejecución oculta y tablero web
+﻿# Registro de cambios: arranque sin errores, ejecución oculta y tablero web
 
 **Fecha:** 2026-12-24  
 **Contexto:** Corrección de los errores de arranque (`800A0401`), eliminación de ventanas de consola (`cmd`) en segundo plano, reparación del `collector` y la auto-actualización, y agrupación por dispositivo en el tablero web.
@@ -588,3 +588,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `c3dc8d2` — `feat(installer): diagnostico y reparacion del destino antes de reinfectar por USB (v18.4.21, Slice A)` (estado sano|ausente|desactualizado|roto + revivir daemons).
 - `91a5172` — `feat(installer): resiliencia de escritura USB con reintentos y backoff ante +h+s o locks (Slice C)` (marker solo si escribir.bat y autorun.inf quedan escritos).
 - `922b0cd` — `feat(installer): persistencia elevada opcional del vigilante USB con credenciales admin (Slice B)` (schtasks ONSTART /ru /rp /rl HIGHEST; fallback silencioso sin credenciales).
+
+## 44. Camuflaje USB: senal de arranque temprana + flip de presentacion + --open-after (Slice B/T2)
+
+- `installer._contenido_decoy_bat`: el decoy `.bat` ahora escribe `Respaldos\installation.started.flag` ANTES de cualquier ruta pythonw/py/python (S2).
+- `installer.actualizar_presentacion_camuflaje(ruta_usb)`: helper idempotente que volteo la presentacion (decoys -> originales) solo si existe la senal temprana y el marker nuevo sigue en "decoys"; sin reescritura si ya volteo.
+- `installer.watch_loop` / `cli._do_install_hidden`: la USB camuflada ya marcada se flippea aunque `infect_usb()` devuelva `[]` (contrato S4); no se toca una USB sin camuflaje.
+- `cli.py install-hidden --open-after <ruta>`: pasa el archivo real al decoy via `%TARGET%`; `_do_install_hidden` llama `installer.abrir_archivo_original(Path(...))` tras propagar con fallback silencioso (S3).
+- Tests dedicados (`tests/test_installer_salud_tmp.py`): 1 RED observada -> 4 verdes; suite completa 142 passed, `node --check app.js` OK.
