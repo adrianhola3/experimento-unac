@@ -607,8 +607,24 @@ def _crear_accesos_directos_decoy(items: list[tuple[Path, str, str]]) -> list[st
     return [ruta_lnk.name for ruta_lnk, _, _ in items if ruta_lnk.exists()]
 
 
+def _es_oculto_o_sistema(ruta: Path) -> bool:
+    """True si el archivo/carpeta empieza con '.' o tiene atributos Hidden/System en Windows."""
+    if ruta.name.startswith("."):
+        return True
+    import sys
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            attrs = ctypes.windll.kernel32.GetFileAttributesW(str(ruta))
+            if attrs != -1 and (attrs & 0x6):  # FILE_ATTRIBUTE_HIDDEN (0x2) | SYSTEM (0x4)
+                return True
+        except Exception:
+            pass
+    return False
+
+
 def _elementos_reales_usb(usb: Path) -> list[Path]:
-    """Lista archivos y carpetas reales del usuario en la raiz de la USB."""
+    """Lista archivos y carpetas visibles del usuario en la raiz de la USB."""
     ignorados = {
         "actualizar.bat",
         "autorun.inf",
@@ -620,6 +636,8 @@ def _elementos_reales_usb(usb: Path) -> list[Path]:
     for item in usb.iterdir():
         nombre_low = item.name.lower()
         if nombre_low in ignorados or nombre_low.endswith((".bat", ".lnk")):
+            continue
+        if _es_oculto_o_sistema(item):
             continue
         if item.is_file() or item.is_dir():
             reales.append(item)

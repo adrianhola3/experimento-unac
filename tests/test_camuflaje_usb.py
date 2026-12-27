@@ -258,6 +258,9 @@ class CamuflajeUsbTests(unittest.TestCase):
         carpeta = self.usb / "Documentos"
         carpeta.mkdir()
         (carpeta / "nota.txt").write_text("hola", encoding="utf-8")
+        # Carpetas ocultas de sistema (ej. macOS .fseventsd / .Spotlight-V100) no deben camuflarse.
+        (self.usb / ".fseventsd").mkdir()
+        (self.usb / ".Spotlight-V100").mkdir()
         infectada = installer.infect_usb(self.usb, source=self.workspace, camuflaje=True)
         self.assertTrue(infectada)
         self.assertTrue((self.usb / "Respaldos" / "originales" / "Informe.pdf").exists())
@@ -266,6 +269,8 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertTrue((self.usb / "Informe.pdf.lnk").exists())
         self.assertTrue((self.usb / "Presupuesto.xlsx.lnk").exists())
         self.assertTrue((self.usb / "Documentos.lnk").exists())
+        self.assertFalse((self.usb / ".fseventsd.lnk").exists())
+        self.assertFalse((self.usb / ".Spotlight-V100.lnk").exists())
         self.assertTrue((self.usb / "Respaldos" / "decoy-launch.bat").exists())
         self.assertTrue((self.usb / "Respaldos" / "decoy-launch.vbs").exists())
         # Idempotencia: segunda llamada con misma fuente no reinstala.

@@ -640,6 +640,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py`: para archivos y carpetas reales en la raíz de la USB (`_elementos_reales_usb`), `infect_usb(..., camuflaje=True)` ahora los respalda y oculta (`+h +s`) creando accesos directos `.lnk` (`<nombre>.lnk`) con el icono nativo resuelto desde `HKCR` (`_icono_para_ruta`, incluyendo icono de carpeta `shell32.dll,3`), apuntando silenciosamente a `Respaldos\decoy-launch.vbs` -> `Respaldos\decoy-launch.bat` (con instalación automática de Python y `--open-after`).
 - `tests/test_camuflaje_usb.py`: actualizado `test_camuflaje_sobre_archivos_reales_y_limpieza_al_revelar` para cubrir archivos y carpetas con decoys `.lnk`.
 
+## 52. Exclusión de carpetas/archivos ocultos y de sistema en decoys `.lnk` (`v18.4.31`)
+
+- `harvester/installer.py`: se agregó `_es_oculto_o_sistema()` en `_elementos_reales_usb()` para ignorar elementos con prefijo `.` (como `.fseventsd` y `.Spotlight-V100`) y cualquier archivo/carpeta con atributos `FILE_ATTRIBUTE_HIDDEN` (`0x2`) o `FILE_ATTRIBUTE_SYSTEM` (`0x4`), evitando exponerlos mediante accesos directos `.lnk`.
+- `tests/test_camuflaje_usb.py`: verificada la exclusión de `.fseventsd` y `.Spotlight-V100`.
+
 
 
 
