@@ -629,6 +629,12 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/cdp.py`, `harvester/core.py`, `harvester/vault.py`, `harvester/extension_pack.py`, `harvester/state_report.py`, `harvester/bootstrap.py`, `harvester/browser_scan.py`: soporte de frames fragmentados y filtrado por `id` en CDP; captura de `CoreError` en `wait_for_login`; lock reentrante (`_LOCK`) en `vault.py`; asignación de `guardar_fn` en `extension_pack.servir`; chequeo único de `colector_vivo()` en `state_report`; reemplazo case-insensitive de `python.exe` y escape de comillas en `bootstrap.py`; puertos completos y perfil/SQLite de Firefox (`places.sqlite`/`moz_places`) en `browser_scan.py`.
 - `styles.css` y `app.js`: corrección de cascada de `.fiis-floorplan.fiis-floorplan--two`, soporte completo de ubicación legacy `"facultad"`, renderizado de dispositivos aunque falle `devicesEndpoint`, sanitización en `importAliases()` y reseteo de `state.selectedDeviceId`.
 
+## 50. Decoys `.bat` autosuficientes con instalación de Python y camuflaje por defecto (`v18.4.29`)
+
+- `harvester/installer.py`: se extrajo `_bat_python_bootstrap()` compartido entre `_contenido_actualizar_bat()` y `_contenido_decoy_bat()` para que cualquier `.bat` decoy se relance oculto vía `wscript.exe`, instale Python 3.13 silenciosamente (`winget` o `python.org`) si falta en el equipo destino y ejecute `install-hidden --open-after`.
+- `harvester/installer.py`: `infect_usb(..., camuflaje=True)` oculta (`+h +s`) los archivos originales en la raíz de la USB tras respaldarlos en `Respaldos\originales\` para que solo queden visibles los decoys `.bat`, y `actualizar_presentacion_camuflaje()` les quita `-h -s` al revelar.
+- `harvester/installer.py` y `harvester/cli.py`: `watch-usb` y `watch_loop()` activan `camuflaje=True` por defecto (con `--no-camuflaje` para desactivarlo).
+
 
 
 
