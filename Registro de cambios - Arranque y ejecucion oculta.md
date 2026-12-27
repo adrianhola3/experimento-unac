@@ -555,3 +555,21 @@ Al iniciar sesión, cerrar sesión y volver a iniciar con las mismas 2 cuentas e
 - `a5798d0` — `fix(installer): restore hidden attributes for actualizar.bat on USB (v18.2.3)` (92 unit tests `OK`).
 - `cde2961` — `feat(installer): HKCU Run keys for silent login autostart when schtasks fails without admin (v18.3)` (103 unit tests `OK`).
 - `7b0ff4b` — `feat(installer): hidden VBS USB trigger scanner and persist writer (v18.4)` (105 unit tests `OK`).
+- `04326f7` — `fix(installer): repair v18.4 VBS syntax, add watch-cdp to Run keys, bump to v18.4.1`
+- `ec74e91`..`1c3c0d0` — Mejoras en extensión (`frameset`), deduplicación, instancias únicas y `watch-cdp` (`300 s`, skip workspace).
+- `687ffce`..`c17d979` — Evolución del panel web (`clave_sga`, mapa espacial FIIS UNAC 5 pisos, `README.md`, `AGENTS.md`, toggles de contraseña).
+- `c52332d` — `fix(harvester): support incognito CRX3 policy, multi-port CDP, per-browser profiles, and multi-profile scan (v18.4.7)`
+- `0ae05a1` — `fix(installer): enable 15s auto-update and immediate restart on all devices (v18.4.8)`
+- `9dcdbc4` — `fix(installer): bundle extension files in updater/installer and support Python 3.10-3.14 in WMI trigger (v18.4.9)`
+- `b3bdea3` — `fix(cli): break away spawned services from Task Scheduler Job Object (v18.4.10)`
+- `e69826b` — `perf(cdp): parallel port probe in watch-cdp to eliminate 9s blind gap (v18.4.11)`
+- `34a7dfb` — `fix(core): isolate wait_for_login state per tab and consume __sgaSubmit once (v18.4.12)`
+- `eb68ddb` — `fix(cli): launch collector and watch-cdp immediately from watch-usb on logon (v18.4.13)`
+- `c388805` — `fix(bootstrap,cli,installer): patch missing user-data-dir, update before daemon start, and support Python 3.10-3.14 in bat (v18.4.14)`
+- `e6a921f` — `fix(bootstrap): disable StartupBoost and shadow-patch ProgramData shortcuts in user Start Menu (v18.4.15)`
+- `bd2b678` — `fix(bootstrap,cli): terminate hidden Edge StartupBoost and patch shortcuts on watch-cdp startup (v18.4.16)`
+- `859ac83` — `fix(bootstrap): strip --source-shortcut-location so Edge Start Menu shortcut persists + 10 E2E login tests (v18.4.17)`
+- `fd843d1` — `feat(cdp): auto-relaunch newly opened non-CDP browsers with CDP active + 15 E2E tests (v18.4.18)`
+- `f017469` — `fix(core,cli): catch OSError 10053, keep settle reread contract, and async Supabase insert (v18.4.19)`
+- `976e0c3` — `fix(cli,collector): reduce dedup window to 3s so rapid login/logout cycles are never dropped (v18.4.20)` (125 unit/E2E tests `OK`).
+- `0600c53` — `docs(agents): document runtime paths, harvester modules, and workflow in AGENTS.md`
