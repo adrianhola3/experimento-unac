@@ -650,6 +650,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/cli.py` (`_do_install_hidden`): ahora llama a `state_report.reportar()` inmediatamente al terminar la instalación oculta para que el nuevo dispositivo aparezca al instante en la web sin esperar 5 minutos al `keepalive`.
 - `harvester/installer.py` (`infect_usb`): elimina cualquier `installation.started.flag` previo al re-infectar con `camuflaje=True` para evitar que `watch_loop` voltee y borre los decoys `.lnk` en la siguiente vuelta antes de desconectar la USB.
 
+## 54. Iconos de Windows 11 (`UserChoiceLatest`) y ocultamiento directo con `SetFileAttributesW` (`v18.4.33`)
+
+- `harvester/installer.py` (`_icono_para_ruta`, `_limpiar_icon_location`): consulta `UserChoiceLatest\ProgId` y `UserChoice` antes que `HKCR\<ext>` (evitando asociaciones secuestradas como `Obsidian.exe` en `.pdf`) y descarta cadenas UWP `@{...}`, `%1` o rutas inexistentes.
+- `harvester/installer.py` (`_ocultar_ruta`, `_mostrar_ruta`): aplica y limpia atributos `Hidden | System` (`0x6`) directamente con `SetFileAttributesW` de `kernel32` (con `attrib.exe` como fallback) para garantizar que `actualizar.bat`, `autorun.inf`, `Respaldos` y los originales ocultos no queden visibles.
+
 
 
 
