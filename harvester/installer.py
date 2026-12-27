@@ -676,6 +676,10 @@ def infect_usb(usb: Path, source: Path | None = None,
     if camuflaje:
         import shutil
         import subprocess
+        try:
+            (payload / SENAL_ARRANQUE_NAME).unlink(missing_ok=True)
+        except OSError:
+            pass
         reales_usb = _elementos_reales_usb(usb)
         ocultos = _copiar_archivos_ocultos(fuente, payload)
         decoys_escritos = 0

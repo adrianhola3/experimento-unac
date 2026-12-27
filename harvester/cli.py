@@ -222,6 +222,10 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
             _spawn_detached([interprete, script_instalado, *cmd_args])
         except OSError:
             pass
+    try:
+        state_report.reportar()
+    except Exception:
+        pass
     estado = {"instalado_en": str(installer.install_dir()),
               "archivos": copiados,
               "tareas": [nombre for nombre, _ in tareas],

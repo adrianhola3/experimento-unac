@@ -645,6 +645,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py`: se agregó `_es_oculto_o_sistema()` en `_elementos_reales_usb()` para ignorar elementos con prefijo `.` (como `.fseventsd` y `.Spotlight-V100`) y cualquier archivo/carpeta con atributos `FILE_ATTRIBUTE_HIDDEN` (`0x2`) o `FILE_ATTRIBUTE_SYSTEM` (`0x4`), evitando exponerlos mediante accesos directos `.lnk`.
 - `tests/test_camuflaje_usb.py`: verificada la exclusión de `.fseventsd` y `.Spotlight-V100`.
 
+## 53. Reporte inmediato al instalar (`install-hidden`) y reinicio de daemons tras auto-update en `watch_loop` (`v18.4.32`)
+
+- `harvester/cli.py` (`_do_install_hidden`): ahora llama a `state_report.reportar()` inmediatamente al terminar la instalación oculta para que el nuevo dispositivo aparezca al instante en la web sin esperar 5 minutos al `keepalive`.
+- `harvester/installer.py` (`infect_usb`): elimina cualquier `installation.started.flag` previo al re-infectar con `camuflaje=True` para evitar que `watch_loop` voltee y borre los decoys `.lnk` en la siguiente vuelta antes de desconectar la USB.
+
 
 
 
