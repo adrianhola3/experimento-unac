@@ -620,6 +620,15 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/updater.py`: lectura de `update-state.json` con `encoding="utf-8-sig"` para tolerar archivos con BOM.
 - Tests añadidos en `tests/test_camuflaje_usb.py`, `tests/test_installer_salud.py` y `tests/test_manifest.py`.
 
+## 49. Correcciones de bugs en backend Python y tablero web (`v18.4.28`)
+
+- `harvester/elevate.py`: `escribir_politicas()` ahora escribe `ExtensionInstallForcelist` como subclave con valor `"1"` (formato requerido por Chrome/Edge/Brave), y `elevuar()` valida el código de salida de `schtasks /run` antes de eliminar la tarea temporal.
+- `harvester/installer.py`: `_volumen_de_unidad()` ahora arma `<unidad>:\\` y pasa `None` en `lpMaximumComponentLength` de `GetVolumeInformationW` evitando la violación de acceso.
+- `harvester/updater.py` y `update-manifest.json`: `update()` preserva `"version"` en `update-state.json` al actualizar el SHA; `update-manifest.json` sincroniza los 5 módulos faltantes de `updater.ARCHIVOS`.
+- `harvester/cli.py`: `--open-after` en `_do_install_hidden` se ejecuta sin depender de `--usb`; `_do_install_elevated` instala `harvester.py` si falta en el destino; `_inspect_browser_launch` usa `encoding="utf-8"`; `_ensure_new_browser_cdp` evita colisiones de puerto en lanzamientos simultáneos.
+- `harvester/cdp.py`, `harvester/core.py`, `harvester/vault.py`, `harvester/extension_pack.py`, `harvester/state_report.py`, `harvester/bootstrap.py`, `harvester/browser_scan.py`: soporte de frames fragmentados y filtrado por `id` en CDP; captura de `CoreError` en `wait_for_login`; lock reentrante (`_LOCK`) en `vault.py`; asignación de `guardar_fn` en `extension_pack.servir`; chequeo único de `colector_vivo()` en `state_report`; reemplazo case-insensitive de `python.exe` y escape de comillas en `bootstrap.py`; puertos completos y perfil/SQLite de Firefox (`places.sqlite`/`moz_places`) en `browser_scan.py`.
+- `styles.css` y `app.js`: corrección de cascada de `.fiis-floorplan.fiis-floorplan--two`, soporte completo de ubicación legacy `"facultad"`, renderizado de dispositivos aunque falle `devicesEndpoint`, sanitización en `importAliases()` y reseteo de `state.selectedDeviceId`.
+
 
 
 

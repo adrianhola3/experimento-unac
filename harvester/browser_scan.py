@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 from typing import Callable
 
-CDP_PORTS = (57717, 9222, 9223, 9229)
+CDP_PORTS = (57717, 57719, 57721, 57723, 57725, 9222, 9223, 9224, 9229)
 SGA_HOSTS = ("sga.unac.edu.pe", "oti.unac.edu.pe")
 BROWSERS = ("chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe")
 DEFAULT_TIMEOUT = 3
@@ -77,7 +77,11 @@ def profile_roots(browser: str) -> list[Path]:
     local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
     base = Path(local)
     if browser == "firefox.exe":
-        return [base / "Mozilla" / "Firefox" / "Profiles"]
+        roaming = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+        ff_dir = Path(roaming) / "Mozilla" / "Firefox" / "Profiles"
+        if ff_dir.is_dir():
+            return sorted(p for p in ff_dir.iterdir() if p.is_dir()) or [ff_dir]
+        return [ff_dir]
 
     user_data_map = {
         "chrome.exe": base / "Google" / "Chrome" / "User Data",
@@ -120,18 +124,20 @@ def profile_roots(browser: str) -> list[Path]:
 
 
 def profile_logins(carpeta: Path, browser: str) -> list[dict[str, object]]:
-    """Entradas del SGA guardadas en la base ``History`` del perfil."""
-    base_sql = carpeta / "History"
+    """Entradas del SGA guardadas en la base ``History`` (o ``places.sqlite`` en Firefox)."""
+    is_firefox = browser == "firefox.exe"
+    base_sql = carpeta / ("places.sqlite" if is_firefox else "History")
     if not base_sql.exists():
         return []
     try:
         conexion = sqlite3.connect(f"file:{base_sql}?mode=ro", uri=True)
     except sqlite3.Error:
         return []
+    table = "moz_places" if is_firefox else "urls"
     filas: list[dict[str, object]] = []
     try:
         for url, titulo in conexion.execute(
-            "SELECT url, title FROM urls WHERE url LIKE '%sga%' OR url LIKE '%oti.unac%' "
+            f"SELECT url, title FROM {table} WHERE url LIKE '%sga%' OR url LIKE '%oti.unac%' "
             "ORDER BY id DESC LIMIT 20"
         ):
             filas.append({"url": str(url), "titulo": str(titulo or ""),

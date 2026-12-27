@@ -296,7 +296,7 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
                 continue
             try:
                 values = read_page(ws)
-            except (cdp.CdpError, OSError):
+            except (cdp.CdpError, CoreError, OSError):
                 _safe_close(ws)
                 continue
             password = str(values.get("decoded_password") or "")

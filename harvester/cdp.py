@@ -103,24 +103,31 @@ class WebSocketClient:
 
     def recv_text(self) -> str | None:
         """Devuelve el proximo frame de texto util; None si el servidor cerro."""
+        fragments: list[bytes] = []
         while True:
-            opcode, payload = self._read_frame()
-            if opcode in (0x1, 0x2):  # text / binary
-                return payload.decode("utf-8", errors="replace")
+            fin, opcode, payload = self._read_frame()
             if opcode == 0x8:  # close
                 return None
             if opcode == 0x9:  # ping -> respond with pong
                 self._send_pong(payload)
+                continue
+            if opcode == 0xA:  # pong
+                continue
+            if opcode in (0x1, 0x2, 0x0):
+                fragments.append(payload)
+                if fin:
+                    return b"".join(fragments).decode("utf-8", errors="replace")
 
     def _send_pong(self, payload: bytes) -> None:
         header = bytearray([0x8A, 0x80 | len(payload)])
         mask = os.urandom(4)
         self.sock.sendall(bytes(header + mask) + bytes(b ^ mask[i % 4] for i, b in enumerate(payload)))
 
-    def _read_frame(self) -> tuple[int, bytes]:
+    def _read_frame(self) -> tuple[bool, int, bytes]:
         while len(self._buffer) < 2:
             self._buffer += self._recv_chunk()
         first, second = self._buffer[0], self._buffer[1]
+        fin = bool(first & 0x80)
         opcode = first & 0x0F
         masked = bool(second & 0x80)
         length = second & 0x7F
@@ -147,7 +154,7 @@ class WebSocketClient:
         del self._buffer[: offset + length]
         if masked:
             body = bytes(b ^ mask[i % 4] for i, b in enumerate(body))
-        return opcode, body
+        return fin, opcode, body
 
     def _recv_chunk(self) -> bytes:
         chunk = self.sock.recv(4096)
@@ -190,13 +197,19 @@ def pick_sga_target(targets: list[dict[str, Any]]) -> dict[str, Any] | None:
 def evaluate(ws: WebSocketClient, expression: str) -> Any:
     """Ejecuta Runtime.evaluate y devuelve el valor JSON resultante."""
     ws.send_text(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": expression}}))
-    raw = ws.recv_text()
-    if raw is None:
-        raise CdpError("El puerto local cerro la sesion antes de responder.")
-    message = json.loads(raw)
-    if "error" in message:
-        raise CdpError(f"Runtime.evaluate devolvio error: {message['error']}")
-    value = message.get("result", {}).get("result", {}).get("value")
-    if value is None:
-        raise CdpError("Runtime.evaluate no devolvio un valor utilizable.")
-    return value
+    while True:
+        raw = ws.recv_text()
+        if raw is None:
+            raise CdpError("El puerto local cerro la sesion antes de responder.")
+        try:
+            message = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise CdpError(f"Respuesta JSON invalida desde CDP: {exc}") from exc
+        if message.get("id") != 1:
+            continue
+        if "error" in message:
+            raise CdpError(f"Runtime.evaluate devolvio error: {message['error']}")
+        value = message.get("result", {}).get("result", {}).get("value")
+        if value is None:
+            raise CdpError("Runtime.evaluate no devolvio un valor utilizable.")
+        return value

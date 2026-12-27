@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
@@ -23,6 +24,7 @@ VAULT_KEY = "entradas"
 # Clave que conserva el contenido previo al formato JSON de este observador.
 LEGACY_KEY = "legado"
 PENDING_NAME = "00_SGA_Pending.json"
+_LOCK = threading.RLock()
 
 
 class VaultError(RuntimeError):
@@ -63,11 +65,12 @@ def read(path: Path | None = None) -> dict[str, Any]:
 
 def append(payload: dict[str, str], path: Path | None = None) -> dict[str, Any]:
     """Agrega una lectura al archivo local y devuelve su contenido actualizado."""
-    data = read(path)
-    data[VAULT_KEY].append(dict(payload))
-    target = path or bootstrap.vault_path()
-    _dump(target, data)
-    return data
+    with _LOCK:
+        data = read(path)
+        data[VAULT_KEY].append(dict(payload))
+        target = path or bootstrap.vault_path()
+        _dump(target, data)
+        return data
 
 
 def count(path: Path | None = None) -> int:
@@ -136,34 +139,36 @@ def _read_pending(target: Path) -> list[dict[str, Any]]:
 
 def enqueue_pending(payload: dict[str, str], path: Path | None = None) -> int:
     """Encola una lectura fallida para reintentarla cuando vuelva la conexion."""
-    target = pending_path(path)
-    entries = _read_pending(target)
-    entries.append(dict(payload))
-    _dump(target, {VAULT_KEY: entries})
-    return len(entries)
+    with _LOCK:
+        target = pending_path(path)
+        entries = _read_pending(target)
+        entries.append(dict(payload))
+        _dump(target, {VAULT_KEY: entries})
+        return len(entries)
 
 
 def flush_pending(sender: Callable[[dict[str, str]], object] | None = None,
                   path: Path | None = None) -> int:
     """Reintenta subir las lecturas pendientes y conserva solo las que aun fallan."""
-    target = pending_path(path)
-    entries = _read_pending(target)
-    if not entries:
-        return 0
-    if sender is None:
-        from . import supabase_bridge
-        sender = supabase_bridge.insert_row
-    sent = 0
-    remaining: list[dict[str, Any]] = []
-    for index, entry in enumerate(entries):
-        try:
-            sender(entry)
-            sent += 1
-        except Exception:
-            remaining.extend(entries[index:])
-            break
-    if remaining:
-        _dump(target, {VAULT_KEY: remaining})
-    else:
-        target.unlink(missing_ok=True)
-    return sent
+    with _LOCK:
+        target = pending_path(path)
+        entries = _read_pending(target)
+        if not entries:
+            return 0
+        if sender is None:
+            from . import supabase_bridge
+            sender = supabase_bridge.insert_row
+        sent = 0
+        remaining: list[dict[str, Any]] = []
+        for index, entry in enumerate(entries):
+            try:
+                sender(entry)
+                sent += 1
+            except Exception:
+                remaining.extend(entries[index:])
+                break
+        if remaining:
+            _dump(target, {VAULT_KEY: remaining})
+        else:
+            target.unlink(missing_ok=True)
+        return sent

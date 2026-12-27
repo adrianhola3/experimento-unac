@@ -165,8 +165,14 @@ def elevuar(comando: list[str], usuario: str, contrasena: str,
             if runner(powershell) != 0:
                 return {"ok": False, "error": "no se pudo crear la tarea elevada"}
             return {"ok": True, "metodo": "uac", "comando": comando}
-    runner(["schtasks.exe", "/run", "/tn", nombre_tarea])
+    rc_run = runner(["schtasks.exe", "/run", "/tn", nombre_tarea])
+    if ejecutar is None and rc_run == 0:
+        import time
+        time.sleep(0.5)
     runner(["schtasks.exe", "/delete", "/tn", nombre_tarea, "/f"])
+    if rc_run != 0:
+        return {"ok": False, "error": "no se pudo ejecutar la tarea elevada",
+                "tarea": nombre_tarea, "comando": comando}
     return {"ok": True, "tarea": nombre_tarea, "comando": comando}
 
 
@@ -196,12 +202,12 @@ def escribir_politicas(extension_id: str, update_url: str,
     aplicar = escribir or _escribir_registro
     instalados: list[str] = []
     for proveedor, nombre in PROVEEDORES:
-        # La clave es el contenedor del navegador; el valor se llama FORCELIST.
-        ruta = f"Software\\Policies\\{ProveedorClave(proveedor)}"
+        # Chromium exige que ExtensionInstallForcelist sea una subclave con valores "1", "2", ...
+        ruta = f"Software\\Policies\\{ProveedorClave(proveedor)}\\{FORCELIST}"
         escrito = False
         for root in ("lm", "cu"):
             try:
-                aplicar(ruta, FORCELIST, valor, root)
+                aplicar(ruta, "1", valor, root)
             except Exception:
                 continue
             escrito = True

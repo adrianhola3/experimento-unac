@@ -220,5 +220,6 @@ def servir(puerto: int, guardar: Callable[[dict[str, str]], dict[str, object]] |
             self.end_headers()
             self.wfile.write(cuerpo)
 
+    _Mix.guardar_fn = guardar
     servidor = ThreadingHTTPServer(("127.0.0.1", puerto), _Mix)
     return servidor

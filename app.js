@@ -679,10 +679,10 @@ function renderAliasesList() {
     const title = document.createElement("div");
     title.className = "user-primary";
     const nameEl = document.createElement("strong");
-    nameEl.textContent = entry.name || rawKey;
+    nameEl.textContent = entry?.name || rawKey;
     title.appendChild(nameEl);
 
-    if (entry.tag && TAG_META[entry.tag]?.label) {
+    if (entry?.tag && TAG_META[entry.tag]?.label) {
       title.appendChild(createBadge(TAG_META[entry.tag].label, TAG_META[entry.tag].className));
     }
 
@@ -726,7 +726,10 @@ async function importAliases(file) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error("Formato JSON inválido.");
     }
-    state.aliases = { ...state.aliases, ...parsed };
+    const sanitized = Object.fromEntries(
+      Object.entries(parsed).filter(([, v]) => v && typeof v === "object" && !Array.isArray(v))
+    );
+    state.aliases = { ...state.aliases, ...sanitized };
     saveJsonStorage(STORAGE_KEYS.aliases, state.aliases);
     renderRecords();
     renderAliasesList();
@@ -825,7 +828,9 @@ function setDeviceLocation(deviceId, location) {
 }
 
 function renderBlueprint(grouped) {
-  if (!state.selectedDeviceId && grouped.length > 0) {
+  if (grouped.length === 0) {
+    state.selectedDeviceId = "";
+  } else if (!grouped.some((row) => row.dispositivo_id === state.selectedDeviceId)) {
     state.selectedDeviceId = grouped[0].dispositivo_id;
   }
 
@@ -856,7 +861,8 @@ function renderBlueprint(grouped) {
 
       const locTag = document.createElement("span");
       locTag.className = "device-chip-loc";
-      locTag.textContent = loc ? `(${FIIS_ROOM_INDEX.get(loc)?.code ?? "CASA"})` : "(sin ubicar)";
+      const locCode = loc === "facultad" ? "FIIS" : (FIIS_ROOM_INDEX.get(loc)?.code ?? "CASA");
+      locTag.textContent = loc ? `(${locCode})` : "(sin ubicar)";
 
       chip.append(dot, name, locTag);
       chip.addEventListener("click", () => {
@@ -1062,6 +1068,12 @@ function renderDevices(rows) {
     if (currentLoc === "casa") casaOpt.selected = true;
     locSelect.appendChild(casaOpt);
 
+    const facOpt = document.createElement("option");
+    facOpt.value = "facultad";
+    facOpt.textContent = "FIIS UNAC (General)";
+    if (currentLoc === "facultad") facOpt.selected = true;
+    locSelect.appendChild(facOpt);
+
     for (const [floorNum, floor] of Object.entries(FIIS_FLOORS)) {
       const group = document.createElement("optgroup");
       group.label = `FIIS UNAC · Piso ${floorNum}`;
@@ -1153,8 +1165,8 @@ async function fetchAll({ silent = false } = {}) {
     if (devicesRes && devicesRes.ok) {
       const devicesData = await devicesRes.json();
       state.devices = Array.isArray(devicesData) ? devicesData : [];
-      renderDevices(state.devices);
     }
+    renderDevices(state.devices);
 
     clearError();
     renderRecords();

@@ -607,17 +607,18 @@ def _volumen_de_unidad(letra: str) -> dict[str, str]:
     """Nombre del volumen y numero de serie de una unidad (best effort)."""
     import ctypes
     from ctypes import byref, c_ulong, create_unicode_buffer
+    unidad = letra.rstrip(":\\")
     serie = c_ulong()
     nombre = create_unicode_buffer(256)
     sistema = create_unicode_buffer(256)
     try:
         if ctypes.windll.kernel32.GetVolumeInformationW(
-                letra + "\\", nombre, 256, byref(serie), 256, None, sistema, 256):
-            return {"unidad": letra, "volumen": nombre.value,
+                unidad + ":\\", nombre, 256, byref(serie), None, None, sistema, 256):
+            return {"unidad": unidad, "volumen": nombre.value,
                     "serie": str(serie.value), "sistema": sistema.value}
     except Exception:
         pass
-    return {"unidad": letra}
+    return {"unidad": unidad}
 
 
 def origen_removible() -> dict[str, str] | None:

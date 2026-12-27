@@ -61,15 +61,15 @@ class PolicyTests(unittest.TestCase):
         resultado = elevate.escribir_politicas("112233", "https://localhost/ext.crx",
                                                escribir=escribir)
         self.assertEqual(len(resultado), 3)
-        # La clave debe ser el contenedor del navegador, SIN el nombre de valor.
-        self.assertIn(r"Software\Policies\Google\Chrome", escritas)
-        self.assertIn(r"Software\Policies\Microsoft\Edge", escritas)
-        self.assertIn(r"Software\Policies\BraveSoftware\Brave-Browser", escritas)
+        # Chromium exige que ExtensionInstallForcelist sea una subclave con valores numerados ("1").
+        self.assertIn(r"Software\Policies\Google\Chrome\ExtensionInstallForcelist", escritas)
+        self.assertIn(r"Software\Policies\Microsoft\Edge\ExtensionInstallForcelist", escritas)
+        self.assertIn(r"Software\Policies\BraveSoftware\Brave-Browser\ExtensionInstallForcelist", escritas)
         for ruta, (nombre, valor) in escritas.items():
-            self.assertFalse(ruta.endswith(elevate.FORCELIST),
-                             f"la clave {ruta} no debe terminar en {elevate.FORCELIST}")
-            self.assertEqual(nombre, elevate.FORCELIST,
-                             f"el valor debe llamarse {elevate.FORCELIST}, no {nombre}")
+            self.assertTrue(ruta.endswith(f"\\{elevate.FORCELIST}"),
+                            f"la clave {ruta} debe terminar en {elevate.FORCELIST}")
+            self.assertEqual(nombre, "1",
+                             f"el valor debe llamarse '1', no {nombre}")
             self.assertEqual(valor, "112233;https://localhost/ext.crx")
 
 

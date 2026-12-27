@@ -69,6 +69,7 @@ def estado_actual() -> dict[str, Any]:
     usbs = installer.detect_removable_drives()
     ver_local = str(estado_upd.get("version_local") or "")
     sha_local = str(estado_upd.get("sha_local") or "")
+    vivo = colector_vivo()
     return {
         "dispositivo_id": dispositivo_id(),
         "version": formatear_version(ver_local, sha_local),
@@ -81,8 +82,8 @@ def estado_actual() -> dict[str, Any]:
         "puertos_cdp": browser_scan.scan_cdp_ports(),
         "instalado_en": str(installer.install_dir()),
         "ultima_senal": datetime.now(timezone.utc).isoformat(),
-        "colector_vivo": colector_vivo(),
-        "activo": bool(colector_vivo() or browser_scan.running_browsers()),
+        "colector_vivo": vivo,
+        "activo": bool(vivo or browser_scan.running_browsers()),
         "infectado_por": installer.infectado_por(),
     }
 

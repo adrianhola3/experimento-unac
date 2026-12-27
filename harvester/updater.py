@@ -125,7 +125,16 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
     if not escritos:
         return {"sha": sha_actual, "archivos": []}
     archivo_estado.parent.mkdir(parents=True, exist_ok=True)
-    archivo_estado.write_text(json.dumps({"sha": sha_nuevo}), encoding="utf-8")
+    datos_estado: dict[str, object] = {}
+    if archivo_estado.exists():
+        try:
+            leido = json.loads(archivo_estado.read_text(encoding="utf-8-sig"))
+            if isinstance(leido, dict):
+                datos_estado = leido
+        except (json.JSONDecodeError, OSError):
+            datos_estado = {}
+    datos_estado["sha"] = sha_nuevo
+    archivo_estado.write_text(json.dumps(datos_estado), encoding="utf-8")
     informe = {"sha": sha_nuevo, "archivos": escritos}
     # El manifiesto puede pedir borrados y pasos por dispositivo; si falta,
     # la actualizacion queda valida solo con los archivos.

@@ -283,8 +283,9 @@ def ensure_listening(port: int = DEFAULT_PORT) -> dict[str, Any]:
 
 def autostart_command(port: int = DEFAULT_PORT) -> list[str]:
     """Commando que Windows ejecuta al iniciar la sesion, para que el observador arranque solo."""
+    import re
     entry = Path(__file__).resolve().parent.parent / "harvester.py"
-    python = sys.executable.replace("python.exe", "pythonw.exe")
+    python = re.sub(r"python\.exe$", "pythonw.exe", sys.executable, flags=re.IGNORECASE)
     if not Path(python).exists():
         python = sys.executable
     return [python, str(entry), "watch", "--port", str(port)]
@@ -491,7 +492,7 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
     ocupados = [p for p in PORT_POOL if port_is_listening(p)]
     ocupados_ps = ",".join(str(p) for p in ocupados)
     map_entries = "; ".join(
-        f"'{exe}'='--remote-debugging-port={p} --user-data-dir=\"{str(perfil).replace(chr(34), '')}\"'"
+        f"'{exe}'='--remote-debugging-port={p} --user-data-dir=\"{str(perfil).replace(chr(34), '').replace(chr(39), chr(39)*2)}\"'"
         for exe, (p, perfil) in asignaciones.items()
     )
     ps_script = (

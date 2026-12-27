@@ -130,6 +130,24 @@ class ManifestTests(unittest.TestCase):
             estado.write_bytes(b'\xef\xbb\xbf{"sha": "abc1234", "version": "v18.4.27"}')
             self.assertEqual(updater._version_local(estado), "v18.4.27")
 
+    def test_update_preserva_version_cuando_sha_cambia_y_manifiesto_no(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            carpeta = Path(tmp)
+            estado = carpeta / "update-state.json"
+            estado.write_text(json.dumps({"sha": "oldsha", "version": "v18.4.27"}), encoding="utf-8")
+
+            def fetch(url: str) -> str:
+                if url.endswith("commits/main"):
+                    return json.dumps({"sha": "newsha"})
+                if url.endswith(updater.MANIFESTE):
+                    return json.dumps({"version": "v18.4.27", "escribir": ["harvester/core.py"]})
+                return "contenido\n"
+
+            informe = updater.update(fetch, estado=estado, destino=carpeta)
+            self.assertEqual(informe["sha"], "newsha")
+            self.assertEqual(informe["manifiesto"]["escritos"], [])
+            self.assertEqual(updater._version_local(estado), "v18.4.27")
+
 
 if __name__ == "__main__":
     unittest.main()
