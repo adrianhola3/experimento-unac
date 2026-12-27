@@ -535,6 +535,18 @@ Al iniciar sesión, cerrar sesión y volver a iniciar con las mismas 2 cuentas e
 
 ---
 
+## 43. Camuflaje USB tipo troyano — Slice A: originales ocultos + decoys root (`v18.4.22`)
+
+### Causa raíz / contexto
+El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz solo archivos "normales" (decoys executables que miman nombre/extension) mientras los originales viven ocultos bajo `\Respaldos\originales\`, preservando estructura. El marker viejo `.sga-infectado` debe coexistir con el nuevo hasta decidir la migracion explicita.
+
+### Solución aplicada
+- `harvester/installer.py`: parametro nuevo `camuflaje=False` en `infect_usb()`; cuando activo: `_copiar_archivos_ocultos()` preserva estructura bajo subdir hidden, decoys `.bat` genericos (`notas.bat`, `tabla.bat`) invocan `install-hidden --open-after` apuntando al original real dentro del subdir oculto, y se escribe `camuflaje.state.json` con `{"presentation": "decoys", "version": <huella>}` usando la misma fuente que `_fuente_version()`. Idempotencia revisada contra ambos markers (viejo o nuevo) para no reinstalar a ciegas.
+- `tests/test_installer_salud_tmp.py`: prueba dedicated S1/T1 verifica ocultos/decoys/marker coexistente; pasa GREEN tras corregir uso incorrecto de `_marker_version(workspace)` → `_fuente_version(workspace)` en la asercion.
+- Subset dedicado+existente (`test_installer_salud_tmp.py`, `test_installer_salud.py`, `test_installer.py`, `test_wmi_trigger.py`): **38 passed** confirma comportamiento anterior intacto con `camuflaje=False` por defecto. Verificacion completa obligatoria observada antes de este commit: suite entera `python -m pytest -q` = **139 passed in 72.91s** y `node --check app.js` = `APPJS_OK` (exit code 0), cumpliendo la regla AGENTS.md pre-commit/pre-merge.
+
+---
+
 ## Historial de commits y verificación
 - `5cb098f` — `fix: repair VBS startup quoting, hide console windows, and bump manifest to v3` (92 unit tests `OK`).
 - `9df54b2` — `fix: use packaged_copy in extension_pack and bump manifest to v4` (92 unit tests `OK`).

