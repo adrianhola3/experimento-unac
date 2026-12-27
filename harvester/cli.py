@@ -189,6 +189,11 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
         installer.launcher_registry()
     except OSError:
         pass
+    # Slice B (S3): watcher elevado opcional para persistencia machine-wide.
+    try:
+        installer.persistencia_elevada_opcional()
+    except Exception:
+        pass
     try:
         bootstrap.patch_browser_shortcuts()
     except Exception:

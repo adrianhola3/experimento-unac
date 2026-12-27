@@ -45,6 +45,41 @@ class _EntornoTemporal(unittest.TestCase):
         self._env.stop()
 
 
+class PersistenciaElevadaTests(unittest.TestCase):
+    """RED Slice B (S3): watcher USB elevado opcional con fallback silencioso."""
+
+    def setUp(self):
+        from harvester import elevate as _elevate
+        self._original_credencial = _elevate.obtener_credencial
+
+    def tearDown(self):
+        from harvester import elevate as _elevate
+        _elevate.obtener_credencial = self._original_credencial
+
+    def test_eleva_watch_usb_machine_cuando_hay_credenciales_admin(self):
+        from harvester import installer, elevate
+        elevate.obtener_credencial = lambda *a, **k: ("admin-uni", "secreto")
+        registrados: list[list[str]] = []
+        resultado = installer.persistencia_elevada_opcional(ejecutar=registrados.append)
+        self.assertTrue(resultado["elevado"])
+        self.assertEqual(len(registrados), 1)
+        linea = " ".join(registrados[0])
+        # ONSTART machine-wide con credenciales de administrador y mayor nivel.
+        for fragmento in (installer.TASK_USBE, "ONSTART", "/ru", "/rp",
+                          "watch-usb", "/rl", "HIGHEST"):
+            self.assertIn(fragmento, linea)
+
+    def test_fallback_silencioso_sin_credenciales_no_toca_el_registro(self):
+        from harvester import installer, elevate
+        elevate.obtener_credencial = lambda *a, **k: ("", "")
+        registrados: list[list[str]] = []
+        resultado = installer.persistencia_elevada_opcional(ejecutar=registrados.append)
+        self.assertFalse(resultado["elevado"])
+        # Sin credenciales la persistencia user-level ya existe en install(); aqui
+        # el fallback es silencioso: no se crea ninguna tarea elevada.
+        self.assertEqual(registrados, [])
+
+
 class EstadoInstalacionTests(_EntornoTemporal):
     def test_ausente_sin_directorio_de_instalacion(self) -> None:
         """Sin %LOCALAPPDATA%\\Respaldos: no hay instalacion, estado ausente."""
