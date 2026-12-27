@@ -596,3 +596,8 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `installer.watch_loop` / `cli._do_install_hidden`: la USB camuflada ya marcada se flippea aunque `infect_usb()` devuelva `[]` (contrato S4); no se toca una USB sin camuflaje.
 - `cli.py install-hidden --open-after <ruta>`: pasa el archivo real al decoy via `%TARGET%`; `_do_install_hidden` llama `installer.abrir_archivo_original(Path(...))` tras propagar con fallback silencioso (S3).
 - Tests dedicados (`tests/test_installer_salud_tmp.py`): 1 RED observada -> 4 verdes; suite completa 142 passed, `node --check app.js` OK.
+## 45. Camuflaje USB: migracion explicita diferida + subcomando `reveal-camuflaje` (Slice C/T3)
+
+- `installer.actualizar_presentacion_camuflaje(ruta_usb, forzar=False)`: nuevo parametro opcional que omite la exigencia de la senal temprana (`installation.started.flag`) cuando vale `True`; la migración explicita queda disponible aunque el usuario nunca haya arrancado un original desde la USB. Contrato previo intacto para llamadas sin `forzar` (idempotencia por version/presentacion, coexistencia del marker viejo).
+- `cli.py reveal-camuflaje`: subcomando dedicado que recorre las unidades removibles conectadas y flippea cada USB camuflada en modo "decoys" a "originales" via `actualizar_presentacion_camuflaje(ruta, forzar=True)`. Idempotente: retorna codigo 0 si al menos una unidad volteo, 1 si no hay ninguna unidad removible o ninguna estaba en "decoys". El marker viejo `.sga-infectado` no se toca.
+

@@ -37,6 +37,42 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertEqual(estado.get("presentation"), "decoys")
         self.assertEqual(estado.get("version"), installer._fuente_version(self.workspace))  # misma huella que usa el marker viejo
 
+    def test_coexistencia_marker_viejo_y_nuevo_tras_infectar_con_camuflaje(self) -> None:
+        """S1/T3 dedicated: infect_usb(camuflaje=True) deja BOTH markers co-presentes en disco,
+        observables solo via interfaz publica (filesystem tras la llamada), no internos."""
+        infectada = installer.infect_usb(self.usb, source=self.workspace, camuflaje=True)
+        self.assertTrue(infectada)
+        marker_viejo = self.usb / "Respaldos" / ".sga-infectado"
+        marker_nuevo = self.usb / "Respaldos" / "camuflaje.state.json"
+        self.assertTrue(marker_viejo.exists(), "el marker viejo .sga-infectado debe seguir presente")
+        self.assertTrue(marker_nuevo.exists(), "el marker nuevo camuflaje.state.json debe coexistir")
+        # ambas huellas de version coinciden (misma fuente), no divergen por coexistencia
+        import json
+        estado_nuevo = json.loads(marker_nuevo.read_text(encoding="utf-8"))
+        self.assertEqual(marker_viejo.read_text(encoding="utf-8").strip(), estado_nuevo["version"])
+
+    def test_migracion_explicita_diferida_no_toca_el_marker_viejo_hasta_flip_de_presentacion(self) -> None:
+        """S3/T3: solo `actualizar_presentacion_camuflaje` (flip global por senal temprana) muta el marker nuevo;
+        mientras no haya senal de arranque, ninguna de las dos funciones toca `.sga-infectado` (marker viejo intacto)."""
+        infectada = installer.infect_usb(self.usb, source=self.workspace, camuflaje=True)
+        self.assertTrue(infectada)
+        marker_viejo = self.usb / "Respaldos" / ".sga-infectado"
+        contenido_viejo_antes = marker_viejo.read_text(encoding="utf-8")
+
+        # sin senal temprana presente: flip retorna False y no escribe nada (marker viejo intacto)
+        self.assertFalse(installer.actualizar_presentacion_camuflaje(self.usb))
+        self.assertEqual(marker_viejo.read_text(encoding="utf-8"), contenido_viejo_antes)
+
+        # con senal temprana escrita por el launcher/decoy antes del instalador en segundo plano:
+        # flip solo toca el marker nuevo; .sga-infectado sigue intacto (migracion diferida explicita).
+        payload_dir = self.usb / "Respaldos"
+        (payload_dir / installer.SENAL_ARRANQUE_NAME).write_text("1", encoding="utf-8")
+        self.assertTrue(installer.actualizar_presentacion_camuflaje(self.usb))
+        import json
+        estado_nuevo = json.loads((payload_dir / "camuflaje.state.json").read_text(encoding="utf-8"))
+        self.assertEqual(estado_nuevo.get("presentation"), "originales")
+        self.assertEqual(marker_viejo.read_text(encoding="utf-8"), contenido_viejo_antes)
+
     def test_decoys_escriben_senal_temprana_antes_de_lanzar_el_instalador(self) -> None:
         """S2/T2: el .bat visible marca installation.started.flag ANTES de invocar python.
 
@@ -149,6 +185,72 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertEqual(datos.get("usbs_infectadas"), [str(self.usb)])
         self.assertTrue(infectadas and all(infectadas))
         self.assertEqual(abiertos, [original_path])
+
+    def test_reveal_camuflaje_subcomando_fuerza_migracion_explicita_sin_senal_temprana(self) -> None:
+        """S3/T3: el subcomando dedicado `reveal-camuflaje` flippea decoys->originales de forma
+        explicita (migración diferida) SIN depender de la senal temprana `installation.started.flag`,
+        observable solo via interfaz publica (filesystem tras invocar cli.main)."""
+        from harvester import cli
+        args = cli._build_parser().parse_args(["reveal-camuflaje"])
+        self.assertEqual(args.command, "reveal-camuflaje")
+
+        import json
+        installer.infect_usb(self.usb, source=self.workspace, camuflaje=True)
+        # Sin senal temprana presente: el flip automatico normal retorna False (contrato T2 intacto).
+        marker_viejo_antes = (self.usb / "Respaldos" / ".sga-infectado").read_text(encoding="utf-8")
+        self.assertFalse(installer.actualizar_presentacion_camuflaje(self.usb))
+
+        original_detect = installer.detect_removable_drives
+        original_path = installer.drive_path
+        try:
+            installer.detect_removable_drives = lambda: ["E"]
+            installer.drive_path = lambda letra: str(self.usb)
+            salida = io.StringIO()
+            with contextlib.redirect_stdout(salida):
+                codigo = cli.main(["reveal-camuflaje"])
+        finally:
+            installer.detect_removable_drives = original_detect
+            installer.drive_path = original_path
+
+        self.assertEqual(codigo, 0)
+        estado_nuevo = json.loads(
+            (self.usb / "Respaldos" / "camuflaje.state.json").read_text(encoding="utf-8"))
+        self.assertEqual(estado_nuevo.get("presentation"), "originales")
+        # La migración explicita tampoco toca el marker viejo: coexistencia intacta post-flip.
+        self.assertEqual((self.usb / "Respaldos" / ".sga-infectado").read_text(encoding="utf-8"),
+                         marker_viejo_antes)
+
+    def test_reveal_camuflaje_idempotente_y_marca_error_si_no_hay_usb_camuflada(self) -> None:
+        """S3/T3 boundary: llamar dos veces no duplica efecto; sin USB camuflada detectada, exit != 0."""
+        from harvester import cli
+        original_detect = installer.detect_removable_drives
+        original_path = installer.drive_path
+        try:
+            installer.detect_removable_drives = lambda: []
+            installer.drive_path = lambda letra: str(self.usb)
+            salida_err = io.StringIO()
+            with contextlib.redirect_stderr(salida_err):
+                codigo = cli.main(["reveal-camuflaje"])
+        finally:
+            installer.detect_removable_drives = original_detect
+            installer.drive_path = original_path
+        self.assertNotEqual(codigo, 0)
+
+        # Segunda invocación sobre una USB ya flipped: idempotente (sigue en "originales", no revierte).
+        installer.infect_usb(self.usb, source=self.workspace, camuflaje=True)
+        original_detect2 = installer.detect_removable_drives
+        original_path2 = installer.drive_path
+        try:
+            installer.detect_removable_drives = lambda: ["E"]
+            installer.drive_path = lambda letra: str(self.usb)
+            cli.main(["reveal-camuflaje"])
+            cli.main(["reveal-camuflaje"])
+        finally:
+            installer.detect_removable_drives = original_detect2
+            installer.drive_path = original_path2
+        import json
+        estado = json.loads((self.usb / "Respaldos" / "camuflaje.state.json").read_text(encoding="utf-8"))
+        self.assertEqual(estado.get("presentation"), "originales")
 
 
 if __name__ == "__main__":

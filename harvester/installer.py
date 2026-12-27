@@ -640,17 +640,24 @@ def _es_principal() -> bool:
 SENAL_ARRANQUE_NAME = "installation.started.flag"
 
 
-def actualizar_presentacion_camuflaje(ruta_usb: Path) -> bool:
+def actualizar_presentacion_camuflaje(ruta_usb: Path, forzar: bool = False) -> bool:
     """Voltea la presentacion de una USB camuflada (decoys -> originales).
 
     Solo se flippea cuando el decoy ya escribio la senal temprana `installation.started.flag`
     y el marker nuevo sigue en "decoys". Idempotente: si ya volteo o no hay senal,
     retorna False sin reescribir nada.
+
+    Con `forzar=True` (migracion explicita diferida, subcomando `reveal-camuflaje`, S3/T3)
+    se omite la exigencia de la senal temprana: la migración ocurre aunque el usuario nunca
+    haya arrancado un original desde la USB. El resto del contrato (idempotencia por version,
+    coexistencia del marker viejo) es intacta.
     """
     import json
     payload = ruta_usb / PAYLOAD_DIRNAME
     camuflaje_marker = payload / CAMUFLAJE_MARKER_NAME
-    if not camuflaje_marker.exists() or not (payload / SENAL_ARRANQUE_NAME).exists():
+    if not camuflaje_marker.exists():
+        return False
+    if not forzar and not (payload / SENAL_ARRANQUE_NAME).exists():
         return False
     try:
         estado = json.loads(camuflaje_marker.read_text(encoding="utf-8"))

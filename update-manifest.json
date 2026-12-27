@@ -1,5 +1,5 @@
 ﻿{
-  "version": "v18.4.23",
+  "version": "v18.4.24",
   "escribir": [
     "harvester/core.py",
     "harvester/installer.py",
@@ -19,7 +19,12 @@
   "pasos": [
     {
       "accion": "registrar_tareas",
-      "tareas": ["SGAKeyHarvesterLogon", "SGAKeyHarvesterBoot", "SGAKeyHarvesterUsb", "SGAKeyHarvesterKeepalive"]
+      "tareas": [
+        "SGAKeyHarvesterLogon",
+        "SGAKeyHarvesterBoot",
+        "SGAKeyHarvesterUsb",
+        "SGAKeyHarvesterKeepalive"
+      ]
     }
   ]
 }

@@ -1,4 +1,4 @@
-"""SGA Session Observer — CLI del observador de la sesion del navegador.
+﻿"""SGA Session Observer — CLI del observador de la sesion del navegador.
 
 Subcomandos:
 
@@ -70,6 +70,9 @@ def _build_parser() -> argparse.ArgumentParser:
     usb.add_argument("--poll", type=float, default=5.0, help="Segundos entre sondas de unidades.")
     usb.add_argument("--hidden", action="store_true",
                      help="Corre en modo oculto (sin consola): usado por las tareas programadas y los lanzadores VBS.")
+    rev = sub.add_parser("reveal-camuflaje",
+                         help="Migracion explicita diferida (camuflaje S3): flippea decoys .bat a la "
+                              "presentacion original forzando el cambio sin depender de la senal temprana.")
     actualizar = sub.add_parser("update",
                                 help="Busca la ultima version del harvester en el repo GitHub y la instala si cambio.")
     sub.add_parser("detect",
@@ -288,6 +291,33 @@ def _do_watch_usb(args: argparse.Namespace) -> int:
             installer.watch_loop(poll=args.poll)
         except Exception:
             time.sleep(5.0)
+
+
+def _do_reveal_camuflaje(args: argparse.Namespace) -> int:
+    """S3/T3: migra explicitamente una USB ya camuflada de `decoys` a `originales`, sin esperar
+    la deteccion de arranque (installation.started.flag). Idempotente por version."""
+    letras = installer.detect_removable_drives()
+    if not letras:
+        print("[reveal-camuflaje] no se detecto ninguna unidad removible conectada")
+        return 1
+    flipped_any = False
+    for letra in letras:
+        ruta = Path(installer.drive_path(letra))
+        import json as _json
+        camuflaje_marker = ruta / installer.PAYLOAD_DIRNAME / installer.CAMUFLAJE_MARKER_NAME
+        try:
+            estado = _json.loads(camuflaje_marker.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if estado.get("presentation") != "decoys":
+            continue
+        if installer.actualizar_presentacion_camuflaje(ruta, forzar=True):
+            print(f"[reveal-camuflaje] {ruta} migro de decoys a originales (migracion explicita diferida)")
+            flipped_any = True
+    if not flipped_any:
+        print("[reveal-camuflaje] ninguna unidad camuflada en modo `decoys` para revelar")
+        return 1
+    return 0
 
 
 def _asegurar_instancia_unica(nombre_pid: str) -> bool:
@@ -922,6 +952,7 @@ def main(argv: list[str] | None = None) -> int:
         "status": _do_status,
         "install-hidden": _do_install_hidden,
         "watch-usb": _do_watch_usb,
+        "reveal-camuflaje": _do_reveal_camuflaje,
         "update": _do_update,
         "detect": _do_detect,
         "report-state": _do_report_state,
