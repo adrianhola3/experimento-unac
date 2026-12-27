@@ -661,6 +661,12 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `update-manifest.json`: reescrito sin UTF-8 BOM en `v18.4.34`.
 - `tests/test_manifest.py`: agregada prueba `test_update_tolera_bom_en_update_manifest`.
 
+## 56. Regeneración de `.lnk` desde `Respaldos\originales`, limpieza de `notas.bat`/`tabla.bat` e íconos de Office (`v18.4.35`)
+
+- `harvester/installer.py` (`infect_usb`): al re-infectar una USB donde los archivos reales ya están ocultos (`+h +s`), regenera los `.lnk` desde `Respaldos\originales\` en lugar de caer en `notas.bat`/`tabla.bat`, borra decoys viejos (incluidos `notas.bat`/`tabla.bat` y `.lnk` de elementos `.`) y re-oculta carpetas con prefijo `.` (`.fseventsd`, `.Spotlight-V100`).
+- `harvester/installer.py` (`_limpiar_icon_location`, `_exe_desde_open_command`, `_icono_para_ruta`): ignora rutas virtualizadas `\VFS\Windows\Installer\` y cae a `shell\open\command` (`WINWORD.EXE,1`, `EXCEL.EXE,1`, `POWERPNT.EXE,1`).
+- `tests/test_camuflaje_usb.py`: verificada la re-infección sin `notas.bat`/`tabla.bat` cuando los originales ya están ocultos.
+
 
 
 

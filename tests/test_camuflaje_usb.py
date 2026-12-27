@@ -275,6 +275,12 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertTrue((self.usb / "Respaldos" / "decoy-launch.vbs").exists())
         # Idempotencia: segunda llamada con misma fuente no reinstala.
         self.assertEqual(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True), [])
+        # Re-infeccion por nueva version cuando los originales ya estan ocultos en raiz:
+        # debe regenerar .lnk desde Respaldos/originales y NO crear notas.bat/tabla.bat.
+        self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, version="v-nueva", camuflaje=True))
+        self.assertFalse((self.usb / "notas.bat").exists())
+        self.assertFalse((self.usb / "tabla.bat").exists())
+        self.assertTrue((self.usb / "Informe.pdf.lnk").exists())
         # Al migrar a originales, los decoys .lnk se eliminan.
         self.assertTrue(installer.actualizar_presentacion_camuflaje(self.usb, forzar=True))
         self.assertFalse((self.usb / "Informe.pdf.lnk").exists())
