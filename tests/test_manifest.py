@@ -124,6 +124,12 @@ class ManifestTests(unittest.TestCase):
             self.assertEqual(informe["pasos"], 0)
             self.assertEqual(updater._version_local(estado), "v18.4.26")
 
+    def test_lee_update_state_con_utf8_bom(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            estado = Path(tmp) / "update-state.json"
+            estado.write_bytes(b'\xef\xbb\xbf{"sha": "abc1234", "version": "v18.4.27"}')
+            self.assertEqual(updater._version_local(estado), "v18.4.27")
+
 
 if __name__ == "__main__":
     unittest.main()

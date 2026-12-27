@@ -201,6 +201,13 @@ class RepararDestinoTests(_EntornoTemporal):
         bat = installer._contenido_decoy_bat("originales/harvester.py")
         self.assertIn("installation.started.flag\" echo 1\r\nset \"PY=", bat)
 
+    def test_cli_repair_invoca_reparar_destino(self) -> None:
+        from harvester import cli
+        with mock.patch.object(installer, "reparar_destino", return_value={"estado": "sano", "version": "v1"}) as rep:
+            codigo = cli.main(["repair"])
+        self.assertEqual(codigo, 0)
+        rep.assert_called_once()
+
 
 class ResilienciaEscrituraUSBTests(unittest.TestCase):
     """S2: resiliencia de escritura en la USB (+h+s / lock transitorio) con reintento."""

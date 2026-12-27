@@ -99,7 +99,7 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
     sha_actual = ""
     if archivo_estado.exists():
         try:
-            sha_actual = str(json.loads(archivo_estado.read_text(encoding="utf-8")).get("sha") or "")
+            sha_actual = str(json.loads(archivo_estado.read_text(encoding="utf-8-sig")).get("sha") or "")
         except (json.JSONDecodeError, OSError):
             sha_actual = ""
     if obtener is not None:
@@ -156,7 +156,7 @@ def _version_local(archivo_estado: Path) -> str:
     if not archivo_estado.exists():
         return ""
     try:
-        return str(json.loads(archivo_estado.read_text(encoding="utf-8")).get("version") or "")
+        return str(json.loads(archivo_estado.read_text(encoding="utf-8-sig")).get("version") or "")
     except (json.JSONDecodeError, OSError):
         return ""
 
@@ -209,7 +209,7 @@ def aplicar_manifeste(manifeste: dict[str, object], carpeta: Path,
         datos = {}
         if archivo_estado.exists():
             try:
-                datos = json.loads(archivo_estado.read_text(encoding="utf-8"))
+                datos = json.loads(archivo_estado.read_text(encoding="utf-8-sig"))
             except (json.JSONDecodeError, OSError):
                 datos = {}
         datos["version"] = version
@@ -233,7 +233,7 @@ def status() -> dict[str, object]:
     sha_local = ""
     if archivo_estado.exists():
         try:
-            sha_local = str(json.loads(archivo_estado.read_text(encoding="utf-8")).get("sha") or "")
+            sha_local = str(json.loads(archivo_estado.read_text(encoding="utf-8-sig")).get("sha") or "")
         except (json.JSONDecodeError, OSError):
             sha_local = ""
     version_local = _version_local(archivo_estado)

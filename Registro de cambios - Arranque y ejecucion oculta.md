@@ -613,5 +613,13 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/updater.py` (`aplicar_manifeste`): ahora escribe `"version"` en `update-state.json` antes de ejecutar `"pasos"` y aísla cada paso en `try/except Exception` para que una falla en `registrar_tareas` no impida registrar la versión legible (evitando que el tablero web caiga al fallback del SHA corto).
 - `tests/test_manifest.py`: agregada prueba que verifica el guardado de `"version"` ante un fallo en `ejecutar`.
 
+## 48. Conexión de `repair`, decoys sobre archivos reales de USB y tolerancia UTF-8 BOM (`v18.4.27`)
+
+- `harvester/cli.py`: agregado el subcomando `repair` (`_do_repair`), la opción `--camuflaje` en `watch-usb`, y la llamada automática a `installer.reparar_destino()` al arrancar `_do_watch_usb()`.
+- `harvester/installer.py`: `infect_usb(..., camuflaje=True)` detecta archivos reales en la raíz de la USB (`_archivos_reales_usb`), los respalda en `Respaldos\originales\` y genera decoys `<nombre>.bat` apuntando a ellos (manteniendo `DECOYS_BASE` como fallback); `actualizar_presentacion_camuflaje()` limpia también los decoys registrados al migrar a `"originales"`; `watch_loop()` acepta `camuflaje: bool = False`.
+- `harvester/updater.py`: lectura de `update-state.json` con `encoding="utf-8-sig"` para tolerar archivos con BOM.
+- Tests añadidos en `tests/test_camuflaje_usb.py`, `tests/test_installer_salud.py` y `tests/test_manifest.py`.
+
+
 
 
