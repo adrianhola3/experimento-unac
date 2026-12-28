@@ -672,6 +672,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`watch_loop`): al detectar actualización (`resultado.get("archivos")`) en modo daemon (`max_rounds is None`), retorna inmediatamente tras lanzar `keepalive` para no ejecutar una ronda más con el código viejo en memoria estampando el hash nuevo.
 - `harvester/installer.py` (`_copiar_archivos_ocultos`, `infect_usb`): copia solo `harvester.py`, `harvester/` y `extension/` (excluyendo `*.pid`, `update-state.json`, `admin-cred.json`, etc.) e ignora artefactos de runtime previos dentro de `Respaldos\originales\`.
 
+## 58. Ícono nativo de `.txt` en Windows 11 (sin rutas `WindowsApps`) (`v18.4.37`)
+
+- `harvester/installer.py` (`_exe_desde_open_command`, `_icono_para_ruta`): ignora ejecutables bajo `\WindowsApps\` (Notepad MSIX cuyo índice `,1` mostraba un ícono genérico de ventana), usa `%SystemRoot%\System32\imageres.dll,97` para `.txt`/`.log`/`.csv`/`.md`, y usa índice `,0` en `shell\open\command` (`WINWORD.EXE,0`, `EXCEL.EXE,0`, etc.) para mostrar el ícono oficial de Word/Office.
+
 
 
 

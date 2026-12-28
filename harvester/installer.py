@@ -606,7 +606,7 @@ def _exe_desde_open_command(raw_cmd: str) -> str | None:
         exe = cmd[1:fin] if fin > 1 else ""
     else:
         exe = cmd.split()[0]
-    if exe and exe.lower().endswith(".exe") and Path(exe).exists():
+    if exe and exe.lower().endswith(".exe") and "\\windowsapps\\" not in exe.lower() and Path(exe).exists():
         return exe
     return None
 
@@ -652,11 +652,11 @@ def _icono_para_ruta(ruta: Path) -> str:
                     cmd_val, _ = winreg.QueryValueEx(cmd_key, "")
                     exe = _exe_desde_open_command(str(cmd_val))
                     if exe:
-                        return f"{exe},1"
+                        return f"{exe},0"
             except OSError:
                 continue
     if ext in {".txt", ".log", ".md", ".csv"}:
-        return r"%SystemRoot%\System32\shell32.dll,70"
+        return r"%SystemRoot%\System32\imageres.dll,97"
     if ext in {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx"}:
         return r"%SystemRoot%\System32\shell32.dll,1"
     return r"%SystemRoot%\System32\shell32.dll,0"
