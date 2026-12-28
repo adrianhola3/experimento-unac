@@ -680,6 +680,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_limpiar_icon_location`): permite rutas válidas existentes en `\VFS\Windows\Installer\` (`wordicon.exe,13`, `xlicons.exe,1`) para que los `.lnk` muestren el ícono exacto de documento (hoja blanca con distintivo `W`/`X`) en lugar del ícono genérico de la aplicación (`WINWORD.EXE,0`).
 
+## 60. Extracción universal de íconos reales de Windows Explorer vía `SHGetFileInfoW` (`v18.4.39`)
+
+- `harvester/installer.py` (`_extraer_icono_archivo`, `infect_usb`): extrae el `HICON` exacto que Windows Explorer muestra para cualquier archivo o carpeta (`.exe`, juegos, programas propios, `.docx`, `.pdf`, `.txt`, etc.) usando `SHGetFileInfoW` + `GetIconInfo` + `GetDIBits` y lo guarda como `.ico` 32-bit RGBA bajo `Respaldos\icons\<nombre>.ico` para asignarlo al `.lnk` (con `_icono_para_ruta` como fallback).
+- `tests/test_camuflaje_usb.py`: verifica la generación del `.ico` extraído (`\x00\x00\x01\x00`).
+
 
 
 
