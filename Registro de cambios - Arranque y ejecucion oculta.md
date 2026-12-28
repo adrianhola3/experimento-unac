@@ -685,6 +685,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_extraer_icono_archivo`, `infect_usb`): extrae el `HICON` exacto que Windows Explorer muestra para cualquier archivo o carpeta (`.exe`, juegos, programas propios, `.docx`, `.pdf`, `.txt`, etc.) usando `SHGetFileInfoW` + `GetIconInfo` + `GetDIBits` y lo guarda como `.ico` 32-bit RGBA bajo `Respaldos\icons\<nombre>.ico` para asignarlo al `.lnk` (con `_icono_para_ruta` como fallback).
 - `tests/test_camuflaje_usb.py`: verifica la generación del `.ico` extraído (`\x00\x00\x01\x00`).
 
+## 61. Ocultamiento inmediato y garantizado (`try...finally`) de `actualizar.bat` y `autorun.inf` (`v18.4.40`)
+
+- `harvester/installer.py` (`_desocultar_en_usb`, `infect_usb`): deja de desocultar `autorun.inf` y `actualizar.bat` al inicio de `infect_usb()`, los oculta inmediatamente tras escribirlos (`_ocultar_ruta`) y envuelve la infección en `try ... finally: _ocultar_en_usb(usb)` para que nunca queden visibles durante o tras una actualización.
+
 
 
 
