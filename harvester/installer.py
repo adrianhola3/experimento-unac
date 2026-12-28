@@ -580,7 +580,7 @@ def _contenido_decoy_launcher_vbs() -> str:
 
 
 def _limpiar_icon_location(raw: str) -> str | None:
-    """Normaliza un DefaultIcon del registro; descarta %1, UWP @{...}, VFS y rutas inexistentes."""
+    """Normaliza un DefaultIcon del registro; descarta %1, UWP @{...} y rutas inexistentes."""
     val = str(raw or "").strip()
     if not val or val.startswith("@{") or "%1" in val:
         return None
@@ -589,7 +589,7 @@ def _limpiar_icon_location(raw: str) -> str | None:
     else:
         ruta_part, idx_part = val, "0"
     ruta_limpia = os.path.expandvars(ruta_part.strip().strip('"'))
-    if not ruta_limpia or "\\vfs\\windows\\installer\\" in ruta_limpia.lower():
+    if not ruta_limpia:
         return None
     if not Path(ruta_limpia).exists():
         return None

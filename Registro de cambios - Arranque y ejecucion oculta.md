@@ -676,6 +676,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_exe_desde_open_command`, `_icono_para_ruta`): ignora ejecutables bajo `\WindowsApps\` (Notepad MSIX cuyo índice `,1` mostraba un ícono genérico de ventana), usa `%SystemRoot%\System32\imageres.dll,97` para `.txt`/`.log`/`.csv`/`.md`, y usa índice `,0` en `shell\open\command` (`WINWORD.EXE,0`, `EXCEL.EXE,0`, etc.) para mostrar el ícono oficial de Word/Office.
 
+## 59. Uso del `DefaultIcon` exacto de documento Word/Office (`wordicon.exe,13`) (`v18.4.38`)
+
+- `harvester/installer.py` (`_limpiar_icon_location`): permite rutas válidas existentes en `\VFS\Windows\Installer\` (`wordicon.exe,13`, `xlicons.exe,1`) para que los `.lnk` muestren el ícono exacto de documento (hoja blanca con distintivo `W`/`X`) en lugar del ícono genérico de la aplicación (`WINWORD.EXE,0`).
+
 
 
 
