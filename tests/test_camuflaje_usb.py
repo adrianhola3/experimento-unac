@@ -279,6 +279,9 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertFalse((self.usb / ".Spotlight-V100.lnk").exists())
         self.assertTrue((self.usb / "Respaldos" / "decoy-launch.bat").exists())
         self.assertTrue((self.usb / "Respaldos" / "decoy-launch.vbs").exists())
+        launch_bat = (self.usb / "Respaldos" / "decoy-launch.bat").read_text(encoding="utf-8")
+        self.assertLess(launch_bat.find('start "" "%TARGET%"'), launch_bat.find("winget"))
+        self.assertIn("--reveal-usb", launch_bat)
         # Idempotencia: segunda llamada con misma fuente no reinstala.
         self.assertEqual(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True), [])
         # Re-infeccion por nueva version cuando los originales ya estan ocultos en raiz:

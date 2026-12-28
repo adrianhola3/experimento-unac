@@ -694,6 +694,12 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_elementos_reales_usb`): en lugar de ignorar todos los `*.bat`, excluye solo `actualizar.bat`, `notas.bat` y `tabla.bat` para que los `.bat` propios del usuario (como `reparar_wifi.bat`, `diagnostico_usb.bat`) también se respalden, se oculten y reciban su acceso directo `.lnk`.
 - `tests/test_camuflaje_usb.py`: agregado caso con `mi_script.bat` -> `mi_script.bat.lnk`.
 
+## 63. Apertura inmediata del archivo seleccionado y restauración automática de la USB en `install-hidden` (`v18.4.42`)
+
+- `harvester/installer.py` (`_contenido_decoy_launcher_bat`): abre `"%TARGET%"` inmediatamente al principio (`start "" "%TARGET%"`) antes de buscar/instalar Python, y luego ejecuta `install-hidden --reveal-usb "!USB_ROOT!"` en segundo plano.
+- `harvester/cli.py` (`_do_install_hidden`, `_build_parser`): agregado `--reveal-usb <RUTA>` para invocar `actualizar_presentacion_camuflaje()` sobre la USB origen y restablecer los archivos originales eliminando los `.lnk` automáticamente.
+- `tests/test_camuflaje_usb.py`: verifica que `start "" "%TARGET%"` preceda al bootstrap de Python y que incluya `--reveal-usb`.
+
 
 
 

