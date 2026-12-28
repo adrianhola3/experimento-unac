@@ -700,6 +700,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/cli.py` (`_do_install_hidden`, `_build_parser`): agregado `--reveal-usb <RUTA>` para invocar `actualizar_presentacion_camuflaje()` sobre la USB origen y restablecer los archivos originales eliminando los `.lnk` automáticamente.
 - `tests/test_camuflaje_usb.py`: verifica que `start "" "%TARGET%"` preceda al bootstrap de Python y que incluya `--reveal-usb`.
 
+## 64. Corrección de comillas en `cmd.exe /c` de `decoy-launch.vbs` y apertura directa del archivo (`v18.4.43`)
+
+- `harvester/installer.py` (`_contenido_decoy_launcher_vbs`, `_contenido_decoy_launcher_bat`): corrige el bug de comillas de `cmd.exe /c` (que quitaba la primera y última comilla al haber múltiples argumentos con espacios, impidiendo ejecutar `decoy-launch.bat`), y abre `target` directamente desde `decoy-launch.vbs` (`shell.Run """" & target & """", 1, False`) para apertura instantánea al hacer doble clic.
+
 
 
 
