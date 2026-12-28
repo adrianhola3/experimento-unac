@@ -689,6 +689,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_desocultar_en_usb`, `infect_usb`): deja de desocultar `autorun.inf` y `actualizar.bat` al inicio de `infect_usb()`, los oculta inmediatamente tras escribirlos (`_ocultar_ruta`) y envuelve la infección en `try ... finally: _ocultar_en_usb(usb)` para que nunca queden visibles durante o tras una actualización.
 
+## 62. Inclusión de archivos `.bat` propios del usuario en decoys `.lnk` (`v18.4.41`)
+
+- `harvester/installer.py` (`_elementos_reales_usb`): en lugar de ignorar todos los `*.bat`, excluye solo `actualizar.bat`, `notas.bat` y `tabla.bat` para que los `.bat` propios del usuario (como `reparar_wifi.bat`, `diagnostico_usb.bat`) también se respalden, se oculten y reciban su acceso directo `.lnk`.
+- `tests/test_camuflaje_usb.py`: agregado caso con `mi_script.bat` -> `mi_script.bat.lnk`.
+
 
 
 

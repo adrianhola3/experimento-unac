@@ -827,11 +827,12 @@ def _elementos_reales_usb(usb: Path) -> list[Path]:
         PAYLOAD_DIRNAME.lower(),
         "system volume information",
         "$recycle.bin",
+        *(f"{n}.bat" for n, _ in DECOYS_BASE),
     }
     reales: list[Path] = []
     for item in usb.iterdir():
         nombre_low = item.name.lower()
-        if nombre_low in ignorados or nombre_low.endswith((".bat", ".lnk")):
+        if nombre_low in ignorados or nombre_low.endswith(".lnk"):
             continue
         if _es_oculto_o_sistema(item):
             continue

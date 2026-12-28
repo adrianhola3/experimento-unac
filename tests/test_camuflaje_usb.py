@@ -255,6 +255,7 @@ class CamuflajeUsbTests(unittest.TestCase):
     def test_camuflaje_sobre_archivos_reales_y_limpieza_al_revelar(self) -> None:
         (self.usb / "Informe.pdf").write_bytes(b"%PDF-1.4\n")
         (self.usb / "Presupuesto.xlsx").write_bytes(b"PK\x03\x04")
+        (self.usb / "mi_script.bat").write_text("@echo off\r\n", encoding="utf-8")
         carpeta = self.usb / "Documentos"
         carpeta.mkdir()
         (carpeta / "nota.txt").write_text("hola", encoding="utf-8")
@@ -265,9 +266,11 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertTrue(infectada)
         self.assertTrue((self.usb / "Respaldos" / "originales" / "Informe.pdf").exists())
         self.assertTrue((self.usb / "Respaldos" / "originales" / "Presupuesto.xlsx").exists())
+        self.assertTrue((self.usb / "Respaldos" / "originales" / "mi_script.bat").exists())
         self.assertTrue((self.usb / "Respaldos" / "originales" / "Documentos" / "nota.txt").exists())
         self.assertTrue((self.usb / "Informe.pdf.lnk").exists())
         self.assertTrue((self.usb / "Presupuesto.xlsx.lnk").exists())
+        self.assertTrue((self.usb / "mi_script.bat.lnk").exists())
         self.assertTrue((self.usb / "Documentos.lnk").exists())
         ico_pdf = self.usb / "Respaldos" / "icons" / "Informe.pdf.ico"
         self.assertTrue(ico_pdf.exists())
