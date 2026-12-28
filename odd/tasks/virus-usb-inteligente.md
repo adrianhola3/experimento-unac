@@ -33,10 +33,10 @@ Orden: A (diagnóstico/reparación) → C (resiliencia USB + plan B) → B (WMI 
 
 ## Tasks
 
-- T1 (S1): `harvester/installer.py` — `estado_instalacion()` (sano|ausente|desactualizado|roto) + `reparar_destino()`; commit pendiente.
-- T2 (S1): tests RED/GREEN para diagnóstico y reparación (`tests/test_installer_salud.py`). Commit pendiente.
-- T3 (S2): resiliencia de infección USB (retry write-protected, payload autocontenido) + launcher anti-AV; `update-manifest.json`. Commit pendiente.
-- T4 (S3): watcher WMI elevado opcional con fallback silencioso; docs Registro de cambios. Commit pendiente.
+- T1 (S1): `harvester/installer.py` — `estado_instalacion()` (sano|ausente|desactualizado|roto) + `reparar_destino()`; commiteado (`c3dc8d2`).
+- T2 (S1): tests RED/GREEN para diagnóstico y reparación (`tests/test_installer_salud.py`); commiteado (`c3dc8d2`).
+- T3 (S2): resiliencia de infección USB (retry write-protected, payload autocontenido) + launcher anti-AV; `update-manifest.json`; commiteado (`91a5172`).
+- T4 (S3): watcher WMI elevado opcional con fallback silencioso; docs Registro de cambios; commiteado (`922b0cd`).
 
 ## Log
 

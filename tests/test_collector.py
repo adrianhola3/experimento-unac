@@ -92,18 +92,22 @@ class FormaDePayloadTests(unittest.TestCase):
         import threading
 
         srv = collector.servir(0, guardar=lambda d: {"id": 1})
-        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
         t.start()
+        conn: http.client.HTTPConnection | None = None
         try:
-            conn = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
-            conn.request("POST", collector.RUTA, body=b"{}", headers={"Content-Length": "abc"})
+            conn = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=15)
+            # Sin body para evitar carrera con el cierre inmediato del socket al responder 400.
+            conn.request("POST", collector.RUTA, headers={"Content-Length": "abc"})
             resp = conn.getresponse()
+            resp.read()
             self.assertEqual(resp.status, 400)
-            conn.close()
         finally:
+            if conn is not None:
+                conn.close()
             srv.shutdown()
             srv.server_close()
-            t.join(timeout=1.0)
+            t.join(timeout=5.0)
 
     def test_dedup_rechaza_lectura_identica_reciente(self) -> None:
         import tempfile
