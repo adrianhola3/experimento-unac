@@ -765,6 +765,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/updater.py` (`update`, `aplicar_manifeste`): descarga en paralelo con `ThreadPoolExecutor(max_workers=8)` y evita re-descargar en `aplicar_manifeste()` los archivos que `update()` ya bajó en el mismo `ref` (`ya_escritos`).
 - `harvester/installer.py` (`UPDATE_INTERVAL`): reduce el intervalo de chequeo de actualizaciones en `watch_loop` de `15.0` s a `5.0` s.
 
+## 79. Exclusión de rutas MSI `{GUID}` en `DefaultIcon` para portabilidad entre PCs (`v18.4.58`)
+
+- `harvester/installer.py` (`_limpiar_icon_location`): descarta rutas bajo `\Windows\Installer\` (que contienen `{GUID}` específicos de cada equipo/instalación, como `_PDFFile.ico` de Acrobat), haciendo que `_icono_para_ruta` resuelva al ejecutable estándar sin GUID desde `shell\open\command` (`Acrobat.exe,0`, `WINWORD.EXE,0`, `EXCEL.EXE,0`, `POWERPNT.EXE,0`).
+
 
 
 
