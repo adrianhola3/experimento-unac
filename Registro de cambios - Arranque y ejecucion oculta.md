@@ -748,6 +748,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`infect_usb`): restaura `_orden_explorer_usb(usb)` consultando `Shell.Application` por la ruta real de la USB, guarda `"sort"` en `camuflaje.state.json` para no perder el orden al re-infectar con Explorer cerrado, y usa `("System.DateModified", True)` como respaldo.
 - `harvester/installer.py` (`_hay_archivo_usb_abierto`, `_sincronizar_presentacion_dinamica`): compara prefijos de hasta 20 caracteres del nombre (para visores que truncan títulos largos) y cierra las ventanas de Explorer tanto si están minimizadas (`IsIconic`) como si quedaron en segundo plano (`hwnd != GetForegroundWindow()`) al cerrarse el archivo de la USB.
 
+## 75. Cierre del Explorador al cerrar archivo aunque Windows enfoque Explorer automáticamente (`v18.4.54`)
+
+- `harvester/installer.py` (`_sincronizar_presentacion_dinamica`): registra `explorer_fondo` mientras el archivo de la USB está abierto, de modo que al cerrar el PDF/Word (cuando Windows devuelve el foco a Explorer) igualmente cierre la ventana de Explorer y restaure los `.lnk`.
+
 
 
 

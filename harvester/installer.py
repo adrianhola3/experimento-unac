@@ -1433,7 +1433,7 @@ def _sincronizar_presentacion_dinamica(ruta_usb: Path, estado_dinamico: dict[str
     decoys = list(estado.get("decoys") or [])
     nombres_orig = [d[:-4] for d in decoys if d.lower().endswith(".lnk")]
     key = str(ruta_usb)
-    st_usb = estado_dinamico.setdefault(key, {"archivo_abierto": False})
+    st_usb = estado_dinamico.setdefault(key, {"archivo_abierto": False, "explorer_fondo": False})
     ventanas = _explorer_usb_windows(ruta_usb)
     if ventanas:
         fg_hwnd = 0
@@ -1444,18 +1444,25 @@ def _sincronizar_presentacion_dinamica(ruta_usb: Path, estado_dinamico: dict[str
                 fg_hwnd = int(ctypes.windll.user32.GetForegroundWindow())
         except Exception:
             fg_hwnd = 0
-        en_fondo_o_min = all(min_flag or (fg_hwnd and hwnd != fg_hwnd) for hwnd, min_flag in ventanas)
         abierto = _hay_archivo_usb_abierto(nombres_orig)
-        if en_fondo_o_min and st_usb.get("archivo_abierto") and not abierto:
+        if st_usb.get("archivo_abierto") and not abierto and st_usb.get("explorer_fondo"):
             for hwnd, _ in ventanas:
                 _cerrar_ventana_hwnd(hwnd)
             st_usb["archivo_abierto"] = False
+            st_usb["explorer_fondo"] = False
             _mostrar_decoys_rapido(ruta_usb)
             return
         st_usb["archivo_abierto"] = abierto
+        if abierto:
+            st_usb["explorer_fondo"] = all(
+                min_flag or (fg_hwnd and hwnd != fg_hwnd) for hwnd, min_flag in ventanas
+            )
+        else:
+            st_usb["explorer_fondo"] = False
         _mostrar_originales_rapido(ruta_usb)
     else:
         st_usb["archivo_abierto"] = False
+        st_usb["explorer_fondo"] = False
         _mostrar_decoys_rapido(ruta_usb)
 
 
