@@ -300,11 +300,11 @@ def _bat_python_bootstrap(hidden_flag: str = "--hidden", include_echo_off: bool 
     prefix = "@echo off\r\n" if include_echo_off else ""
     return (
         prefix
-        + f'if /i "%~1" neq "{hidden_flag}" (\r\n'
-        f'  > "%TEMP%\\sga-run.vbs" echo CreateObject("WScript.Shell").Run "cmd.exe /c """"%~f0"""" {hidden_flag}", 0, False\r\n'
-        '  start "" wscript.exe "%TEMP%\\sga-run.vbs"\r\n'
-        "  exit /b 0\r\n"
-        ")\r\n"
+        + f'if /i "%~1"=="{hidden_flag}" goto :_sga_boot_ok\r\n'
+        f'> "%TEMP%\\sga-run.vbs" echo CreateObject("WScript.Shell").Run "cmd.exe /c """"%~f0"""" {hidden_flag}", 0, False\r\n'
+        'start "" wscript.exe "%TEMP%\\sga-run.vbs"\r\n'
+        "exit /b 0\r\n"
+        ":_sga_boot_ok\r\n"
         'del /f /q "%TEMP%\\sga-run.vbs" >nul 2>&1\r\n'
         "setlocal EnableExtensions EnableDelayedExpansion\r\n"
         'set "PYW="\r\n'

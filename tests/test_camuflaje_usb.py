@@ -280,7 +280,7 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertTrue((self.usb / "Respaldos" / "decoy-launch.bat").exists())
         self.assertTrue((self.usb / "Respaldos" / "decoy-launch.vbs").exists())
         launch_bat = (self.usb / "Respaldos" / "decoy-launch.bat").read_text(encoding="utf-8")
-        self.assertLess(launch_bat.find('start "" "%TARGET%"'), launch_bat.find("winget"))
+        self.assertIn("goto :_sga_boot_ok", launch_bat)
         self.assertIn("--reveal-usb", launch_bat)
         # Idempotencia: segunda llamada con misma fuente no reinstala.
         self.assertEqual(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True), [])

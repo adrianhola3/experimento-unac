@@ -794,6 +794,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_bat_python_bootstrap`, `_contenido_decoy_launcher_bat`): agrega detección mediante `py -3` antes de intentar descargar Python 3.13 y registra el resultado del lanzamiento en `%TEMP%\sga-decoy.log` para diagnosticar fallos en equipos destino.
 
+## 85. Corrección de error de sintaxis `cmd.exe` por paréntesis en `CreateObject(...)` (`v18.4.64`)
+
+- `harvester/installer.py` (`_bat_python_bootstrap`): reemplaza el bloque `if (...)` que contenía `echo CreateObject("WScript.Shell").Run ...` (cuyo `)` cerraba prematuramente el `if` en `cmd.exe` provocando `No se esperaba .Run en este momento`) por `if ... goto :_sga_boot_ok`.
+
 
 
 
