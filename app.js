@@ -218,6 +218,7 @@ const state = {
   deviceFilter: "all",
   activeZone: "casa",
   activeFloor: null,
+  lastRenderedFloor: null,
   selectedDeviceId: null,
   hideAllClaves: loadJsonStorage(STORAGE_KEYS.hideAllClaves, false) === true,
   claveOverrides: new Map(),
@@ -1191,6 +1192,8 @@ function renderGraphicalMap(grouped) {
   // Ambientes del piso elegido en FIIS (vista panorámica en fila de izquierda a derecha)
   if (elements.fiisFloorplan && state.activeFloor) {
     const floorData = FIIS_FLOORS[state.activeFloor] || FIIS_FLOORS[1];
+    const shouldAnimateRooms = state.lastRenderedFloor !== state.activeFloor;
+    state.lastRenderedFloor = state.activeFloor;
     elements.fiisFloorplan.replaceChildren();
 
     const rowWrap = document.createElement("div");
@@ -1203,6 +1206,7 @@ function renderGraphicalMap(grouped) {
       card.style.setProperty("--item-index", String(idx));
       card.className = [
         "panoramic-room",
+        shouldAnimateRooms ? "panoramic-room--animate" : "",
         roomDevices.length > 0 ? "blueprint-room--occupied" : "",
       ]
         .filter(Boolean)

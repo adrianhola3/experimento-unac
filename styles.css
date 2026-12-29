@@ -2700,9 +2700,12 @@ th[aria-sort="descending"] .arrow-up {
   background:
     radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.14) 1px, transparent 0) 0 0 / 16px 16px,
     var(--surface-subtle);
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.panoramic-room--animate {
   animation: roomStaggerIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(var(--item-index, 0) * 55ms);
-  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
 .panoramic-room:hover {
