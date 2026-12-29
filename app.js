@@ -262,6 +262,31 @@ function getDisplayUserName(rawUser) {
   return alias?.name?.trim() || key || "—";
 }
 
+function getDeviceBaseName(deviceId) {
+  const raw = String(deviceId || "").trim();
+  const idx = raw.indexOf("#");
+  return idx > 0 ? raw.slice(0, idx) : raw;
+}
+
+function hasHostnameCollision(deviceId) {
+  const base = getDeviceBaseName(deviceId);
+  if (!base) return false;
+  const matching = new Set();
+  for (const row of groupDevices(state.devices)) {
+    const id = String(row.dispositivo_id || "").trim();
+    if (id && getDeviceBaseName(id) === base) {
+      matching.add(id);
+    }
+  }
+  return matching.size > 1;
+}
+
+function getDeviceRealName(deviceId) {
+  const raw = String(deviceId || "").trim();
+  if (!raw) return "—";
+  return hasHostnameCollision(raw) ? raw : getDeviceBaseName(raw);
+}
+
 function getDeviceAlias(deviceId) {
   const key = String(deviceId || "").trim();
   if (!key) return "";
@@ -271,7 +296,7 @@ function getDeviceAlias(deviceId) {
 
 function getDeviceDisplayName(deviceId) {
   const key = String(deviceId || "").trim();
-  return getDeviceAlias(key) || key || "—";
+  return getDeviceAlias(key) || getDeviceRealName(key);
 }
 
 function setDeviceAlias(deviceId, aliasName) {
@@ -384,7 +409,7 @@ function createRecordRow(record) {
     if (devAlias && rawDevId) {
       const rawDev = document.createElement("span");
       rawDev.className = "user-raw";
-      rawDev.textContent = rawDevId;
+      rawDev.textContent = getDeviceRealName(rawDevId);
       devWrap.appendChild(rawDev);
     }
     if (category && LOCATION_META[category]) {
@@ -1155,14 +1180,15 @@ function renderDevices(rows) {
     if (devAlias && deviceId) {
       const rawSpan = document.createElement("span");
       rawSpan.className = "user-raw";
-      rawSpan.textContent = deviceId;
+      rawSpan.textContent = getDeviceRealName(deviceId);
       devIdentity.appendChild(rawSpan);
     }
     const renameDevBtn = document.createElement("button");
     renameDevBtn.type = "button";
-    renameDevBtn.className = "btn-inline-alias";
-    renameDevBtn.textContent = devAlias ? "Editar" : "Nombrar";
-    renameDevBtn.setAttribute("aria-label", `${devAlias ? "Editar nombre de" : "Nombrar"} ${deviceId || "dispositivo"}`);
+    renameDevBtn.className = "btn-device-rename";
+    renameDevBtn.title = devAlias ? "Editar nombre del dispositivo" : "Cambiar nombre del dispositivo";
+    renameDevBtn.setAttribute("aria-label", `${devAlias ? "Editar nombre de" : "Cambiar nombre de"} ${getDeviceRealName(deviceId)}`);
+    renameDevBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
     renameDevBtn.addEventListener("click", () => {
       openDeviceAliasDialog(deviceId, rawHost);
     });
