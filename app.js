@@ -153,11 +153,9 @@ const elements = {
 
   estadoBody: document.getElementById("estado-body"),
   estadoVacio: document.getElementById("estado-vacio"),
-  deviceFilterPills: document.querySelectorAll(".pill-btn[data-device-filter]"),
-  locCountAll: document.getElementById("loc-count-all"),
-  locCountCasa: document.getElementById("loc-count-casa"),
-  locCountFacultad: document.getElementById("loc-count-facultad"),
-  locCountUnassigned: document.getElementById("loc-count-unassigned"),
+  unassignedSection: document.getElementById("unassigned-devices-section"),
+  unassignedBody: document.getElementById("unassigned-body"),
+  unassignedCountPill: document.getElementById("unassigned-count-pill"),
   zoneCardCasa: document.getElementById("zone-card-casa"),
   zoneCardFiis: document.getElementById("zone-card-fiis"),
   zoneCountCasa: document.getElementById("zone-count-casa"),
@@ -941,9 +939,6 @@ function setDeviceLocation(deviceId, location) {
 }
 
 function syncDeviceFilterUI() {
-  for (const p of elements.deviceFilterPills) {
-    p.setAttribute("aria-pressed", String((p.dataset.deviceFilter || "all") === state.deviceFilter));
-  }
   const isCasa = state.deviceFilter === "casa";
   const isFiis = state.deviceFilter === "facultad";
   if (elements.zoneCardCasa) {
@@ -1006,49 +1001,12 @@ function formatDeviceVersion(versionRaw, shaRepo) {
   return ver.split("+")[0];
 }
 
-function renderDevices(rows) {
-  const grouped = groupDevices(rows);
-  elements.statDevices.textContent = String(grouped.length);
-
-  let casaCount = 0;
-  let facultadCount = 0;
-  let unassignedCount = 0;
-  for (const row of grouped) {
-    const cat = getLocationCategory(getDeviceLocation(row.dispositivo_id));
-    if (cat === "casa") casaCount += 1;
-    else if (cat === "facultad") facultadCount += 1;
-    else unassignedCount += 1;
-  }
-
-  elements.locCountAll.textContent = String(grouped.length);
-  elements.locCountCasa.textContent = String(casaCount);
-  elements.locCountFacultad.textContent = String(facultadCount);
-  elements.locCountUnassigned.textContent = String(unassignedCount);
-  if (elements.zoneCountCasa) elements.zoneCountCasa.textContent = String(casaCount);
-  if (elements.zoneCountFiis) elements.zoneCountFiis.textContent = String(facultadCount);
-
-  const visible = grouped.filter((row) => {
-    const cat = getLocationCategory(getDeviceLocation(row.dispositivo_id));
-    if (state.deviceFilter === "casa") return cat === "casa";
-    if (state.deviceFilter === "facultad") return cat === "facultad";
-    if (state.deviceFilter === "unassigned") return !cat;
-    return true;
-  });
-
-  elements.estadoBody.replaceChildren();
-  elements.estadoVacio.hidden = visible.length > 0;
-  if (grouped.length > 0 && visible.length === 0) {
-    elements.estadoVacio.textContent = "No hay dispositivos en esta ubicación.";
-  } else {
-    elements.estadoVacio.textContent = "Sin estados reportados todavía.";
-  }
-
-  for (const row of visible) {
-    const estado = row.estado || {};
-    const deviceId = row.dispositivo_id || "";
-    const currentLoc = getDeviceLocation(deviceId);
-    const currentCat = getLocationCategory(currentLoc);
-    const tr = document.createElement("tr");
+function createDeviceTableRow(row) {
+  const estado = row.estado || {};
+  const deviceId = row.dispositivo_id || "";
+  const currentLoc = getDeviceLocation(deviceId);
+  const currentCat = getLocationCategory(currentLoc);
+  const tr = document.createElement("tr");
 
     const thDevice = document.createElement("th");
     thDevice.scope = "row";
@@ -1153,8 +1111,62 @@ function renderDevices(rows) {
       ? formatTimestamp(row.fecha_actualizacion).text
       : "—";
 
-    tr.append(thDevice, tdLocation, tdVersion, tdTasks, tdCaptures, tdBrowsers, tdActive, tdUpdated);
-    elements.estadoBody.appendChild(tr);
+  tr.append(thDevice, tdLocation, tdVersion, tdTasks, tdCaptures, tdBrowsers, tdActive, tdUpdated);
+  return tr;
+}
+
+function renderDevices(rows) {
+  const grouped = groupDevices(rows);
+  elements.statDevices.textContent = String(grouped.length);
+
+  let casaCount = 0;
+  let facultadCount = 0;
+  const assignedRows = [];
+  const unassignedRows = [];
+
+  for (const row of grouped) {
+    const cat = getLocationCategory(getDeviceLocation(row.dispositivo_id));
+    if (cat === "casa") {
+      casaCount += 1;
+      assignedRows.push(row);
+    } else if (cat === "facultad") {
+      facultadCount += 1;
+      assignedRows.push(row);
+    } else {
+      unassignedRows.push(row);
+    }
+  }
+
+  if (elements.zoneCountCasa) elements.zoneCountCasa.textContent = String(casaCount);
+  if (elements.zoneCountFiis) elements.zoneCountFiis.textContent = String(facultadCount);
+
+  const visibleAssigned = assignedRows.filter((row) => {
+    const cat = getLocationCategory(getDeviceLocation(row.dispositivo_id));
+    if (state.deviceFilter === "casa") return cat === "casa";
+    if (state.deviceFilter === "facultad") return cat === "facultad";
+    return true;
+  });
+
+  elements.estadoBody.replaceChildren();
+  elements.estadoVacio.hidden = visibleAssigned.length > 0;
+  if (assignedRows.length > 0 && visibleAssigned.length === 0) {
+    elements.estadoVacio.textContent = "No hay dispositivos asignados en esta ubicación.";
+  } else {
+    elements.estadoVacio.textContent = "Sin dispositivos asignados todavía.";
+  }
+  for (const row of visibleAssigned) {
+    elements.estadoBody.appendChild(createDeviceTableRow(row));
+  }
+
+  if (elements.unassignedSection && elements.unassignedBody) {
+    elements.unassignedSection.hidden = unassignedRows.length === 0;
+    if (elements.unassignedCountPill) {
+      elements.unassignedCountPill.textContent = String(unassignedRows.length);
+    }
+    elements.unassignedBody.replaceChildren();
+    for (const row of unassignedRows) {
+      elements.unassignedBody.appendChild(createDeviceTableRow(row));
+    }
   }
 }
 
@@ -1320,14 +1332,6 @@ function init() {
   });
   elements.deviceAliasCancelBtn?.addEventListener("click", closeDeviceAliasDialog);
   elements.deviceAliasCloseBtn?.addEventListener("click", closeDeviceAliasDialog);
-
-  for (const pill of elements.deviceFilterPills) {
-    pill.addEventListener("click", () => {
-      state.deviceFilter = pill.dataset.deviceFilter || "all";
-      syncDeviceFilterUI();
-      renderDevices(state.devices);
-    });
-  }
 
   elements.zoneCardCasa?.addEventListener("click", () => toggleZoneFilter("casa"));
   elements.zoneCardFiis?.addEventListener("click", () => toggleZoneFilter("facultad"));

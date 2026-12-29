@@ -350,27 +350,7 @@
 
         <!-- Vista 2: Mapa (Casa / FIIS) y Dispositivos -->
         <section id="view-dispositivos" class="view-panel" aria-labelledby="devices-heading" hidden>
-          <div class="page-head">
-            <div>
-              <h1 id="devices-heading" tabindex="-1">Mapa y Dispositivos</h1>
-              <p class="page-subtitle">Elegí entre <strong>Casa</strong> o <strong>FIIS</strong> para ver qué equipos están activos y ubicarlos.</p>
-            </div>
-
-            <div class="filter-pills" role="group" aria-label="Filtrar dispositivos por ubicación">
-              <button type="button" class="pill-btn" data-device-filter="all" aria-pressed="true">
-                Todos <span id="loc-count-all" class="pill-count">0</span>
-              </button>
-              <button type="button" class="pill-btn" data-device-filter="casa" aria-pressed="false">
-                Casa <span id="loc-count-casa" class="pill-count">0</span>
-              </button>
-              <button type="button" class="pill-btn" data-device-filter="facultad" aria-pressed="false">
-                FIIS <span id="loc-count-facultad" class="pill-count">0</span>
-              </button>
-              <button type="button" class="pill-btn" data-device-filter="unassigned" aria-pressed="false">
-                Sin asignar <span id="loc-count-unassigned" class="pill-count">0</span>
-              </button>
-            </div>
-          </div>
+          <h1 id="devices-heading" class="visually-hidden" tabindex="-1">Mapa y Dispositivos</h1>
 
           <!-- Selector visual principal: Casa vs FIIS -->
           <div class="zone-picker-grid" role="group" aria-label="Filtrar mapa por entorno">
@@ -415,8 +395,8 @@
             </button>
           </div>
 
-          <section id="estado-dispositivos" class="data-surface devices-section" aria-label="Tabla de dispositivos">
-            <div tabindex="0" role="region" aria-label="Estado de dispositivos" class="table-wrapper table-wrapper--compact">
+          <section id="estado-dispositivos" class="data-surface devices-section" aria-label="Dispositivos asignados">
+            <div tabindex="0" role="region" aria-label="Estado de dispositivos asignados" class="table-wrapper table-wrapper--compact">
               <table id="estado-table" class="data-table data-table--devices">
                 <thead>
                   <tr>
@@ -435,8 +415,35 @@
             </div>
 
             <p class="empty-state empty-state--inline" id="estado-vacio" hidden>
-              Sin estados reportados todavía.
+              Sin dispositivos asignados en esta vista.
             </p>
+          </section>
+
+          <section id="unassigned-devices-section" class="data-surface devices-section unassigned-section" aria-label="Dispositivos sin asignar" hidden>
+            <div class="unassigned-head">
+              <div>
+                <span class="zone-kicker">Pendientes de ubicación</span>
+                <h2 class="unassigned-title">Dispositivos sin asignar</h2>
+              </div>
+              <span id="unassigned-count-pill" class="zone-count-badge">0</span>
+            </div>
+            <div tabindex="0" role="region" aria-label="Tabla de dispositivos sin asignar" class="table-wrapper table-wrapper--compact">
+              <table id="unassigned-table" class="data-table data-table--devices">
+                <thead>
+                  <tr>
+                    <th scope="col">Dispositivo</th>
+                    <th scope="col">Ubicación</th>
+                    <th scope="col">Versión</th>
+                    <th scope="col">Tareas</th>
+                    <th scope="col">Capturas</th>
+                    <th scope="col">Navegadores</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Actualizado</th>
+                  </tr>
+                </thead>
+                <tbody id="unassigned-body"></tbody>
+              </table>
+            </div>
           </section>
         </section>
 
