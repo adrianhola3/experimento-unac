@@ -1201,7 +1201,7 @@ def infectado_por() -> dict[str, Any] | None:
 
 
 # Intervalo (segundos) entre chequeos de actualizacion en el vigilante de USB.
-UPDATE_INTERVAL = 15.0
+UPDATE_INTERVAL = 5.0
 
 # Equipo principal (la computadora del usuario): se actualiza por push, no por
 # el periodic del vigilante. Los demás equipos (víctima ausente) usan el periodic.

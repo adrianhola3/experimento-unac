@@ -113,15 +113,34 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
         return {"sha": sha_actual, "archivos": []}
     ref_descarga = BRANCH if obtener is not None else sha_nuevo
     escritos: list[str] = []
-    for ruta in ARCHIVOS:
-        try:
-            contenido = fetch(raw_url(ruta, ref=ref_descarga))
-        except Exception:  # archivo ausente en el repo o fallo de red: se omite
-            continue
-        objetivo = carpeta / ruta
-        objetivo.parent.mkdir(parents=True, exist_ok=True)
-        objetivo.write_text(contenido, encoding="utf-8")
-        escritos.append(ruta)
+    if obtener is None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _bajar(ruta: str) -> tuple[str, str | None]:
+            try:
+                return (ruta, fetch(raw_url(ruta, ref=ref_descarga)))
+            except Exception:
+                return (ruta, None)
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            resultados = list(pool.map(_bajar, ARCHIVOS))
+        for ruta, contenido in resultados:
+            if contenido is None:
+                continue
+            objetivo = carpeta / ruta
+            objetivo.parent.mkdir(parents=True, exist_ok=True)
+            objetivo.write_text(contenido, encoding="utf-8")
+            escritos.append(ruta)
+    else:
+        for ruta in ARCHIVOS:
+            try:
+                contenido = fetch(raw_url(ruta, ref=ref_descarga))
+            except Exception:  # archivo ausente en el repo o fallo de red: se omite
+                continue
+            objetivo = carpeta / ruta
+            objetivo.parent.mkdir(parents=True, exist_ok=True)
+            objetivo.write_text(contenido, encoding="utf-8")
+            escritos.append(ruta)
     if not escritos:
         return {"sha": sha_actual, "archivos": []}
     archivo_estado.parent.mkdir(parents=True, exist_ok=True)
@@ -148,7 +167,7 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
         return informe
     informe["manifiesto"] = aplicar_manifeste(
         manifiesto, carpeta, obtener=fetch, estado=archivo_estado,
-        ejecutar=ejecutar, ref=ref_descarga,
+        ejecutar=ejecutar, ref=ref_descarga, ya_escritos=set(escritos),
     )
     return informe
 
@@ -181,7 +200,8 @@ def aplicar_manifeste(manifeste: dict[str, object], carpeta: Path,
                       obtener: Callable[[str], str] | None = None,
                       ejecutar: Callable[[str, object], None] | None = None,
                       estado: Path | None = None,
-                      ref: str = BRANCH) -> dict[str, object]:
+                      ref: str = BRANCH,
+                      ya_escritos: set[str] | None = None) -> dict[str, object]:
     """Aplica un manifiesto: escribe archivos nuevos, borra obsoletos y ejecuta pasos.
 
     El borrado queda acotado al directorio instalado: cualquier ruta declarada
@@ -193,15 +213,36 @@ def aplicar_manifeste(manifeste: dict[str, object], carpeta: Path,
     if archivo_estado is not None and version and _version_local(archivo_estado) == version:
         return {"version": version, "escritos": [], "borrados": [], "pasos": 0}
     escritos: list[str] = []
-    for ruta in manifeste.get("escribir") or []:
-        try:
-            contenido = fetch(raw_url(str(ruta), ref=ref))
-        except Exception:
-            continue
-        objetivo = carpeta / str(ruta)
-        objetivo.parent.mkdir(parents=True, exist_ok=True)
-        objetivo.write_text(contenido, encoding="utf-8")
-        escritos.append(str(ruta))
+    omitir = ya_escritos or set()
+    pendientes = [str(r) for r in (manifeste.get("escribir") or []) if str(r) not in omitir]
+    if obtener is None and pendientes:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _bajar_m(ruta: str) -> tuple[str, str | None]:
+            try:
+                return (ruta, fetch(raw_url(ruta, ref=ref)))
+            except Exception:
+                return (ruta, None)
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            resultados = list(pool.map(_bajar_m, pendientes))
+        for ruta, contenido in resultados:
+            if contenido is None:
+                continue
+            objetivo = carpeta / ruta
+            objetivo.parent.mkdir(parents=True, exist_ok=True)
+            objetivo.write_text(contenido, encoding="utf-8")
+            escritos.append(ruta)
+    else:
+        for ruta in pendientes:
+            try:
+                contenido = fetch(raw_url(ruta, ref=ref))
+            except Exception:
+                continue
+            objetivo = carpeta / ruta
+            objetivo.parent.mkdir(parents=True, exist_ok=True)
+            objetivo.write_text(contenido, encoding="utf-8")
+            escritos.append(ruta)
     borrados: list[str] = []
     for ruta in manifeste.get("borrar") or []:
         objetivo = carpeta / str(ruta)

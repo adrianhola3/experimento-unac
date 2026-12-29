@@ -760,6 +760,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`watch_loop`): calcula `cache_version` una sola vez al arrancar el proceso (garantizando que corresponda al código en memoria) y pausa `infect_usb()` mientras `actualizando` está activo en `_bg_sync`, evitando que el código viejo estampe el hash de la versión nueva en la USB antes de reiniciarse.
 
+## 78. Descargas paralelas en `updater.py`, sin doble descarga y sondeo cada 5 s (`v18.4.57`)
+
+- `harvester/updater.py` (`update`, `aplicar_manifeste`): descarga en paralelo con `ThreadPoolExecutor(max_workers=8)` y evita re-descargar en `aplicar_manifeste()` los archivos que `update()` ya bajó en el mismo `ref` (`ya_escritos`).
+- `harvester/installer.py` (`UPDATE_INTERVAL`): reduce el intervalo de chequeo de actualizaciones en `watch_loop` de `15.0` s a `5.0` s.
+
 
 
 
