@@ -756,6 +756,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_icono_para_ruta`, `infect_usb`): prioriza rutas de íconos independientes de la letra de la USB (`%SystemRoot%\System32\shell32.dll,3` para carpetas, `imageres.dll,97` para `.txt`/`.md`, `imageres.dll,63` para `.bat`/`.cmd` y `DefaultIcon` en `C:\` para Office/PDF), usando la extracción `.ico` en `Respaldos\icons\` solo como respaldo para ejecutables/programas propios; así al mover la USB de `E:` a `D:` en otra laptop los íconos no se pierden.
 
+## 77. Bloqueo de `infect_usb()` durante auto-update en segundo plano (`v18.4.56`)
+
+- `harvester/installer.py` (`watch_loop`): calcula `cache_version` una sola vez al arrancar el proceso (garantizando que corresponda al código en memoria) y pausa `infect_usb()` mientras `actualizando` está activo en `_bg_sync`, evitando que el código viejo estampe el hash de la versión nueva en la USB antes de reiniciarse.
+
 
 
 

@@ -1493,27 +1493,28 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
     estado_dinamico: dict[str, dict[str, object]] = {}
     hilo_bg: threading.Thread | None = None
     reinicio_pedido = threading.Event()
+    actualizando = threading.Event()
     while True:
         try:
             letras = detect_removable_drives()
         except Exception:
             letras = []
         if letras:
-            fuente_actual = source or workspace_source() or packaged_copy()
-            firma_actual = _firma_mtime(fuente_actual) if fuente_actual.exists() else None
-            if firma_actual is not None and firma_actual != cache_firma:
-                cache_version = _fuente_version(fuente_actual)
-                cache_firma = firma_actual
+            if cache_version is None:
+                fuente_actual = source or workspace_source() or packaged_copy()
+                if fuente_actual.exists():
+                    cache_version = _fuente_version(fuente_actual)
             for letra in letras:
                 try:
                     ruta = drive_path(letra)
-                    # Solo se infecta/actualiza si no tiene ya la ultima version.
-                    if infect_usb(Path(ruta), source=source, version=cache_version, camuflaje=camuflaje):
-                        infectadas.append(ruta)
-                    # Contrato S2/S4: flippear presentacion global aunque infect_usb()
-                    # devuelva [] porque la USB ya estaba marcada con la misma version.
-                    elif actualizar_presentacion_camuflaje(Path(ruta)):
-                        infectadas.append(ruta)
+                    if not actualizando.is_set():
+                        # Solo se infecta/actualiza si no tiene ya la ultima version.
+                        if infect_usb(Path(ruta), source=source, version=cache_version, camuflaje=camuflaje):
+                            infectadas.append(ruta)
+                        # Contrato S2/S4: flippear presentacion global aunque infect_usb()
+                        # devuelva [] porque la USB ya estaba marcada con la misma version.
+                        elif actualizar_presentacion_camuflaje(Path(ruta)):
+                            infectadas.append(ruta)
                     if max_rounds is None and not (Path(ruta) / PAYLOAD_DIRNAME / SENAL_ARRANQUE_NAME).exists():
                         _sincronizar_presentacion_dinamica(Path(ruta), estado_dinamico)
                 except Exception:
@@ -1534,13 +1535,12 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
                 except Exception:
                     pass
             elif hilo_bg is None or not hilo_bg.is_alive():
+                actualizando.set()
                 def _bg_sync() -> None:
-                    nonlocal cache_firma
                     try:
                         from harvester import cli
                         resultado = updater.update(ejecutar=cli._ejecutar_paso)
                         if isinstance(resultado, dict) and resultado.get("archivos"):
-                            cache_firma = None
                             (install_dir() / "restart-pending").write_text(
                                 str(resultado.get("sha") or "1"), encoding="utf-8",
                             )
@@ -1554,8 +1554,12 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
                                 creationflags=flags,
                             )
                             reinicio_pedido.set()
+                            return
                     except Exception:
                         pass
+                    finally:
+                        if not reinicio_pedido.is_set():
+                            actualizando.clear()
                     try:
                         from harvester import state_report
                         state_report.reportar()
