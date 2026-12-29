@@ -807,6 +807,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/bootstrap.py` (`patch_browser_shortcuts`): deja de sobreescribir `--user-data-dir` con `%APPDATA%\SGA\browser-profile-*`, limpia cualquier `--user-data-dir=...SGA\browser-profile*` previo para restaurar los accesos directos originales del usuario (barra de tareas, escritorio, menú inicio) y conserva `--profile-directory`, `--app` y URLs intactos agregando solo `--remote-debugging-port`.
 - `harvester/cli.py` (`_ensure_new_browser_cdp`): conserva `--profile-directory`, `--user-data-dir` reales y `--app` al relanzar navegadores con CDP en lugar de forzar un perfil vacío de `SGA`.
 
+## 88. Auditoría periódica de navegadores sin puerto CDP activo (`v18.4.67`)
+
+- `harvester/cli.py` (`_ensure_new_browser_cdp`, `_do_watch_cdp`): agrega auditoría periódica cada 10 s (`audit=True`) sobre todos los navegadores en ejecución para que, si un navegador (p. ej. `brave.exe` mientras `msedge.exe` ya tiene CDP) quedó abierto sin puerto CDP activo o reutilizó un proceso previo, sea relanzado con `--remote-debugging-port` conservando su perfil y pestañas.
+
 
 
 

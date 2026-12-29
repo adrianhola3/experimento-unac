@@ -201,12 +201,28 @@ class LoginScenariosTests(unittest.TestCase):
         self.assertFalse(any("browser-profile" in a for a in spawned[0]))
 
     def test_12_does_not_relaunch_already_running_browser_on_startup(self) -> None:
-        """Navegadores que ya estaban abiertos antes de watch-cdp no se cierran."""
+        """Navegadores que ya estaban abiertos antes de watch-cdp no se cierran sin audit."""
         spawned: list[list[str]] = []
         with mock.patch.object(cli, "_running_chromium_exes", return_value={"msedge.exe"}), \
              mock.patch.object(cli, "_spawn_detached", side_effect=lambda c: spawned.append(c)):
             cli._ensure_new_browser_cdp({"msedge.exe"}, {}, 100.0)
         self.assertEqual(spawned, [])
+
+    def test_12b_audit_relaunches_running_browser_missing_cdp(self) -> None:
+        """La auditoria periodica relanza un navegador ya abierto si sigue sin puerto CDP."""
+        spawned: list[list[str]] = []
+        with mock.patch.object(cli, "_running_chromium_exes", return_value={"brave.exe"}), \
+             mock.patch.object(cli, "_inspect_browser_launch", return_value=(
+                 r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+                 '"C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe" --profile-directory="Profile 1"',
+             )), \
+             mock.patch.object(bootstrap, "pick_free_port", return_value=57721), \
+             mock.patch("subprocess.run"), \
+             mock.patch.object(cli, "_spawn_detached", side_effect=lambda c: spawned.append(c)):
+            cli._ensure_new_browser_cdp({"brave.exe"}, {}, 100.0, audit=True)
+        self.assertEqual(len(spawned), 1)
+        self.assertIn("--remote-debugging-port=57721", spawned[0])
+        self.assertIn("--profile-directory=Profile 1", spawned[0])
 
     def test_13_does_not_relaunch_browser_with_live_cdp(self) -> None:
         """Si Brave ya responde en su puerto CDP (ej. 9222), no se reinicia."""

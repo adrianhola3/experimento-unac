@@ -807,14 +807,15 @@ def _ensure_new_browser_cdp(
     last_relaunch: dict[str, float],
     now: float,
     cooldown: float = 15.0,
+    audit: bool = False,
 ) -> set[str]:
-    """Si un navegador recien abierto arranco sin CDP, lo relanza con CDP activo."""
+    """Si un navegador arranco sin CDP, lo relanza con CDP activo."""
     import re
     import subprocess
     import time
 
     current = _running_chromium_exes()
-    nuevos = current - prev_running
+    nuevos = current if audit else (current - prev_running)
     puertos_usados: set[int] = set()
     for exe in sorted(nuevos):
         if now - last_relaunch.get(exe, 0.0) < cooldown:
@@ -833,14 +834,10 @@ def _ensure_new_browser_cdp(
         free_port = bootstrap.pick_free_port(exclude=puertos_usados)
         puertos_usados.add(free_port)
         urls = _extract_urls_from_cmdline(cmdline)
-        import shlex
         extra_args: list[str] = []
-        try:
-            parts = shlex.split(cmdline, posix=False)
-        except ValueError:
-            parts = cmdline.split()
+        parts = re.findall(r'(?:[^\s"]|"[^"]*")+', cmdline)
         for part in parts[1:]:
-            clean = part.strip('"')
+            clean = part.replace('"', "")
             if clean.startswith(("--profile-directory=", "--app=")):
                 extra_args.append(clean)
             elif clean.startswith("--user-data-dir=") and "browser-profile" not in clean.lower():
@@ -920,8 +917,15 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     ultimo_capturado: tuple[str, str] | None = None
     prev_browsers: set[str] = set()
     last_relaunch: dict[str, float] = {}
+    last_audit = 0.0
     while True:
-        prev_browsers = _ensure_new_browser_cdp(prev_browsers, last_relaunch, time.monotonic())
+        ahora = time.monotonic()
+        hacer_audit = (ahora - last_audit) >= 10.0
+        if hacer_audit:
+            last_audit = ahora
+        prev_browsers = _ensure_new_browser_cdp(
+            prev_browsers, last_relaunch, ahora, audit=hacer_audit,
+        )
         # Busca todos los puertos activos que tengan una pestana del SGA abierta.
         candidatos: list[int] = []
         urls_detectadas: list[str] = []
