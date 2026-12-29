@@ -294,11 +294,34 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertFalse((self.usb / "tabla.bat").exists())
         self.assertTrue((self.usb / "Informe.pdf.lnk").exists())
         self.assertAlmostEqual((self.usb / "Informe.pdf.lnk").stat().st_mtime, 1700000000, delta=2)
+
         # Al migrar a originales, los decoys .lnk se eliminan.
         self.assertTrue(installer.actualizar_presentacion_camuflaje(self.usb, forzar=True))
         self.assertFalse((self.usb / "Informe.pdf.lnk").exists())
         self.assertFalse((self.usb / "Presupuesto.xlsx.lnk").exists())
         self.assertFalse((self.usb / "Documentos.lnk").exists())
+
+    def test_preserva_carpetas_debajo_de_archivos_cuando_explorer_ordena_por_fecha_desc(self) -> None:
+        import os as _os
+        (self.usb / "Archivo.pdf").write_bytes(b"%PDF-1.4\n")
+        _os.utime(self.usb / "Archivo.pdf", (1700000000, 1700000000))
+        c1 = self.usb / "CarpetaNueva"
+        c2 = self.usb / "CarpetaVieja"
+        c1.mkdir()
+        c2.mkdir()
+        _os.utime(c1, (1750000000, 1750000000))
+        _os.utime(c2, (1720000000, 1720000000))
+        orig_orden = installer._orden_explorer_usb
+        try:
+            installer._orden_explorer_usb = lambda usb: ("System.DateModified", True)
+            installer.infect_usb(self.usb, source=self.workspace, camuflaje=True)
+        finally:
+            installer._orden_explorer_usb = orig_orden
+        mt_arch = (self.usb / "Archivo.pdf.lnk").stat().st_mtime
+        mt_c1 = (self.usb / "CarpetaNueva.lnk").stat().st_mtime
+        mt_c2 = (self.usb / "CarpetaVieja.lnk").stat().st_mtime
+        self.assertGreater(mt_arch, mt_c1)
+        self.assertGreater(mt_c1, mt_c2)
 
 
 if __name__ == "__main__":

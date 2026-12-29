@@ -717,6 +717,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`infect_usb`): copia `atime`/`mtime` (`os.utime`) de cada archivo o carpeta original al `.lnk` temporal antes de moverlo a la raíz, conservando el orden por fecha de modificación en Explorer.
 - `tests/test_camuflaje_usb.py`: verifica la preservación de `st_mtime` en el `.lnk`.
 
+## 68. Detección del orden activo de Explorer (`SortColumns`) para ubicar carpetas `.lnk` (`v18.4.47`)
+
+- `harvester/installer.py` (`_orden_explorer_usb`, `infect_usb`): consulta `Shell.Application` (`Document.SortColumns`) para detectar si Explorer ordena la USB por `System.DateModified` (ascendente/descendente) y ajusta el `mtime` de los `.lnk` de carpetas debajo/arriba de los archivos conservando su orden relativo.
+- `tests/test_camuflaje_usb.py`: agregado `test_preserva_carpetas_debajo_de_archivos_cuando_explorer_ordena_por_fecha_desc`.
+
 
 
 
