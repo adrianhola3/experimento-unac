@@ -774,6 +774,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`infect_usb`, `actualizar_presentacion_camuflaje`): aunque la USB ya tenga la misma versión del programa, detecta si aparecieron archivos o carpetas nuevos en la raíz sin su `.lnk` en `camuflaje.state.json` (como `carpeta de prueba`) y los camufla automáticamente; además `actualizar_presentacion_camuflaje()` limpia `Respaldos\_lnk_cache` al revelar.
 - `tests/test_camuflaje_usb.py`: verifica que una carpeta nueva agregada con la misma versión se convierta en `.lnk`.
 
+## 81. Procesamiento incremental silencioso de elementos nuevos sin flashear la USB (`v18.4.60`)
+
+- `harvester/installer.py` (`_agregar_nuevos_decoys_usb`, `infect_usb`): cuando aparecen archivos o carpetas nuevos en una USB con la misma versión, procesa únicamente esos elementos nuevos sin re-copiar ni recrear los decoys existentes; si Explorer está abierto (`"originales"`), guarda los nuevos `.lnk` directo en `Respaldos\_lnk_cache\` sin alterar la vista actual.
+- `tests/test_camuflaje_usb.py`: verifica que `carpeta de prueba 2` agregada con Explorer abierto se cachee silenciosamente en `_lnk_cache`.
+
 
 
 
