@@ -408,63 +408,49 @@
               </div>
             </div>
 
-            <!-- Vista gráfica in-place: FIIS (5 pisos) -->
+            <!-- Vista gráfica in-place: FIIS (fachada completa -> vista panorámica de piso) -->
             <div id="fiis-stage" class="map-in-place-panel" hidden>
               <div class="in-place-bar">
                 <button type="button" id="fiis-back-btn" class="btn-ghost-neutral btn-back-zone">
                   ← Volver
                 </button>
-                <span class="in-place-title">FIIS UNAC · 5 pisos</span>
+                <span id="fiis-stage-title" class="in-place-title">FIIS UNAC · Seleccioná un piso</span>
               </div>
-              <div class="fiis-stage">
-                <figure class="fiis-photo-frame">
-                  <img
-                    src="./assets/fiis-unac-front.jpg"
-                    alt="Alzado frontal de la Facultad de Ingeniería Industrial y de Sistemas (FIIS UNAC) con 5 pisos"
-                    class="fiis-photo-img"
-                  >
-                  <div class="fiis-photo-overlay" role="group" aria-label="Seleccionar piso sobre la fachada FIIS UNAC">
-                    <button type="button" class="photo-floor-band" data-floor="5" aria-pressed="false">
-                      <span class="band-tag">P5 · Salones 501–504</span>
-                      <span class="band-count" id="svg-floor-count-5">0</span>
-                    </button>
-                    <button type="button" class="photo-floor-band" data-floor="4" aria-pressed="false">
-                      <span class="band-tag">P4 · Salones 401–404</span>
-                      <span class="band-count" id="svg-floor-count-4">0</span>
-                    </button>
-                    <button type="button" class="photo-floor-band" data-floor="3" aria-pressed="false">
-                      <span class="band-tag">P3 · Salones 301–304</span>
-                      <span class="band-count" id="svg-floor-count-3">0</span>
-                    </button>
-                    <button type="button" class="photo-floor-band" data-floor="2" aria-pressed="false">
-                      <span class="band-tag">P2 · Laboratorios A–D</span>
-                      <span class="band-count" id="svg-floor-count-2">0</span>
-                    </button>
-                    <button type="button" class="photo-floor-band is-active" data-floor="1" aria-pressed="true">
-                      <span class="band-tag">P1 · Salón 1, 2 y Auditorio</span>
-                      <span class="band-count" id="svg-floor-count-1">0</span>
-                    </button>
-                  </div>
-                  <figcaption class="fiis-photo-caption">
-                    Fachada principal FIIS — UNAC (Av. Juan Pablo II 306) · Hacé clic en un piso
-                  </figcaption>
-                </figure>
 
-                <div class="fiis-side-panel">
-                  <div class="floor-rooms-panel">
-                    <div class="floor-rooms-head">
-                      <div id="fiis-floor-tabs" class="floor-tabs" role="tablist" aria-label="Pisos de la facultad FIIS">
-                        <button type="button" role="tab" class="floor-tab is-active" data-floor="1" aria-selected="true">P1</button>
-                        <button type="button" role="tab" class="floor-tab" data-floor="2" aria-selected="false">P2</button>
-                        <button type="button" role="tab" class="floor-tab" data-floor="3" aria-selected="false">P3</button>
-                        <button type="button" role="tab" class="floor-tab" data-floor="4" aria-selected="false">P4</button>
-                        <button type="button" role="tab" class="floor-tab" data-floor="5" aria-selected="false">P5</button>
-                      </div>
-                    </div>
-                    <div id="fiis-floorplan" class="fiis-floorplan fiis-floorplan--two" role="tabpanel" aria-label="Ambientes del piso seleccionado"></div>
-                  </div>
+              <figure id="fiis-facade-view" class="fiis-photo-frame fiis-photo-frame--full">
+                <img
+                  src="./assets/fiis-unac-front.jpg"
+                  alt="Alzado frontal de la Facultad de Ingeniería Industrial y de Sistemas (FIIS UNAC) con 5 pisos"
+                  class="fiis-photo-img fiis-photo-img--full"
+                >
+                <div class="fiis-photo-overlay" role="group" aria-label="Seleccionar piso sobre la fachada FIIS UNAC">
+                  <button type="button" class="photo-floor-band" data-floor="5">
+                    <span class="band-tag">P5 · Salones 501–504</span>
+                    <span class="band-count" id="svg-floor-count-5">0</span>
+                  </button>
+                  <button type="button" class="photo-floor-band" data-floor="4">
+                    <span class="band-tag">P4 · Salones 401–404</span>
+                    <span class="band-count" id="svg-floor-count-4">0</span>
+                  </button>
+                  <button type="button" class="photo-floor-band" data-floor="3">
+                    <span class="band-tag">P3 · Salones 301–304</span>
+                    <span class="band-count" id="svg-floor-count-3">0</span>
+                  </button>
+                  <button type="button" class="photo-floor-band" data-floor="2">
+                    <span class="band-tag">P2 · Laboratorios A–D</span>
+                    <span class="band-count" id="svg-floor-count-2">0</span>
+                  </button>
+                  <button type="button" class="photo-floor-band" data-floor="1">
+                    <span class="band-tag">P1 · Salón 1, 2 y Auditorio</span>
+                    <span class="band-count" id="svg-floor-count-1">0</span>
+                  </button>
                 </div>
-              </div>
+                <figcaption class="fiis-photo-caption">
+                  Fachada principal FIIS — UNAC (Av. Juan Pablo II 306) · Hacé clic en un piso para ver sus salones desde arriba
+                </figcaption>
+              </figure>
+
+              <div id="fiis-floorplan" class="fiis-panoramic-plan" hidden></div>
             </div>
           </div>
 

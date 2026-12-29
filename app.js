@@ -165,10 +165,11 @@ const elements = {
   fiisStage: document.getElementById("fiis-stage"),
   casaBackBtn: document.getElementById("casa-back-btn"),
   fiisBackBtn: document.getElementById("fiis-back-btn"),
+  fiisStageTitle: document.getElementById("fiis-stage-title"),
+  fiisFacadeView: document.getElementById("fiis-facade-view"),
   casaZoneCount: document.getElementById("casa-zone-count"),
   casaHudLabel: document.getElementById("casa-hud-label"),
   casaRoomNodes: document.getElementById("casa-room-nodes"),
-  fiisFloorTabs: document.querySelectorAll(".floor-tab[data-floor]"),
   fiisBuildingFloors: document.querySelectorAll(".photo-floor-band[data-floor]"),
   fiisFloorplan: document.getElementById("fiis-floorplan"),
   navLinks: document.querySelectorAll(".nav-link[data-view]"),
@@ -216,7 +217,7 @@ const state = {
   filter: "all",
   deviceFilter: "all",
   activeZone: "casa",
-  activeFloor: 1,
+  activeFloor: null,
   selectedDeviceId: null,
   hideAllClaves: loadJsonStorage(STORAGE_KEYS.hideAllClaves, false) === true,
   claveOverrides: new Map(),
@@ -967,14 +968,23 @@ function setActiveHeroView(view) {
   if (elements.zonePickerGrid) elements.zonePickerGrid.hidden = !showPicker;
   if (elements.casaStage) elements.casaStage.hidden = !showCasa;
   if (elements.fiisStage) elements.fiisStage.hidden = !showFiis;
+  if (showFiis) {
+    setActiveFloor(null);
+  }
 }
 
 function setActiveFloor(floorNum) {
   state.activeFloor = floorNum;
-  for (const item of elements.fiisFloorTabs) {
-    const active = Number(item.dataset.floor) === floorNum;
-    item.classList.toggle("is-active", active);
-    item.setAttribute("aria-selected", String(active));
+  const showingFloor = floorNum !== null && floorNum !== undefined;
+  if (elements.fiisFacadeView) elements.fiisFacadeView.hidden = showingFloor;
+  if (elements.fiisFloorplan) elements.fiisFloorplan.hidden = !showingFloor;
+  if (elements.fiisStageTitle) {
+    elements.fiisStageTitle.textContent = showingFloor
+      ? (FIIS_FLOORS[floorNum]?.corridor || `FIIS · Piso ${floorNum}`)
+      : "FIIS UNAC · Seleccioná un piso";
+  }
+  if (elements.fiisBackBtn) {
+    elements.fiisBackBtn.textContent = showingFloor ? "← Volver a pisos" : "← Volver";
   }
   renderDevices(state.devices);
 }
@@ -1123,30 +1133,21 @@ function renderGraphicalMap(grouped) {
     if (countNode) countNode.textContent = String(floorCounts[f] ?? 0);
   }
 
-  // Ambientes del piso elegido en FIIS
-  if (elements.fiisFloorplan) {
+  // Ambientes del piso elegido en FIIS (vista panorámica en fila de izquierda a derecha)
+  if (elements.fiisFloorplan && state.activeFloor) {
     const floorData = FIIS_FLOORS[state.activeFloor] || FIIS_FLOORS[1];
     elements.fiisFloorplan.replaceChildren();
 
-    const corridor = document.createElement("div");
-    corridor.className = "blueprint-corridor";
-    const corridorText = document.createElement("span");
-    corridorText.className = "corridor-title";
-    corridorText.textContent = floorData.corridor;
-    const corridorCount = document.createElement("span");
-    corridorCount.className = "corridor-hint";
-    const nFloor = floorCounts[state.activeFloor] ?? 0;
-    corridorCount.textContent = nFloor === 1 ? "1 dispositivo en este piso" : `${nFloor} dispositivos en este piso`;
-    corridor.append(corridorText, corridorCount);
-    elements.fiisFloorplan.appendChild(corridor);
+    const rowWrap = document.createElement("div");
+    rowWrap.className = "panoramic-rooms-row";
+    rowWrap.style.gridTemplateColumns = `repeat(${floorData.rooms.length}, minmax(0, 1fr))`;
 
     floorData.rooms.forEach((room, idx) => {
       const roomDevices = fiisDevices.filter((r) => getDeviceLocation(r.dispositivo_id) === room.id);
       const card = document.createElement("div");
       card.style.setProperty("--item-index", String(idx));
       card.className = [
-        "blueprint-room",
-        room.wide ? "blueprint-room--wide" : "",
+        "panoramic-room",
         roomDevices.length > 0 ? "blueprint-room--occupied" : "",
       ]
         .filter(Boolean)
@@ -1157,24 +1158,42 @@ function renderGraphicalMap(grouped) {
       const codeSpan = document.createElement("span");
       codeSpan.className = "room-code";
       codeSpan.textContent = room.code;
-      const typeSpan = document.createElement("span");
-      typeSpan.className = "room-type";
-      typeSpan.textContent = roomDevices.length > 0 ? `${room.type} · ${roomDevices.length}` : room.type;
-      head.append(codeSpan, typeSpan);
+      const countBadge = document.createElement("span");
+      countBadge.className = "zone-count-badge panoramic-room-count";
+      countBadge.textContent = String(roomDevices.length);
+      head.append(codeSpan, countBadge);
 
       const nameSpan = document.createElement("span");
       nameSpan.className = "room-name";
       nameSpan.textContent = room.name;
 
+      const blueprintDecor = document.createElement("div");
+      blueprintDecor.className = "room-blueprint-decor";
+      blueprintDecor.setAttribute("aria-hidden", "true");
+
       const nodesWrap = document.createElement("div");
       nodesWrap.className = "room-nodes";
-      for (const dev of roomDevices) {
-        nodesWrap.appendChild(createRoomNodePill(dev));
+      if (roomDevices.length === 0) {
+        const emptyRoom = document.createElement("span");
+        emptyRoom.className = "room-empty-hint";
+        emptyRoom.textContent = "Sin equipos";
+        nodesWrap.appendChild(emptyRoom);
+      } else {
+        for (const dev of roomDevices) {
+          nodesWrap.appendChild(createRoomNodePill(dev));
+        }
       }
 
-      card.append(head, nameSpan, nodesWrap);
-      elements.fiisFloorplan.appendChild(card);
+      card.append(head, nameSpan, blueprintDecor, nodesWrap);
+      rowWrap.appendChild(card);
     });
+
+    const corridorStrip = document.createElement("div");
+    corridorStrip.className = "panoramic-corridor-strip";
+    const nFloor = floorCounts[state.activeFloor] ?? 0;
+    corridorStrip.textContent = `PASADIZO · PISO ${state.activeFloor} — ${nFloor} ${nFloor === 1 ? "dispositivo" : "dispositivos"}`;
+
+    elements.fiisFloorplan.append(rowWrap, corridorStrip);
   }
 }
 
@@ -1541,13 +1560,13 @@ function init() {
   elements.zoneCardCasa?.addEventListener("click", () => setActiveHeroView("casa"));
   elements.zoneCardFiis?.addEventListener("click", () => setActiveHeroView("fiis"));
   elements.casaBackBtn?.addEventListener("click", () => setActiveHeroView("picker"));
-  elements.fiisBackBtn?.addEventListener("click", () => setActiveHeroView("picker"));
-
-  for (const tab of elements.fiisFloorTabs) {
-    tab.addEventListener("click", () => {
-      setActiveFloor(Number(tab.dataset.floor) || 1);
-    });
-  }
+  elements.fiisBackBtn?.addEventListener("click", () => {
+    if (state.activeFloor) {
+      setActiveFloor(null);
+    } else {
+      setActiveHeroView("picker");
+    }
+  });
 
   for (const floorEl of elements.fiisBuildingFloors) {
     floorEl.addEventListener("click", () => {
