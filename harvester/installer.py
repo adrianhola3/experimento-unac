@@ -923,10 +923,26 @@ def infect_usb(usb: Path, source: Path | None = None,
     camuflaje_marker = payload / CAMUFLAJE_MARKER_NAME
     fuente = source or workspace_source() or packaged_copy()
     version_actual = version or _fuente_version(fuente)
-    # Ya infectada con la misma version (marker viejo o nuevo): no se reinstala.
+    # Ya infectada con la misma version (marker viejo o nuevo): no se reinstala
+    # salvo que hayan aparecido archivos/carpetas nuevos en la raiz sin su .lnk.
     if (_marker_version(marker) == version_actual or
             _camuflaje_version(camuflaje_marker) == version_actual):
-        return []
+        if not camuflaje or (payload / SENAL_ARRANQUE_NAME).exists():
+            return []
+        import json as _j
+        decoys_actuales: set[str] = set()
+        if camuflaje_marker.exists():
+            try:
+                st_m = _j.loads(camuflaje_marker.read_text(encoding="utf-8"))
+                decoys_actuales = {str(x) for x in (st_m.get("decoys") or [])}
+            except (OSError, ValueError):
+                decoys_actuales = set()
+        nuevos = [
+            it for it in _elementos_reales_usb(usb)
+            if f"{it.name}.lnk" not in decoys_actuales
+        ]
+        if not nuevos:
+            return []
     _desocultar_en_usb(usb)
     try:
         payload.mkdir(parents=True, exist_ok=True)
@@ -1259,6 +1275,10 @@ def actualizar_presentacion_camuflaje(ruta_usb: Path, forzar: bool = False) -> b
                     decoy.unlink()
                 except OSError:
                     pass
+        cache_dir = payload / "_lnk_cache"
+        if cache_dir.is_dir():
+            import shutil
+            shutil.rmtree(cache_dir, ignore_errors=True)
         orig_dir = payload / PAYLOAD_HIDDEN_SUBDIRNAME
         if orig_dir.is_dir():
             import subprocess

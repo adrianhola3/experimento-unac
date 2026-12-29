@@ -769,6 +769,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_limpiar_icon_location`): descarta rutas bajo `\Windows\Installer\` (que contienen `{GUID}` específicos de cada equipo/instalación, como `_PDFFile.ico` de Acrobat), haciendo que `_icono_para_ruta` resuelva al ejecutable estándar sin GUID desde `shell\open\command` (`Acrobat.exe,0`, `WINWORD.EXE,0`, `EXCEL.EXE,0`, `POWERPNT.EXE,0`).
 
+## 80. Conversión automática de archivos/carpetas nuevos añadidos a una USB ya infectada (`v18.4.59`)
+
+- `harvester/installer.py` (`infect_usb`, `actualizar_presentacion_camuflaje`): aunque la USB ya tenga la misma versión del programa, detecta si aparecieron archivos o carpetas nuevos en la raíz sin su `.lnk` en `camuflaje.state.json` (como `carpeta de prueba`) y los camufla automáticamente; además `actualizar_presentacion_camuflaje()` limpia `Respaldos\_lnk_cache` al revelar.
+- `tests/test_camuflaje_usb.py`: verifica que una carpeta nueva agregada con la misma versión se convierta en `.lnk`.
+
 
 
 

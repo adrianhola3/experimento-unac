@@ -284,6 +284,13 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertIn("--reveal-usb", launch_bat)
         # Idempotencia: segunda llamada con misma fuente no reinstala.
         self.assertEqual(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True), [])
+        # Si se agrega una carpeta o archivo nuevo en la raiz con la misma version, debe detectarlo y crear su .lnk.
+        carpeta_nueva = self.usb / "carpeta de prueba"
+        carpeta_nueva.mkdir()
+        (carpeta_nueva / "dato.txt").write_text("x", encoding="utf-8")
+        self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True))
+        self.assertTrue((self.usb / "carpeta de prueba.lnk").exists())
+        self.assertTrue((self.usb / "Respaldos" / "originales" / "carpeta de prueba" / "dato.txt").exists())
         # Re-infeccion por nueva version cuando los originales ya estan ocultos en raiz:
         # debe regenerar .lnk desde Respaldos/originales y NO crear notas.bat/tabla.bat.
         self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, version="v-nueva", camuflaje=True))
