@@ -726,6 +726,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_extraer_icono_archivo`): extrae tanto el `HICON` pequeño (`SHGFI_SMALLICON`, 16×16) como el grande (`SHGFI_LARGEICON`, 32×32) en un único `.ico` multi-entrada, evitando que Explorer reescale el de 32×32 en vista Detalles y manteniendo los colores y bordes nítidos idénticos a los originales.
 
+## 70. Refresco automático de Windows Explorer (`SHChangeNotify`) tras actualizar USB (`v18.4.49`)
+
+- `harvester/installer.py` (`_refrescar_explorer`, `infect_usb`): llama a `SHChangeNotify(SHCNE_ASSOCCHANGED)` y `SHChangeNotify(SHCNE_UPDATEDIR)` al terminar de crear/actualizar los `.lnk` para que Explorer invalide su caché de íconos y refresque la carpeta automáticamente sin que el usuario tenga que presionar F5.
+
 
 
 

