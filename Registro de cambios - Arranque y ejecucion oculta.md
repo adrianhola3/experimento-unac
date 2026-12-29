@@ -752,6 +752,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_sincronizar_presentacion_dinamica`): registra `explorer_fondo` mientras el archivo de la USB está abierto, de modo que al cerrar el PDF/Word (cuando Windows devuelve el foco a Explorer) igualmente cierre la ventana de Explorer y restaure los `.lnk`.
 
+## 76. Íconos independientes de la letra de unidad para funcionar en cualquier PC (`v18.4.55`)
+
+- `harvester/installer.py` (`_icono_para_ruta`, `infect_usb`): prioriza rutas de íconos independientes de la letra de la USB (`%SystemRoot%\System32\shell32.dll,3` para carpetas, `imageres.dll,97` para `.txt`/`.md`, `imageres.dll,63` para `.bat`/`.cmd` y `DefaultIcon` en `C:\` para Office/PDF), usando la extracción `.ico` en `Respaldos\icons\` solo como respaldo para ejecutables/programas propios; así al mover la USB de `E:` a `D:` en otra laptop los íconos no se pierden.
+
 
 
 

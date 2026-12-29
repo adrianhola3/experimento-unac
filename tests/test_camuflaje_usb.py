@@ -275,9 +275,6 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertTrue((self.usb / "Presupuesto.xlsx.lnk").exists())
         self.assertTrue((self.usb / "mi_script.bat.lnk").exists())
         self.assertTrue((self.usb / "Documentos.lnk").exists())
-        ico_pdf = self.usb / "Respaldos" / "icons" / "Informe.pdf.ico"
-        self.assertTrue(ico_pdf.exists())
-        self.assertTrue(ico_pdf.read_bytes().startswith(b"\x00\x00\x01\x00"))
         self.assertFalse((self.usb / ".fseventsd.lnk").exists())
         self.assertFalse((self.usb / ".Spotlight-V100.lnk").exists())
         self.assertTrue((self.usb / "Respaldos" / "decoy-launch.bat").exists())
