@@ -2359,6 +2359,23 @@ th[aria-sort="descending"] .arrow-up {
   }
 }
 
+.zone-picker-grid--hero {
+  margin-block: 0.25rem 1.35rem;
+}
+
+.zone-picker-grid--hero .zone-card {
+  block-size: clamp(14rem, 36vh, 21rem);
+}
+
+.modal-dialog--xl {
+  inline-size: min(980px, calc(100vw - 2rem));
+  max-block-size: calc(100vh - 2rem);
+}
+
+.modal-dialog--xl[open] {
+  animation: stageReveal 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .zone-card {
   position: relative;
   display: block;

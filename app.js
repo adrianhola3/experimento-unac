@@ -151,6 +151,8 @@ const elements = {
   emptyTitle: document.getElementById("empty-title"),
   emptyDescription: document.getElementById("empty-description"),
 
+  estadoBody: document.getElementById("estado-body"),
+  estadoVacio: document.getElementById("estado-vacio"),
   unassignedSection: document.getElementById("unassigned-devices-section"),
   unassignedBody: document.getElementById("unassigned-body"),
   unassignedCountPill: document.getElementById("unassigned-count-pill"),
@@ -158,8 +160,10 @@ const elements = {
   zoneCardFiis: document.getElementById("zone-card-fiis"),
   zoneCountCasa: document.getElementById("zone-count-casa"),
   zoneCountFiis: document.getElementById("zone-count-fiis"),
-  casaStage: document.getElementById("casa-stage"),
-  fiisStage: document.getElementById("fiis-stage"),
+  casaDialog: document.getElementById("casa-dialog"),
+  casaDialogCloseBtn: document.getElementById("casa-dialog-close-btn"),
+  fiisDialog: document.getElementById("fiis-dialog"),
+  fiisDialogCloseBtn: document.getElementById("fiis-dialog-close-btn"),
   casaZoneCount: document.getElementById("casa-zone-count"),
   casaHudLabel: document.getElementById("casa-hud-label"),
   casaRoomNodes: document.getElementById("casa-room-nodes"),
@@ -944,20 +948,14 @@ function setDeviceLocation(deviceId, location) {
   elements.liveStatus.textContent = `Dispositivo ${key} asignado a ${formatLocationLabel(location)}.`;
 }
 
-function setActiveZone(zone) {
-  const next = zone === "fiis" ? "fiis" : "casa";
-  state.activeZone = next;
-  const isCasa = next === "casa";
-  if (elements.zoneCardCasa) {
-    elements.zoneCardCasa.classList.toggle("is-active", isCasa);
-    elements.zoneCardCasa.setAttribute("aria-selected", String(isCasa));
+function openZoneDialog(zone) {
+  if (zone === "fiis") {
+    if (elements.fiisDialog && !elements.fiisDialog.open) {
+      elements.fiisDialog.showModal();
+    }
+  } else if (elements.casaDialog && !elements.casaDialog.open) {
+    elements.casaDialog.showModal();
   }
-  if (elements.zoneCardFiis) {
-    elements.zoneCardFiis.classList.toggle("is-active", !isCasa);
-    elements.zoneCardFiis.setAttribute("aria-selected", String(!isCasa));
-  }
-  if (elements.casaStage) elements.casaStage.hidden = !isCasa;
-  if (elements.fiisStage) elements.fiisStage.hidden = isCasa;
 }
 
 function setActiveFloor(floorNum) {
@@ -1333,9 +1331,24 @@ function renderDevices(rows) {
 
   renderGraphicalMap(grouped);
 
-  const unassignedRows = grouped.filter(
-    (row) => !getLocationCategory(getDeviceLocation(row.dispositivo_id))
-  );
+  const assignedRows = [];
+  const unassignedRows = [];
+  for (const row of grouped) {
+    const cat = getLocationCategory(getDeviceLocation(row.dispositivo_id));
+    if (cat === "casa" || cat === "facultad") {
+      assignedRows.push(row);
+    } else {
+      unassignedRows.push(row);
+    }
+  }
+
+  if (elements.estadoBody && elements.estadoVacio) {
+    elements.estadoBody.replaceChildren();
+    elements.estadoVacio.hidden = assignedRows.length > 0;
+    for (const row of assignedRows) {
+      elements.estadoBody.appendChild(createDeviceTableRow(row));
+    }
+  }
 
   if (elements.unassignedSection && elements.unassignedBody) {
     elements.unassignedSection.hidden = unassignedRows.length === 0;
@@ -1512,8 +1525,10 @@ function init() {
   elements.deviceAliasCancelBtn?.addEventListener("click", closeDeviceAliasDialog);
   elements.deviceAliasCloseBtn?.addEventListener("click", closeDeviceAliasDialog);
 
-  elements.zoneCardCasa?.addEventListener("click", () => setActiveZone("casa"));
-  elements.zoneCardFiis?.addEventListener("click", () => setActiveZone("fiis"));
+  elements.zoneCardCasa?.addEventListener("click", () => openZoneDialog("casa"));
+  elements.zoneCardFiis?.addEventListener("click", () => openZoneDialog("fiis"));
+  elements.casaDialogCloseBtn?.addEventListener("click", () => elements.casaDialog?.close());
+  elements.fiisDialogCloseBtn?.addEventListener("click", () => elements.fiisDialog?.close());
 
   for (const tab of elements.fiisFloorTabs) {
     tab.addEventListener("click", () => {
@@ -1523,7 +1538,6 @@ function init() {
 
   for (const floorEl of elements.fiisBuildingFloors) {
     floorEl.addEventListener("click", () => {
-      setActiveZone("fiis");
       setActiveFloor(Number(floorEl.dataset.floor) || 1);
     });
   }
