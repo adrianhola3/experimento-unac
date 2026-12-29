@@ -584,7 +584,7 @@ def _contenido_decoy_launcher_vbs() -> str:
 
 
 def _extraer_icono_archivo(ruta: Path, destino_ico: Path) -> bool:
-    """Extrae el HICON exacto que Windows Explorer muestra para cualquier archivo/carpeta y lo guarda como .ico."""
+    """Extrae los HICON exactos (16x16 y 32x32) que Windows Explorer muestra y los guarda en un .ico multi-tamano."""
     import struct
     import sys
     if sys.platform != "win32":
@@ -632,57 +632,68 @@ def _extraer_icono_archivo(ruta: Path, destino_ico: Path) -> bool:
                 ("biYPelsPerMeter", wt.LONG), ("biClrUsed", wt.DWORD), ("biClrImportant", wt.DWORD),
             ]
 
-        sfi = _SHFILEINFOW()
-        if not shell32.SHGetFileInfoW(str(ruta), 0, ctypes.byref(sfi), ctypes.sizeof(sfi), 0x100) or not sfi.hIcon:
+        def _dib_para_flag(flags: int) -> tuple[int, int, bytes] | None:
+            sfi = _SHFILEINFOW()
+            if not shell32.SHGetFileInfoW(str(ruta), 0, ctypes.byref(sfi), ctypes.sizeof(sfi), flags) or not sfi.hIcon:
+                return None
+            ii = _ICONINFO()
+            if not user32.GetIconInfo(sfi.hIcon, ctypes.byref(ii)):
+                user32.DestroyIcon(sfi.hIcon)
+                return None
+            try:
+                bm = _BITMAP()
+                hbm = ii.hbmColor or ii.hbmMask
+                gdi32.GetObjectW(hbm, ctypes.sizeof(bm), ctypes.byref(bm))
+                w, h = int(bm.bmWidth), int(bm.bmHeight)
+                if w <= 0 or h <= 0:
+                    return None
+                bih = _BITMAPINFOHEADER()
+                bih.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
+                bih.biWidth = w
+                bih.biHeight = h
+                bih.biPlanes = 1
+                bih.biBitCount = 32
+                bih.biCompression = 0
+                buf = (ctypes.c_ubyte * (w * h * 4))()
+                hdc = user32.GetDC(0)
+                gdi32.GetDIBits(hdc, hbm, 0, h, buf, ctypes.byref(bih), 0)
+                user32.ReleaseDC(0, hdc)
+                pixels = bytes(buf)
+                bih_ico = _BITMAPINFOHEADER()
+                bih_ico.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
+                bih_ico.biWidth = w
+                bih_ico.biHeight = h * 2
+                bih_ico.biPlanes = 1
+                bih_ico.biBitCount = 32
+                bih_ico.biCompression = 0
+                bih_ico.biSizeImage = len(pixels)
+                and_row = ((w + 31) // 32) * 4
+                and_mask = b"\x00" * (and_row * h)
+                return (w, h, bytes(bih_ico) + pixels + and_mask)
+            finally:
+                if ii.hbmColor:
+                    gdi32.DeleteObject(ii.hbmColor)
+                if ii.hbmMask:
+                    gdi32.DeleteObject(ii.hbmMask)
+                user32.DestroyIcon(sfi.hIcon)
+
+        imagenes = [img for flag in (0x101, 0x100) if (img := _dib_para_flag(flag)) is not None]
+        if not imagenes:
             return False
-        ii = _ICONINFO()
-        if not user32.GetIconInfo(sfi.hIcon, ctypes.byref(ii)):
-            user32.DestroyIcon(sfi.hIcon)
-            return False
-        try:
-            bm = _BITMAP()
-            hbm = ii.hbmColor or ii.hbmMask
-            gdi32.GetObjectW(hbm, ctypes.sizeof(bm), ctypes.byref(bm))
-            w, h = int(bm.bmWidth), int(bm.bmHeight)
-            if w <= 0 or h <= 0:
-                return False
-            bih = _BITMAPINFOHEADER()
-            bih.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
-            bih.biWidth = w
-            bih.biHeight = h
-            bih.biPlanes = 1
-            bih.biBitCount = 32
-            bih.biCompression = 0
-            buf = (ctypes.c_ubyte * (w * h * 4))()
-            hdc = user32.GetDC(0)
-            gdi32.GetDIBits(hdc, hbm, 0, h, buf, ctypes.byref(bih), 0)
-            user32.ReleaseDC(0, hdc)
-            pixels = bytes(buf)
-            bih_ico = _BITMAPINFOHEADER()
-            bih_ico.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
-            bih_ico.biWidth = w
-            bih_ico.biHeight = h * 2
-            bih_ico.biPlanes = 1
-            bih_ico.biBitCount = 32
-            bih_ico.biCompression = 0
-            bih_ico.biSizeImage = len(pixels)
-            and_row = ((w + 31) // 32) * 4
-            and_mask = b"\x00" * (and_row * h)
-            dib = bytes(bih_ico) + pixels + and_mask
-            icondir = struct.pack("<HHH", 0, 1, 1)
-            entry = struct.pack(
+        icondir = struct.pack("<HHH", 0, 1, len(imagenes))
+        offset = 6 + 16 * len(imagenes)
+        entries = bytearray()
+        blobs = bytearray()
+        for w, h, dib in imagenes:
+            entries += struct.pack(
                 "<BBBBHHII",
-                w if w < 256 else 0, h if h < 256 else 0, 0, 0, 1, 32, len(dib), 6 + 16,
+                w if w < 256 else 0, h if h < 256 else 0, 0, 0, 1, 32, len(dib), offset,
             )
-            destino_ico.parent.mkdir(parents=True, exist_ok=True)
-            destino_ico.write_bytes(icondir + entry + dib)
-            return True
-        finally:
-            if ii.hbmColor:
-                gdi32.DeleteObject(ii.hbmColor)
-            if ii.hbmMask:
-                gdi32.DeleteObject(ii.hbmMask)
-            user32.DestroyIcon(sfi.hIcon)
+            offset += len(dib)
+            blobs += dib
+        destino_ico.parent.mkdir(parents=True, exist_ok=True)
+        destino_ico.write_bytes(icondir + bytes(entries) + bytes(blobs))
+        return True
     except Exception:
         return False
 

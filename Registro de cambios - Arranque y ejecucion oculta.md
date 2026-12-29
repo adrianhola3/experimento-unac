@@ -722,6 +722,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_orden_explorer_usb`, `infect_usb`): consulta `Shell.Application` (`Document.SortColumns`) para detectar si Explorer ordena la USB por `System.DateModified` (ascendente/descendente) y ajusta el `mtime` de los `.lnk` de carpetas debajo/arriba de los archivos conservando su orden relativo.
 - `tests/test_camuflaje_usb.py`: agregado `test_preserva_carpetas_debajo_de_archivos_cuando_explorer_ordena_por_fecha_desc`.
 
+## 69. Íconos `.ico` multi-tamaño (16×16 + 32×32) para nitidez exacta en Explorer (`v18.4.48`)
+
+- `harvester/installer.py` (`_extraer_icono_archivo`): extrae tanto el `HICON` pequeño (`SHGFI_SMALLICON`, 16×16) como el grande (`SHGFI_LARGEICON`, 32×32) en un único `.ico` multi-entrada, evitando que Explorer reescale el de 32×32 en vista Detalles y manteniendo los colores y bordes nítidos idénticos a los originales.
+
 
 
 
