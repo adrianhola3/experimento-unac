@@ -1274,6 +1274,19 @@ th[aria-sort="descending"] .arrow-up {
   flex-wrap: wrap;
 }
 
+#estado-table tbody th {
+  text-align: left;
+  min-inline-size: 16rem;
+}
+
+#estado-table tbody th .user-cell {
+  flex-wrap: nowrap;
+}
+
+#estado-table tbody th .btn-inline-alias {
+  flex-shrink: 0;
+}
+
 .user-identity {
   display: flex;
   flex-direction: column;

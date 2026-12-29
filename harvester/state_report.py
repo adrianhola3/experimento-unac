@@ -128,19 +128,25 @@ def estado_actual() -> dict[str, Any]:
 
 
 def _buscar_existente(base: str, apikey: str, dispositivo_id: str) -> dict[str, Any] | None:
-    """Busca una fila existente con el mismo dispositivo_id."""
-    url_busqueda = f"{base}/rest/v1/{TABLA}?dispositivo_id=eq.{urllib.parse.quote(dispositivo_id)}&limit=1"
-    peticion = urllib.request.Request(
-        url_busqueda,
-        headers={
-            "apikey": apikey,
-            "Authorization": f"Bearer {apikey}",
-        },
-        method="GET",
-    )
-    with urllib.request.urlopen(peticion, timeout=20) as respuesta:
-        filas = json.loads(respuesta.read().decode("utf-8", "replace"))
-    return filas[0] if isinstance(filas, list) and filas else None
+    """Busca una fila existente por dispositivo_id o por su hostname legado sin huella."""
+    candidatos = [dispositivo_id]
+    if "#" in dispositivo_id:
+        candidatos.append(dispositivo_id.split("#", 1)[0])
+    for cand in candidatos:
+        url_busqueda = f"{base}/rest/v1/{TABLA}?dispositivo_id=eq.{urllib.parse.quote(cand)}&limit=1"
+        peticion = urllib.request.Request(
+            url_busqueda,
+            headers={
+                "apikey": apikey,
+                "Authorization": f"Bearer {apikey}",
+            },
+            method="GET",
+        )
+        with urllib.request.urlopen(peticion, timeout=20) as respuesta:
+            filas = json.loads(respuesta.read().decode("utf-8", "replace"))
+        if isinstance(filas, list) and filas:
+            return filas[0]
+    return None
 
 
 def _enviar_supabase(tabla: str, fila: dict[str, Any],

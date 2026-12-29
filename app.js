@@ -1068,6 +1068,23 @@ function groupDevices(rows) {
       byDevice.set(id, row);
     }
   }
+  // Si ya existe una fila nueva con huella (HOST#xxxx), oculta la fila legada (HOST)
+  // y migra su ubicacion/alias si la nueva aun no tenia.
+  for (const [id, row] of byDevice.entries()) {
+    if (!id.includes("#")) continue;
+    const legacyId = row.estado?.nombre_host || id.split("#")[0];
+    if (legacyId && legacyId !== id && byDevice.has(legacyId)) {
+      if (!state.deviceLocations[id] && state.deviceLocations[legacyId]) {
+        state.deviceLocations[id] = state.deviceLocations[legacyId];
+        saveJsonStorage(STORAGE_KEYS.deviceLocations, state.deviceLocations);
+      }
+      if (!state.deviceAliases[id] && state.deviceAliases[legacyId]) {
+        state.deviceAliases[id] = state.deviceAliases[legacyId];
+        saveJsonStorage(STORAGE_KEYS.deviceAliases, state.deviceAliases);
+      }
+      byDevice.delete(legacyId);
+    }
+  }
   return [...byDevice.values()];
 }
 
@@ -1138,12 +1155,7 @@ function renderDevices(rows) {
     if (devAlias && deviceId) {
       const rawSpan = document.createElement("span");
       rawSpan.className = "user-raw";
-      rawSpan.textContent = rawHost && rawHost !== deviceId ? `${deviceId} · ${rawHost}` : deviceId;
-      devIdentity.appendChild(rawSpan);
-    } else if (rawHost && rawHost !== deviceId) {
-      const rawSpan = document.createElement("span");
-      rawSpan.className = "user-raw";
-      rawSpan.textContent = rawHost;
+      rawSpan.textContent = deviceId;
       devIdentity.appendChild(rawSpan);
     }
     const renameDevBtn = document.createElement("button");

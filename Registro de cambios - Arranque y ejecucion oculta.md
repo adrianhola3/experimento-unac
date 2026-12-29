@@ -827,6 +827,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/state_report.py` (`host_name`, `_machine_suffix`, `dispositivo_id`, `estado_actual`), `harvester/core.py` (`device_name`), `harvester/installer.py` (`_es_principal`): genera el identificador único `hostname#xxxx` usando 4 dígitos hex del SHA-256 de `MachineGuid` (o `/etc/machine-id` / `uuid.getnode()`) para evitar colisiones si dos PCs tienen el mismo nombre, y reporta `nombre_host` dentro de `estado`.
 - `index.html`, `app.js` (`deviceAliases`, `#device-alias-dialog`): permite nombrar/renombrar cualquier dispositivo desde la tabla de estado y mostrar simultáneamente su nombre personalizado y su identificador/nombre real en registros, estado y plano FIIS.
 
+## 91. Deduplicación de filas legadas al migrar a `hostname#huella` (`v18.4.71`)
+
+- `harvester/state_report.py` (`_buscar_existente`): si aún no existe fila para `hostname#xxxx`, busca y actualiza (`PATCH`) la fila legada con `hostname` sin huella para evitar crear un dispositivo duplicado al actualizar.
+- `app.js` (`groupDevices`): fusiona cualquier fila legada `HOST` cuando ya existe `HOST#xxxx`, migrando automáticamente su ubicación (`deviceLocations`) y alias (`deviceAliases`) en `localStorage`.
+
 
 
 
