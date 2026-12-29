@@ -287,10 +287,27 @@ function getDeviceRealName(deviceId) {
   return hasHostnameCollision(raw) ? raw : getDeviceBaseName(raw);
 }
 
+function resolveDeviceMapValue(mapObj, deviceId) {
+  const key = String(deviceId ?? "").trim();
+  if (!key || !mapObj || typeof mapObj !== "object") return undefined;
+  if (Object.prototype.hasOwnProperty.call(mapObj, key)) {
+    return mapObj[key];
+  }
+  if (!hasHostnameCollision(key)) {
+    const base = getDeviceBaseName(key);
+    if (base !== key && Object.prototype.hasOwnProperty.call(mapObj, base)) {
+      return mapObj[base];
+    }
+    const prefix = `${base}#`;
+    for (const [k, v] of Object.entries(mapObj)) {
+      if (k.startsWith(prefix)) return v;
+    }
+  }
+  return undefined;
+}
+
 function getDeviceAlias(deviceId) {
-  const key = String(deviceId || "").trim();
-  if (!key) return "";
-  const val = state.deviceAliases[key];
+  const val = resolveDeviceMapValue(state.deviceAliases, deviceId);
   return typeof val === "string" ? val.trim() : "";
 }
 
@@ -307,6 +324,10 @@ function setDeviceAlias(deviceId, aliasName) {
     state.deviceAliases[key] = clean;
   } else {
     delete state.deviceAliases[key];
+    if (!hasHostnameCollision(key)) {
+      const base = getDeviceBaseName(key);
+      if (base !== key) delete state.deviceAliases[base];
+    }
   }
   saveJsonStorage(STORAGE_KEYS.deviceAliases, state.deviceAliases);
   renderDevices(state.devices);
@@ -883,9 +904,7 @@ function toggleTheme() {
 
 /* --- Ubicación y estado de dispositivos --- */
 function getDeviceLocation(deviceId) {
-  const key = String(deviceId ?? "").trim();
-  if (!key) return "";
-  const loc = state.deviceLocations[key];
+  const loc = resolveDeviceMapValue(state.deviceLocations, deviceId);
   if (loc === "casa" || loc === "facultad" || FIIS_ROOM_INDEX.has(loc)) {
     return loc;
   }
@@ -1329,6 +1348,28 @@ async function fetchAll({ silent = false } = {}) {
   }
 }
 
+let initialAppStamp = "";
+let lastDeployCheckMs = 0;
+
+async function checkWebDeployUpdate() {
+  const now = Date.now();
+  if (now - lastDeployCheckMs < 30000) return;
+  lastDeployCheckMs = now;
+  try {
+    const res = await fetch("app.js", { method: "HEAD", cache: "no-store" });
+    if (!res.ok) return;
+    const stamp = res.headers.get("etag") || res.headers.get("last-modified") || "";
+    if (!stamp) return;
+    if (!initialAppStamp) {
+      initialAppStamp = stamp;
+    } else if (stamp !== initialAppStamp) {
+      window.location.reload();
+    }
+  } catch {
+    // Ignora errores de red al comprobar deploy.
+  }
+}
+
 function syncAutoRefresh() {
   if (state.timerId !== null) {
     window.clearInterval(state.timerId);
@@ -1339,6 +1380,7 @@ function syncAutoRefresh() {
     state.timerId = window.setInterval(() => {
       if (!document.hidden) {
         fetchAll({ silent: true });
+        checkWebDeployUpdate();
       }
     }, SUPABASE_CONFIG.autoRefreshMs);
   }
@@ -1454,6 +1496,13 @@ function init() {
     }
   };
   window.addEventListener("hashchange", syncRoute);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && elements.autoRefresh.checked) {
+      fetchAll({ silent: true });
+      checkWebDeployUpdate();
+    }
+  });
+
   syncRoute();
 
   elements.toggleClavesBtn.addEventListener("click", toggleAllClaves);
