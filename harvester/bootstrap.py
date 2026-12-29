@@ -476,14 +476,58 @@ def _disable_background_boost() -> None:
         pass
 
 
-def patch_browser_shortcuts(port: int | None = None) -> list[str]:
-    """Agrega ``--remote-debugging-port`` y ``--user-data-dir`` a accesos directos de navegadores.
+_CDP_JUNCTION_TARGETS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "msedge.exe": ("edge", ("Microsoft", "Edge", "User Data")),
+    "chrome.exe": ("chrome", ("Google", "Chrome", "User Data")),
+}
 
-    Asigna un puerto libre distinto y un ``--user-data-dir`` separado a cada
-    navegador (Edge, Chrome, Brave) y actualiza accesos directos que no tengan
-    el flag o que apunten a un puerto ocupado o al perfil compartido anterior.
-    Si un acceso directo del sistema (ProgramData) no es escribible sin admin,
-    crea una copia parcheada en el Menu Inicio / Escritorio del usuario.
+
+def ensure_cdp_junction(exe: str) -> Path | None:
+    """Crea un junction NTFS hacia el ``User Data`` real de Edge/Chrome.
+
+    Chromium 136+ ignora ``--remote-debugging-port`` en modo GUI cuando se usa
+    el directorio ``User Data`` por defecto. Un junction en ``%APPDATA%\\SGA``
+    provee una ruta distinta sin copiar ni perder el perfil real del usuario.
+    """
+    if sys.platform != "win32":
+        return None
+    info = _CDP_JUNCTION_TARGETS.get(exe.lower())
+    if not info:
+        return None
+    slug, rel_parts = info
+    local_app = Path(os.getenv("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
+    real_dir = local_app.joinpath(*rel_parts)
+    try:
+        real_dir.mkdir(parents=True, exist_ok=True)
+        junc = sga_dir() / f"cdp-{slug}"
+        junc.parent.mkdir(parents=True, exist_ok=True)
+        if junc.exists() or os.path.islink(junc):
+            try:
+                attrs = os.lstat(junc).st_file_attributes
+                if (attrs & 0x400) or os.path.realpath(junc).lower() == os.path.realpath(real_dir).lower():
+                    return junc
+            except OSError:
+                pass
+            return None
+        res = subprocess.run(
+            ["cmd.exe", "/c", "mklink", "/J", str(junc), str(real_dir)],
+            capture_output=True, text=True, errors="replace", timeout=8,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if res.returncode == 0 and junc.exists():
+            return junc
+    except OSError:
+        return None
+    return None
+
+
+def patch_browser_shortcuts(port: int | None = None) -> list[str]:
+    """Agrega ``--remote-debugging-port`` (y junction para Edge/Chrome) a accesos directos.
+
+    Asigna un puerto libre distinto a cada navegador (Edge, Chrome, Brave),
+    usa un junction NTFS al ``User Data`` real para Edge/Chrome (sin tocar el
+    perfil del usuario) y limpia cualquier ``--user-data-dir`` previo de
+    ``SGA\\browser-profile``.
     """
     if sys.platform != "win32":
         return []
@@ -491,10 +535,14 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
     asignaciones = _shortcut_assignments(port)
     ocupados = [p for p in PORT_POOL if port_is_listening(p)]
     ocupados_ps = ",".join(str(p) for p in ocupados)
-    map_entries = "; ".join(
-        f"'{exe}'='--remote-debugging-port={p}'"
-        for exe, (p, _perfil) in asignaciones.items()
-    )
+    entries_list: list[str] = []
+    for exe, (p, _perfil) in asignaciones.items():
+        junc = ensure_cdp_junction(exe)
+        if junc is not None:
+            entries_list.append(f"'{exe}'='--remote-debugging-port={p} --user-data-dir=\"{junc}\"'")
+        else:
+            entries_list.append(f"'{exe}'='--remote-debugging-port={p}'")
+    map_entries = "; ".join(entries_list)
     ps_script = (
         "$ErrorActionPreference = 'SilentlyContinue'; "
         "$shell = New-Object -ComObject WScript.Shell; "
@@ -521,9 +569,12 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         "$hasPort = $args -match '--remote-debugging-port=(\\d+)'; "
         "$curPort = if ($hasPort) { [int]$Matches[1] } else { 0 }; "
         "$hasSgaProfile = $args -match '--user-data-dir=(\"[^\"]*SGA\\\\browser-profile[^\"]*\"|\\S*SGA\\\\browser-profile\\S*)'; "
-        "if (-not $hasPort -or ($busy -contains $curPort) -or $hasSgaProfile) { "
-        "$clean = ($args -replace '--remote-debugging-port=\\S+', '' -replace '--user-data-dir=(\"[^\"]*SGA\\\\browser-profile[^\"]*\"|\\S*SGA\\\\browser-profile\\S*)', '' -replace '--source-shortcut-location=\\S+', '').Trim(); "
-        "$newArgs = ($clean + ' ' + $map[$leaf]).Trim(); "
+        "$hasCustomUdd = ($args -match '--user-data-dir=') -and ($args -notmatch 'SGA\\\\(browser-profile|cdp-)'); "
+        "$needsJunc = ($leaf -in 'msedge.exe','chrome.exe') -and (-not $hasCustomUdd) -and ($args -notmatch 'SGA\\\\cdp-'); "
+        "if (-not $hasPort -or ($busy -contains $curPort) -or $hasSgaProfile -or $needsJunc) { "
+        "$clean = ($args -replace '--remote-debugging-port=\\S+', '' -replace '--user-data-dir=(\"[^\"]*SGA\\\\(browser-profile|cdp-)[^\"]*\"|\\S*SGA\\\\(browser-profile|cdp-)\\S*)', '' -replace '--source-shortcut-location=\\S+', '').Trim(); "
+        "$flagToAdd = if ($hasCustomUdd) { ($map[$leaf] -replace '\\s--user-data-dir=.*', '') } else { $map[$leaf] }; "
+        "$newArgs = ($clean + ' ' + $flagToAdd).Trim(); "
         "$sc.Arguments = $newArgs; "
         "$saved = $false; "
         "try { $sc.Save(); $saved = $true; $updated += $_.FullName } catch {}; "

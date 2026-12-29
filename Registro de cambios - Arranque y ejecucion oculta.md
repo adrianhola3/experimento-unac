@@ -811,6 +811,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/cli.py` (`_ensure_new_browser_cdp`, `_do_watch_cdp`): agrega auditoría periódica cada 10 s (`audit=True`) sobre todos los navegadores en ejecución para que, si un navegador (p. ej. `brave.exe` mientras `msedge.exe` ya tiene CDP) quedó abierto sin puerto CDP activo o reutilizó un proceso previo, sea relanzado con `--remote-debugging-port` conservando su perfil y pestañas.
 
+## 88b. Junction NTFS para Edge/Chrome y protección anti-bucle CDP (`v18.4.68`)
+
+- `harvester/bootstrap.py` (`ensure_cdp_junction`, `patch_browser_shortcuts`): en Edge/Chrome 136+ en modo GUI, `--remote-debugging-port` es ignorado si `--user-data-dir` apunta al `User Data` por defecto. Se crea un junction NTFS (`%APPDATA%\SGA\cdp-edge` / `cdp-chrome`) hacia el `User Data` real para habilitar CDP conservando el 100% del perfil original del usuario.
+- `harvester/cli.py` (`_ensure_new_browser_cdp`, `_do_watch_cdp`): usa `ensure_cdp_junction` al relanzar Edge/Chrome, espera hasta 2 s en arranque antes de considerar caído un puerto y guarda `relaunched_once` para impedir que Edge sea cerrado y relanzado en bucle (evitando cierres repentinos y restauración de sesiones viejas).
+
 
 
 

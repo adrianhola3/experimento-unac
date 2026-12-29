@@ -808,6 +808,7 @@ def _ensure_new_browser_cdp(
     now: float,
     cooldown: float = 15.0,
     audit: bool = False,
+    relaunched_once: set[str] | None = None,
 ) -> set[str]:
     """Si un navegador arranco sin CDP, lo relanza con CDP activo."""
     import re
@@ -815,6 +816,8 @@ def _ensure_new_browser_cdp(
     import time
 
     current = _running_chromium_exes()
+    if relaunched_once is not None:
+        relaunched_once.intersection_update(current)
     nuevos = current if audit else (current - prev_running)
     puertos_usados: set[int] = set()
     for exe in sorted(nuevos):
@@ -828,28 +831,48 @@ def _ensure_new_browser_cdp(
             port_num = int(m.group(1))
             if _listening_ports([port_num]):
                 continue
-            time.sleep(0.8)
-            if _listening_ports([port_num]):
-                continue
+            if not audit:
+                escuchando = False
+                for _ in range(5):
+                    time.sleep(0.4)
+                    if _listening_ports([port_num]):
+                        escuchando = True
+                        break
+                if escuchando:
+                    continue
+            # Evita matar en bucle un navegador que ya fue relanzado con nuestros flags.
+            if relaunched_once is not None and exe in relaunched_once:
+                if exe not in ("msedge.exe", "chrome.exe") or "sga\\cdp-" in cmdline.lower() or "--user-data-dir=" in cmdline.lower():
+                    continue
         free_port = bootstrap.pick_free_port(exclude=puertos_usados)
         puertos_usados.add(free_port)
         urls = _extract_urls_from_cmdline(cmdline)
         extra_args: list[str] = []
+        has_custom_udd = False
         parts = re.findall(r'(?:[^\s"]|"[^"]*")+', cmdline)
         for part in parts[1:]:
             clean = part.replace('"', "")
             if clean.startswith(("--profile-directory=", "--app=")):
                 extra_args.append(clean)
-            elif clean.startswith("--user-data-dir=") and "browser-profile" not in clean.lower():
-                extra_args.append(clean)
+            elif clean.startswith("--user-data-dir="):
+                low = clean.lower()
+                if "browser-profile" not in low and "sga\\cdp-" not in low:
+                    extra_args.append(clean)
+                    has_custom_udd = True
+        if not has_custom_udd:
+            junc = bootstrap.ensure_cdp_junction(exe)
+            if junc is not None:
+                extra_args.append(f"--user-data-dir={junc}")
         last_relaunch[exe] = now
+        if relaunched_once is not None:
+            relaunched_once.add(exe)
         try:
             subprocess.run(
                 ["taskkill.exe", "/IM", exe, "/F"],
                 capture_output=True, timeout=5,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
-            time.sleep(0.3)
+            time.sleep(0.5)
         except OSError:
             pass
         cmd = [
@@ -917,6 +940,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     ultimo_capturado: tuple[str, str] | None = None
     prev_browsers: set[str] = set()
     last_relaunch: dict[str, float] = {}
+    relaunched_once: set[str] = set()
     last_audit = 0.0
     while True:
         ahora = time.monotonic()
@@ -925,6 +949,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
             last_audit = ahora
         prev_browsers = _ensure_new_browser_cdp(
             prev_browsers, last_relaunch, ahora, audit=hacer_audit,
+            relaunched_once=relaunched_once,
         )
         # Busca todos los puertos activos que tengan una pestana del SGA abierta.
         candidatos: list[int] = []

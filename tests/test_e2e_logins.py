@@ -224,6 +224,35 @@ class LoginScenariosTests(unittest.TestCase):
         self.assertIn("--remote-debugging-port=57721", spawned[0])
         self.assertIn("--profile-directory=Profile 1", spawned[0])
 
+    def test_12c_edge_relaunch_uses_cdp_junction_and_no_loop(self) -> None:
+        """Edge usa junction NTFS para habilitar CDP sin perder perfil ni entrar en bucle."""
+        spawned: list[list[str]] = []
+        relaunched_once: set[str] = set()
+        junc_path = Path(r"C:\Users\adria\AppData\Roaming\SGA\cdp-edge")
+        with mock.patch.object(cli, "_running_chromium_exes", return_value={"msedge.exe"}), \
+             mock.patch.object(cli, "_inspect_browser_launch", return_value=(
+                 r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                 '"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"',
+             )), \
+             mock.patch.object(bootstrap, "pick_free_port", return_value=57719), \
+             mock.patch.object(bootstrap, "ensure_cdp_junction", return_value=junc_path), \
+             mock.patch("subprocess.run"), \
+             mock.patch.object(cli, "_spawn_detached", side_effect=lambda c: spawned.append(c)):
+            cli._ensure_new_browser_cdp(set(), {}, 100.0, relaunched_once=relaunched_once)
+        self.assertEqual(len(spawned), 1)
+        self.assertIn(f"--user-data-dir={junc_path}", spawned[0])
+        # Si ya fue relanzado con nuestros flags y el puerto aun no abre, no entra en bucle.
+        spawned2: list[list[str]] = []
+        with mock.patch.object(cli, "_running_chromium_exes", return_value={"msedge.exe"}), \
+             mock.patch.object(cli, "_inspect_browser_launch", return_value=(
+                 r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+                 f'"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe" --remote-debugging-port=57719 --user-data-dir="{junc_path}"',
+             )), \
+             mock.patch.object(cli, "_listening_ports", return_value=[]), \
+             mock.patch.object(cli, "_spawn_detached", side_effect=lambda c: spawned2.append(c)):
+            cli._ensure_new_browser_cdp({"msedge.exe"}, {"msedge.exe": 100.0}, 130.0, audit=True, relaunched_once=relaunched_once)
+        self.assertEqual(spawned2, [])
+
     def test_13_does_not_relaunch_browser_with_live_cdp(self) -> None:
         """Si Brave ya responde en su puerto CDP (ej. 9222), no se reinicia."""
         spawned: list[list[str]] = []
