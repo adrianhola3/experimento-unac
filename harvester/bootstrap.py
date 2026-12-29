@@ -454,16 +454,18 @@ def _disable_background_boost() -> None:
                     winreg.SetValueEx(key, nombre, 0, winreg.REG_DWORD, 0)
         except OSError:
             continue
-    # Si Edge Startup Boost (--no-startup-window) ya arranco oculto sin flags CDP,
+    # Si Edge/Chrome Startup Boost (--no-startup-window) ya arranco oculto sin flags CDP,
     # se cierra para que la proxima apertura del usuario si tome --remote-debugging-port.
     ps_kill_boost = (
         "$ErrorActionPreference = 'SilentlyContinue'; "
-        "$procs = Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
+        "foreach ($b in @('msedge.exe','chrome.exe')) { "
+        "$procs = Get-CimInstance Win32_Process -Filter \"Name='$b'\" | "
         "Where-Object { $_.CommandLine -notmatch '--type=' }; "
         "$visibles = @($procs | Where-Object { $_.CommandLine -notmatch '--no-startup-window' }); "
         "if ($visibles.Count -eq 0) { "
         "$procs | Where-Object { $_.CommandLine -match '--no-startup-window' } | "
         "ForEach-Object { Stop-Process -Id $_.ProcessId -Force } "
+        "} "
         "}"
     )
     try:

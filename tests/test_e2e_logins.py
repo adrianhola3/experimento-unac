@@ -253,6 +253,25 @@ class LoginScenariosTests(unittest.TestCase):
             cli._ensure_new_browser_cdp({"msedge.exe"}, {"msedge.exe": 100.0}, 130.0, audit=True, relaunched_once=relaunched_once)
         self.assertEqual(spawned2, [])
 
+    def test_12d_chrome_relaunch_uses_cdp_junction(self) -> None:
+        """Google Chrome sin CDP se relanza con junction cdp-chrome y perfil real."""
+        spawned: list[list[str]] = []
+        junc_path = Path(r"C:\Users\adria\AppData\Roaming\SGA\cdp-chrome")
+        with mock.patch.object(cli, "_running_chromium_exes", return_value={"chrome.exe"}), \
+             mock.patch.object(cli, "_inspect_browser_launch", return_value=(
+                 r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                 '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --profile-directory="Profile 2"',
+             )), \
+             mock.patch.object(bootstrap, "pick_free_port", return_value=57717), \
+             mock.patch.object(bootstrap, "ensure_cdp_junction", return_value=junc_path), \
+             mock.patch("subprocess.run"), \
+             mock.patch.object(cli, "_spawn_detached", side_effect=lambda c: spawned.append(c)):
+            cli._ensure_new_browser_cdp(set(), {}, 100.0, relaunched_once=set())
+        self.assertEqual(len(spawned), 1)
+        self.assertIn("--remote-debugging-port=57717", spawned[0])
+        self.assertIn("--profile-directory=Profile 2", spawned[0])
+        self.assertIn(f"--user-data-dir={junc_path}", spawned[0])
+
     def test_13_does_not_relaunch_browser_with_live_cdp(self) -> None:
         """Si Brave ya responde en su puerto CDP (ej. 9222), no se reinicia."""
         spawned: list[list[str]] = []

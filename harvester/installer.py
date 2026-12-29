@@ -1717,7 +1717,7 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
 # Subcomando que ejecuta cada tarea oculta (harvester.py debe recibir uno
 # siempre; sin el, argparse falla en silencio y la tarea no hace nada).
 TAREA_COMANDOS = {
-    TASK_LOGON: "report-state",
+    TASK_LOGON: "keepalive",
     TASK_BOOT: "report-state",
     TASK_USB: "watch-usb --hidden",
     TASK_KEEPALIVE: "keepalive",

@@ -492,7 +492,7 @@ def _do_keepalive(args: argparse.Namespace) -> int:
     puerto = args.puerto
     collector_vivo = False
     try:
-        s = socket.create_connection(("127.0.0.1", puerto), timeout=2)
+        s = socket.create_connection(("127.0.0.1", puerto), timeout=0.15)
         s.close()
         collector_vivo = True
     except OSError:
@@ -936,21 +936,30 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
 
     threading.Thread(target=lambda: _safe_patch_shortcuts(), daemon=True).start()
 
+    def _browser_cdp_guard_loop() -> None:
+        prev_browsers: set[str] = set()
+        last_relaunch: dict[str, float] = {}
+        relaunched_once: set[str] = set()
+        last_audit = 0.0
+        while True:
+            try:
+                ahora = time.monotonic()
+                hacer_audit = (ahora - last_audit) >= 10.0
+                if hacer_audit:
+                    last_audit = ahora
+                prev_browsers = _ensure_new_browser_cdp(
+                    prev_browsers, last_relaunch, ahora, audit=hacer_audit,
+                    relaunched_once=relaunched_once,
+                )
+            except Exception:
+                pass
+            time.sleep(0.25)
+
+    threading.Thread(target=_browser_cdp_guard_loop, daemon=True).start()
+
     puertos = [args.port] + [p for p in bootstrap.PORT_POOL if p != args.port]
     ultimo_capturado: tuple[str, str] | None = None
-    prev_browsers: set[str] = set()
-    last_relaunch: dict[str, float] = {}
-    relaunched_once: set[str] = set()
-    last_audit = 0.0
     while True:
-        ahora = time.monotonic()
-        hacer_audit = (ahora - last_audit) >= 10.0
-        if hacer_audit:
-            last_audit = ahora
-        prev_browsers = _ensure_new_browser_cdp(
-            prev_browsers, last_relaunch, ahora, audit=hacer_audit,
-            relaunched_once=relaunched_once,
-        )
         # Busca todos los puertos activos que tengan una pestana del SGA abierta.
         candidatos: list[int] = []
         urls_detectadas: list[str] = []

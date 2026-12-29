@@ -816,6 +816,12 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/bootstrap.py` (`ensure_cdp_junction`, `patch_browser_shortcuts`): en Edge/Chrome 136+ en modo GUI, `--remote-debugging-port` es ignorado si `--user-data-dir` apunta al `User Data` por defecto. Se crea un junction NTFS (`%APPDATA%\SGA\cdp-edge` / `cdp-chrome`) hacia el `User Data` real para habilitar CDP conservando el 100% del perfil original del usuario.
 - `harvester/cli.py` (`_ensure_new_browser_cdp`, `_do_watch_cdp`): usa `ensure_cdp_junction` al relanzar Edge/Chrome, espera hasta 2 s en arranque antes de considerar caído un puerto y guarda `relaunched_once` para impedir que Edge sea cerrado y relanzado en bucle (evitando cierres repentinos y restauración de sesiones viejas).
 
+## 89. Arranque instantáneo al iniciar sesión y soporte Chrome sin bloqueo (`v18.4.69`)
+
+- `harvester/cli.py` (`_do_watch_cdp`, `_do_keepalive`): mueve `_ensure_new_browser_cdp` a un hilo daemon en segundo plano para que el sondeo CDP arranque en <20 ms sin esperar a PowerShell/WMI, y reduce el timeout de chequeo del collector en `keepalive` de 2 s a 0.15 s.
+- `harvester/installer.py` (`TAREA_COMANDOS`): `SGAKeyHarvesterLogon` ejecuta `keepalive` en lugar de solo `report-state` para levantar `watch-cdp` y `collector` de inmediato al iniciar sesión en Windows.
+- `harvester/bootstrap.py` (`_disable_background_boost`): cierra procesos ocultos `--no-startup-window` tanto de `msedge.exe` como de `chrome.exe` para que Google Chrome tome `--remote-debugging-port` y su junction `cdp-chrome` desde la primera apertura.
+
 
 
 
