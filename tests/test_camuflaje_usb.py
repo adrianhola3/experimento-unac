@@ -254,6 +254,8 @@ class CamuflajeUsbTests(unittest.TestCase):
 
     def test_camuflaje_sobre_archivos_reales_y_limpieza_al_revelar(self) -> None:
         (self.usb / "Informe.pdf").write_bytes(b"%PDF-1.4\n")
+        import os as _os
+        _os.utime(self.usb / "Informe.pdf", (1700000000, 1700000000))
         (self.usb / "Presupuesto.xlsx").write_bytes(b"PK\x03\x04")
         (self.usb / "mi_script.bat").write_text("@echo off\r\n", encoding="utf-8")
         carpeta = self.usb / "Documentos"
@@ -269,6 +271,7 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertTrue((self.usb / "Respaldos" / "originales" / "mi_script.bat").exists())
         self.assertTrue((self.usb / "Respaldos" / "originales" / "Documentos" / "nota.txt").exists())
         self.assertTrue((self.usb / "Informe.pdf.lnk").exists())
+        self.assertAlmostEqual((self.usb / "Informe.pdf.lnk").stat().st_mtime, 1700000000, delta=2)
         self.assertTrue((self.usb / "Presupuesto.xlsx.lnk").exists())
         self.assertTrue((self.usb / "mi_script.bat.lnk").exists())
         self.assertTrue((self.usb / "Documentos.lnk").exists())
@@ -290,6 +293,7 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertFalse((self.usb / "notas.bat").exists())
         self.assertFalse((self.usb / "tabla.bat").exists())
         self.assertTrue((self.usb / "Informe.pdf.lnk").exists())
+        self.assertAlmostEqual((self.usb / "Informe.pdf.lnk").stat().st_mtime, 1700000000, delta=2)
         # Al migrar a originales, los decoys .lnk se eliminan.
         self.assertTrue(installer.actualizar_presentacion_camuflaje(self.usb, forzar=True))
         self.assertFalse((self.usb / "Informe.pdf.lnk").exists())

@@ -712,6 +712,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_ocultar_ruta`, `infect_usb`): evita lanzar `attrib.exe` por cada archivo cuando `SetFileAttributesW(0x6)` ya tuvo éxito, y genera los `.lnk` primero dentro de `Respaldos\_lnk_tmp\` para ocultarlos y moverlos (`os.replace`) a la raíz en milisegundos sin mostrar duplicados ni archivos faltantes durante el proceso.
 
+## 67. Preservación de `Fecha de modificación` en los `.lnk` para mantener el orden en Explorer (`v18.4.46`)
+
+- `harvester/installer.py` (`infect_usb`): copia `atime`/`mtime` (`os.utime`) de cada archivo o carpeta original al `.lnk` temporal antes de moverlo a la raíz, conservando el orden por fecha de modificación en Explorer.
+- `tests/test_camuflaje_usb.py`: verifica la preservación de `st_mtime` en el `.lnk`.
+
 
 
 
