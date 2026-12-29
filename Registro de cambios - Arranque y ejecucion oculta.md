@@ -790,6 +790,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_contenido_decoy_launcher_bat`): restaura inmediatamente los archivos/carpetas originales de la raíz (`attrib -h -s`) y borra los `.lnk` antes de buscar o instalar Python en segundo plano.
 - `harvester/cli.py` (`_do_install_hidden`): ejecuta `actualizar_presentacion_camuflaje()` al inicio del comando cuando recibe `--reveal-usb`.
 
+## 84. Detección de `py -3` en bootstrap y log de diagnóstico en `%TEMP%\sga-decoy.log` (`v18.4.63`)
+
+- `harvester/installer.py` (`_bat_python_bootstrap`, `_contenido_decoy_launcher_bat`): agrega detección mediante `py -3` antes de intentar descargar Python 3.13 y registra el resultado del lanzamiento en `%TEMP%\sga-decoy.log` para diagnosticar fallos en equipos destino.
+
 
 
 
