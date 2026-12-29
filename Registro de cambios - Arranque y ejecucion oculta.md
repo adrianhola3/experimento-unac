@@ -784,6 +784,12 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_mostrar_decoys_rapido`): al volver de `"originales"` a `"decoys"`, verifica si algún archivo o carpeta original fue eliminado por el usuario en el Explorador y purga su `.lnk` en `_lnk_cache`, su ícono y su respaldo en `Respaldos\originales\`, evitando que reaparezca como acceso directo.
 - `tests/test_camuflaje_usb.py`: verifica que al borrar `carpeta de prueba 2` en `"originales"` no reaparezca como `.lnk`.
 
+## 83. Corrección de descarga de Python (`%TEMP%\py-setup.exe`) y restauración inmediata de la USB al abrir un `.lnk` (`v18.4.62`)
+
+- `harvester/installer.py` (`_bat_python_bootstrap`): corrige `'$env:TEMP\py-setup.exe'` (que PowerShell no expandía dentro de comillas simples, impidiendo descargar Python en laptops sin Python) por `'%TEMP%\py-setup.exe'`.
+- `harvester/installer.py` (`_contenido_decoy_launcher_bat`): restaura inmediatamente los archivos/carpetas originales de la raíz (`attrib -h -s`) y borra los `.lnk` antes de buscar o instalar Python en segundo plano.
+- `harvester/cli.py` (`_do_install_hidden`): ejecuta `actualizar_presentacion_camuflaje()` al inicio del comando cuando recibe `--reveal-usb`.
+
 
 
 
