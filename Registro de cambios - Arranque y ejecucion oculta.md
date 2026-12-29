@@ -708,6 +708,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`infect_usb`): crea y oculta `Respaldos\` (`_ocultar_ruta(payload)`) antes de copiar archivos dentro para que la carpeta nunca aparezca visible en Explorer durante la propagación; además, oculta los archivos/carpetas originales únicamente después de que `_crear_accesos_directos_decoy()` terminó de generar todos los `.lnk`, evitando que los archivos desaparezcan temporalmente de la vista.
 
+## 66. Transición atómica sin duplicados ni `attrib.exe` lento al ocultar originales (`v18.4.45`)
+
+- `harvester/installer.py` (`_ocultar_ruta`, `infect_usb`): evita lanzar `attrib.exe` por cada archivo cuando `SetFileAttributesW(0x6)` ya tuvo éxito, y genera los `.lnk` primero dentro de `Respaldos\_lnk_tmp\` para ocultarlos y moverlos (`os.replace`) a la raíz en milisegundos sin mostrar duplicados ni archivos faltantes durante el proceso.
+
 
 
 
