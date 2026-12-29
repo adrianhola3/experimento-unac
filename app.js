@@ -287,6 +287,15 @@ function getDeviceRealName(deviceId) {
   return hasHostnameCollision(raw) ? raw : getDeviceBaseName(raw);
 }
 
+const DEVICE_STALE_MS = 10 * 60 * 1000;
+
+function isDeviceOnline(row) {
+  if (!row?.estado?.activo) return false;
+  const updatedMs = Date.parse(row.fecha_actualizacion || row.estado?.ultima_senal || "");
+  if (Number.isNaN(updatedMs)) return false;
+  return Date.now() - updatedMs <= DEVICE_STALE_MS;
+}
+
 function resolveDeviceMapValue(mapObj, deviceId) {
   const key = String(deviceId ?? "").trim();
   if (!key || !mapObj || typeof mapObj !== "object") return undefined;
@@ -966,7 +975,7 @@ function renderBlueprint(grouped) {
       chip.setAttribute("aria-pressed", String(state.selectedDeviceId === id));
 
       const dot = document.createElement("span");
-      dot.className = `device-chip-dot ${estado.activo ? "device-chip-dot--active" : ""}`;
+      dot.className = `device-chip-dot ${isDeviceOnline(row) ? "device-chip-dot--active" : ""}`;
       dot.setAttribute("aria-hidden", "true");
 
       const name = document.createElement("span");
@@ -1084,7 +1093,7 @@ function createRoomNodePill(deviceRow) {
   const pill = document.createElement("span");
   pill.className = "node-pill";
   const dot = document.createElement("span");
-  dot.className = `node-dot ${deviceRow.estado?.activo ? "node-dot--active" : ""}`;
+  dot.className = `node-dot ${isDeviceOnline(deviceRow) ? "node-dot--active" : ""}`;
   dot.setAttribute("aria-hidden", "true");
   const label = document.createElement("span");
   const devId = deviceRow.dispositivo_id || "";
@@ -1275,9 +1284,10 @@ function renderDevices(rows) {
       : "—";
 
     const tdActive = document.createElement("td");
+    const online = isDeviceOnline(row);
     const statusPill = document.createElement("span");
-    statusPill.className = `status-pill ${estado.activo ? "status-pill--active" : "status-pill--inactive"}`;
-    statusPill.textContent = estado.activo ? "Activo" : "Inactivo";
+    statusPill.className = `status-pill ${online ? "status-pill--active" : "status-pill--inactive"}`;
+    statusPill.textContent = online ? "Activo" : "Inactivo";
     tdActive.appendChild(statusPill);
 
     const tdUpdated = document.createElement("td");
