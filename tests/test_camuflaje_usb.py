@@ -302,6 +302,15 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertFalse((self.usb / "carpeta de prueba 2.lnk").exists())
         self.assertTrue((self.usb / "Respaldos" / "_lnk_cache" / "carpeta de prueba 2.lnk").exists())
         self.assertTrue(carpeta2.exists())
+
+        # Si el usuario borra carpeta2 mientras Explorer esta abierto, al volver a decoys
+        # no debe resucitar carpeta2.lnk ni dejar respaldo en originales/.
+        import shutil as _shutil
+        _shutil.rmtree(carpeta2)
+        installer._mostrar_decoys_rapido(self.usb)
+        self.assertFalse((self.usb / "carpeta de prueba 2.lnk").exists())
+        self.assertFalse((self.usb / "Respaldos" / "_lnk_cache" / "carpeta de prueba 2.lnk").exists())
+        self.assertFalse((self.usb / "Respaldos" / "originales" / "carpeta de prueba 2").exists())
         # Re-infeccion por nueva version cuando los originales ya estan ocultos en raiz:
         # debe regenerar .lnk desde Respaldos/originales y NO crear notas.bat/tabla.bat.
         self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, version="v-nueva", camuflaje=True))

@@ -1495,7 +1495,7 @@ def _mostrar_originales_rapido(ruta_usb: Path) -> bool:
 
 
 def _mostrar_decoys_rapido(ruta_usb: Path) -> bool:
-    """Restaura decoys .lnk desde _lnk_cache y oculta originales en milisegundos."""
+    """Restaura decoys .lnk desde _lnk_cache, purga eliminados y oculta originales en milisegundos."""
     import json
     payload = ruta_usb / PAYLOAD_DIRNAME
     camuflaje_marker = payload / CAMUFLAJE_MARKER_NAME
@@ -1508,7 +1508,24 @@ def _mostrar_decoys_rapido(ruta_usb: Path) -> bool:
         return False
     if estado.get("presentation") == "decoys":
         return False
+    decoys_vigentes: list[str] = []
+    orig_dir = payload / PAYLOAD_HIDDEN_SUBDIRNAME
+    icons_dir = payload / "icons"
     for nombre_decoy in list(estado.get("decoys") or []):
+        if nombre_decoy.lower().endswith(".lnk"):
+            orig_name = nombre_decoy[:-4]
+            orig = ruta_usb / orig_name
+            if not orig.exists():
+                # El usuario borro este archivo/carpeta en el Explorador: purgar decoy y respaldo.
+                (cache_dir / nombre_decoy).unlink(missing_ok=True)
+                (ruta_usb / nombre_decoy).unlink(missing_ok=True)
+                (icons_dir / f"{orig_name}.ico").unlink(missing_ok=True)
+                respaldo = orig_dir / orig_name
+                if respaldo.is_dir():
+                    shutil.rmtree(respaldo, ignore_errors=True)
+                elif respaldo.exists():
+                    respaldo.unlink(missing_ok=True)
+                continue
         src = cache_dir / nombre_decoy
         if src.exists():
             dst = ruta_usb / nombre_decoy
@@ -1522,6 +1539,8 @@ def _mostrar_decoys_rapido(ruta_usb: Path) -> bool:
                 orig = ruta_usb / nombre_decoy[:-4]
                 if orig.exists():
                     _ocultar_ruta(orig)
+        decoys_vigentes.append(nombre_decoy)
+    estado["decoys"] = decoys_vigentes
     estado["presentation"] = "decoys"
     _escribir_en_usb_resilente(camuflaje_marker, json.dumps(estado, ensure_ascii=False, indent=1) + "\n")
     _refrescar_explorer(ruta_usb, solo_carpeta=True)

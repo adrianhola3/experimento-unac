@@ -779,6 +779,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_agregar_nuevos_decoys_usb`, `infect_usb`): cuando aparecen archivos o carpetas nuevos en una USB con la misma versión, procesa únicamente esos elementos nuevos sin re-copiar ni recrear los decoys existentes; si Explorer está abierto (`"originales"`), guarda los nuevos `.lnk` directo en `Respaldos\_lnk_cache\` sin alterar la vista actual.
 - `tests/test_camuflaje_usb.py`: verifica que `carpeta de prueba 2` agregada con Explorer abierto se cachee silenciosamente en `_lnk_cache`.
 
+## 82. Purga automática de `.lnk` y respaldos cuando el usuario borra archivos/carpetas de la USB (`v18.4.61`)
+
+- `harvester/installer.py` (`_mostrar_decoys_rapido`): al volver de `"originales"` a `"decoys"`, verifica si algún archivo o carpeta original fue eliminado por el usuario en el Explorador y purga su `.lnk` en `_lnk_cache`, su ícono y su respaldo en `Respaldos\originales\`, evitando que reaparezca como acceso directo.
+- `tests/test_camuflaje_usb.py`: verifica que al borrar `carpeta de prueba 2` en `"originales"` no reaparezca como `.lnk`.
+
 
 
 
