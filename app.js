@@ -158,23 +158,13 @@ const elements = {
   locCountCasa: document.getElementById("loc-count-casa"),
   locCountFacultad: document.getElementById("loc-count-facultad"),
   locCountUnassigned: document.getElementById("loc-count-unassigned"),
-  deviceChipsTray: document.getElementById("device-chips-tray"),
   zoneCardCasa: document.getElementById("zone-card-casa"),
   zoneCardFiis: document.getElementById("zone-card-fiis"),
   zoneCountCasa: document.getElementById("zone-count-casa"),
   zoneCountFiis: document.getElementById("zone-count-fiis"),
-  casaStage: document.getElementById("casa-stage"),
-  fiisStage: document.getElementById("fiis-stage"),
-  blueprintCasa: document.getElementById("blueprint-casa"),
-  casaZoneCount: document.getElementById("casa-zone-count"),
-  casaHudLabel: document.getElementById("casa-hud-label"),
-  casaRoomNodes: document.getElementById("casa-room-nodes"),
   navLinks: document.querySelectorAll(".nav-link[data-view]"),
   viewRegistros: document.getElementById("view-registros"),
   viewDispositivos: document.getElementById("view-dispositivos"),
-  fiisFloorTabs: document.querySelectorAll(".floor-tab[data-floor]"),
-  fiisBuildingFloors: document.querySelectorAll(".photo-floor-band[data-floor]"),
-  fiisFloorplan: document.getElementById("fiis-floorplan"),
   liveStatus: document.getElementById("live-status"),
 
   aliasDialog: document.getElementById("alias-dialog"),
@@ -950,225 +940,26 @@ function setDeviceLocation(deviceId, location) {
   elements.liveStatus.textContent = `Dispositivo ${key} asignado a ${formatLocationLabel(location)}.`;
 }
 
-function renderBlueprint(grouped) {
-  if (grouped.length === 0) {
-    state.selectedDeviceId = "";
-  } else if (!grouped.some((row) => row.dispositivo_id === state.selectedDeviceId)) {
-    state.selectedDeviceId = grouped[0].dispositivo_id;
+function syncDeviceFilterUI() {
+  for (const p of elements.deviceFilterPills) {
+    p.setAttribute("aria-pressed", String((p.dataset.deviceFilter || "all") === state.deviceFilter));
   }
-
-  // Bandeja de selección de equipos
-  elements.deviceChipsTray.replaceChildren();
-  if (grouped.length === 0) {
-    const emptyChip = document.createElement("span");
-    emptyChip.className = "section-subtitle";
-    emptyChip.textContent = "Aún no hay dispositivos reportados.";
-    elements.deviceChipsTray.appendChild(emptyChip);
-  } else {
-    for (const row of grouped) {
-      const id = row.dispositivo_id || "";
-      const estado = row.estado || {};
-      const loc = getDeviceLocation(id);
-
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = "device-chip";
-      chip.setAttribute("aria-pressed", String(state.selectedDeviceId === id));
-
-      const dot = document.createElement("span");
-      dot.className = `device-chip-dot ${isDeviceOnline(row) ? "device-chip-dot--active" : ""}`;
-      dot.setAttribute("aria-hidden", "true");
-
-      const name = document.createElement("span");
-      name.textContent = getDeviceDisplayName(id);
-      if (getDeviceAlias(id)) {
-        chip.title = `Nombre real: ${id}`;
-      }
-
-      const locTag = document.createElement("span");
-      locTag.className = "device-chip-loc";
-      const locCode = loc === "facultad" ? "FIIS" : (FIIS_ROOM_INDEX.get(loc)?.code ?? "CASA");
-      locTag.textContent = loc ? `(${locCode})` : "(sin ubicar)";
-
-      chip.append(dot, name, locTag);
-      chip.addEventListener("click", () => {
-        state.selectedDeviceId = id;
-        renderBlueprint(grouped);
-      });
-      elements.deviceChipsTray.appendChild(chip);
-    }
-  }
-
-  // Zona Casa
-  const casaDevices = grouped.filter((r) => getDeviceLocation(r.dispositivo_id) === "casa");
-  const fiisDevices = grouped.filter((r) => getLocationCategory(getDeviceLocation(r.dispositivo_id)) === "facultad");
-  if (elements.zoneCountCasa) elements.zoneCountCasa.textContent = String(casaDevices.length);
-  if (elements.zoneCountFiis) elements.zoneCountFiis.textContent = String(fiisDevices.length);
-
-  elements.casaZoneCount.textContent = String(casaDevices.length);
-  if (elements.casaHudLabel) {
-    elements.casaHudLabel.textContent = casaDevices.length === 1 ? "dispositivo en Casa" : "dispositivos en Casa";
-  }
-  elements.casaRoomNodes.replaceChildren();
-  if (casaDevices.length === 0) {
-    const emptyCasa = document.createElement("p");
-    emptyCasa.className = "casa-empty-note";
-    emptyCasa.textContent = "Todavía no hay dispositivos asignados a Casa.";
-    elements.casaRoomNodes.appendChild(emptyCasa);
-  } else {
-    casaDevices.forEach((dev, idx) => {
-      const card = document.createElement("div");
-      card.className = "casa-device-card";
-      card.style.setProperty("--item-index", String(idx));
-
-      const online = isDeviceOnline(dev);
-      const dot = document.createElement("span");
-      dot.className = `node-dot ${online ? "node-dot--active" : ""}`;
-      dot.setAttribute("aria-hidden", "true");
-
-      const info = document.createElement("div");
-      info.className = "casa-device-info";
-      const title = document.createElement("strong");
-      title.textContent = getDeviceDisplayName(dev.dispositivo_id);
-      const sub = document.createElement("span");
-      sub.className = "casa-device-meta";
-      const browsers = Array.isArray(dev.estado?.navegadores) && dev.estado.navegadores.length
-        ? dev.estado.navegadores.join(", ")
-        : "Sin navegador";
-      const real = getDeviceRealName(dev.dispositivo_id);
-      sub.textContent = getDeviceAlias(dev.dispositivo_id) ? `${real} · ${browsers}` : browsers;
-      info.append(title, sub);
-
-      const badge = document.createElement("span");
-      badge.className = `status-pill ${online ? "status-pill--active" : "status-pill--inactive"}`;
-      badge.textContent = online ? "Activo" : "Inactivo";
-
-      card.append(dot, info, badge);
-      elements.casaRoomNodes.appendChild(card);
-    });
-  }
-
-  // Actualizar fachada por piso
-  const floorCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-  for (const r of grouped) {
-    const room = FIIS_ROOM_INDEX.get(getDeviceLocation(r.dispositivo_id));
-    if (room && floorCounts[room.floor] !== undefined) {
-      floorCounts[room.floor] += 1;
-    }
-  }
-  for (const floorEl of elements.fiisBuildingFloors) {
-    const f = Number(floorEl.dataset.floor);
-    const active = f === state.activeFloor;
-    floorEl.classList.toggle("is-active", active);
-    floorEl.setAttribute("aria-pressed", String(active));
-    const countNode = document.getElementById(`svg-floor-count-${f}`);
-    if (countNode) countNode.textContent = String(floorCounts[f] ?? 0);
-  }
-
-  // Plano FIIS por piso
-  const floorData = FIIS_FLOORS[state.activeFloor] || FIIS_FLOORS[1];
-  elements.fiisFloorplan.replaceChildren();
-
-  const corridor = document.createElement("div");
-  corridor.className = "blueprint-corridor";
-  const corridorText = document.createElement("span");
-  corridorText.className = "corridor-title";
-  corridorText.textContent = floorData.corridor;
-  const corridorHint = document.createElement("span");
-  corridorHint.className = "corridor-hint";
-  corridorHint.textContent = state.selectedDeviceId
-    ? `Clic en un ambiente para ubicar: ${getDeviceDisplayName(state.selectedDeviceId)}`
-    : "Seleccioná un equipo arriba";
-  corridor.append(corridorText, corridorHint);
-  elements.fiisFloorplan.appendChild(corridor);
-
-  floorData.rooms.forEach((room, idx) => {
-    const roomDevices = grouped.filter((r) => getDeviceLocation(r.dispositivo_id) === room.id);
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.style.setProperty("--item-index", String(idx));
-    btn.className = [
-      "blueprint-room",
-      room.wide ? "blueprint-room--wide" : "",
-      roomDevices.length > 0 ? "blueprint-room--occupied" : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
-
-    const head = document.createElement("div");
-    head.className = "room-head";
-    const codeSpan = document.createElement("span");
-    codeSpan.className = "room-code";
-    codeSpan.textContent = room.code;
-    const typeSpan = document.createElement("span");
-    typeSpan.className = "room-type";
-    typeSpan.textContent = roomDevices.length > 0 ? `${room.type} · ${roomDevices.length}` : room.type;
-    head.append(codeSpan, typeSpan);
-
-    const nameSpan = document.createElement("span");
-    nameSpan.className = "room-name";
-    nameSpan.textContent = room.name;
-
-    const nodesWrap = document.createElement("div");
-    nodesWrap.className = "room-nodes";
-    for (const dev of roomDevices) {
-      nodesWrap.appendChild(createRoomNodePill(dev));
-    }
-
-    btn.append(head, nameSpan, nodesWrap);
-    btn.addEventListener("click", () => {
-      if (state.selectedDeviceId) {
-        setDeviceLocation(state.selectedDeviceId, room.id);
-      }
-    });
-    elements.fiisFloorplan.appendChild(btn);
-  });
-}
-
-function setActiveZone(zone) {
-  const next = zone === "fiis" ? "fiis" : "casa";
-  state.activeZone = next;
-  const isCasa = next === "casa";
+  const isCasa = state.deviceFilter === "casa";
+  const isFiis = state.deviceFilter === "facultad";
   if (elements.zoneCardCasa) {
     elements.zoneCardCasa.classList.toggle("is-active", isCasa);
-    elements.zoneCardCasa.setAttribute("aria-selected", String(isCasa));
+    elements.zoneCardCasa.setAttribute("aria-pressed", String(isCasa));
   }
   if (elements.zoneCardFiis) {
-    elements.zoneCardFiis.classList.toggle("is-active", !isCasa);
-    elements.zoneCardFiis.setAttribute("aria-selected", String(!isCasa));
-  }
-  if (elements.casaStage) {
-    elements.casaStage.hidden = !isCasa;
-  }
-  if (elements.fiisStage) {
-    elements.fiisStage.hidden = isCasa;
+    elements.zoneCardFiis.classList.toggle("is-active", isFiis);
+    elements.zoneCardFiis.setAttribute("aria-pressed", String(isFiis));
   }
 }
 
-function setActiveFloor(floorNum) {
-  state.activeFloor = floorNum;
-  for (const item of elements.fiisFloorTabs) {
-    const active = Number(item.dataset.floor) === floorNum;
-    item.classList.toggle("is-active", active);
-    item.setAttribute("aria-selected", String(active));
-  }
-  renderBlueprint(groupDevices(state.devices));
-}
-
-function createRoomNodePill(deviceRow) {
-  const pill = document.createElement("span");
-  pill.className = "node-pill";
-  const dot = document.createElement("span");
-  dot.className = `node-dot ${isDeviceOnline(deviceRow) ? "node-dot--active" : ""}`;
-  dot.setAttribute("aria-hidden", "true");
-  const label = document.createElement("span");
-  const devId = deviceRow.dispositivo_id || "";
-  label.textContent = getDeviceDisplayName(devId);
-  if (getDeviceAlias(devId)) {
-    pill.title = `Nombre real: ${devId}`;
-  }
-  pill.append(dot, label);
-  return pill;
+function toggleZoneFilter(targetFilter) {
+  state.deviceFilter = state.deviceFilter === targetFilter ? "all" : targetFilter;
+  syncDeviceFilterUI();
+  renderDevices(state.devices);
 }
 
 function groupDevices(rows) {
@@ -1219,8 +1010,6 @@ function renderDevices(rows) {
   const grouped = groupDevices(rows);
   elements.statDevices.textContent = String(grouped.length);
 
-  renderBlueprint(grouped);
-
   let casaCount = 0;
   let facultadCount = 0;
   let unassignedCount = 0;
@@ -1235,6 +1024,8 @@ function renderDevices(rows) {
   elements.locCountCasa.textContent = String(casaCount);
   elements.locCountFacultad.textContent = String(facultadCount);
   elements.locCountUnassigned.textContent = String(unassignedCount);
+  if (elements.zoneCountCasa) elements.zoneCountCasa.textContent = String(casaCount);
+  if (elements.zoneCountFiis) elements.zoneCountFiis.textContent = String(facultadCount);
 
   const visible = grouped.filter((row) => {
     const cat = getLocationCategory(getDeviceLocation(row.dispositivo_id));
@@ -1533,34 +1324,13 @@ function init() {
   for (const pill of elements.deviceFilterPills) {
     pill.addEventListener("click", () => {
       state.deviceFilter = pill.dataset.deviceFilter || "all";
-      for (const p of elements.deviceFilterPills) {
-        p.setAttribute("aria-pressed", String(p === pill));
-      }
+      syncDeviceFilterUI();
       renderDevices(state.devices);
     });
   }
 
-  elements.zoneCardCasa?.addEventListener("click", () => setActiveZone("casa"));
-  elements.zoneCardFiis?.addEventListener("click", () => setActiveZone("fiis"));
-
-  elements.blueprintCasa?.addEventListener("click", () => {
-    if (state.selectedDeviceId) {
-      setDeviceLocation(state.selectedDeviceId, "casa");
-    }
-  });
-
-  for (const tab of elements.fiisFloorTabs) {
-    tab.addEventListener("click", () => {
-      setActiveFloor(Number(tab.dataset.floor) || 1);
-    });
-  }
-
-  for (const floorEl of elements.fiisBuildingFloors) {
-    floorEl.addEventListener("click", () => {
-      setActiveZone("fiis");
-      setActiveFloor(Number(floorEl.dataset.floor) || 1);
-    });
-  }
+  elements.zoneCardCasa?.addEventListener("click", () => toggleZoneFilter("casa"));
+  elements.zoneCardFiis?.addEventListener("click", () => toggleZoneFilter("facultad"));
 
   const syncRoute = () => {
     const hash = window.location.hash.replace(/^#/, "");
