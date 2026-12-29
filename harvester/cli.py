@@ -907,7 +907,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
 
     puertos = [args.port] + [p for p in bootstrap.PORT_POOL if p != args.port]
     ultimo_capturado: tuple[str, str] | None = None
-    prev_browsers = _running_chromium_exes()
+    prev_browsers: set[str] = set()
     last_relaunch: dict[str, float] = {}
     while True:
         prev_browsers = _ensure_new_browser_cdp(prev_browsers, last_relaunch, time.monotonic())

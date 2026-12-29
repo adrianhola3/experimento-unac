@@ -798,6 +798,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_bat_python_bootstrap`): reemplaza el bloque `if (...)` que contenía `echo CreateObject("WScript.Shell").Run ...` (cuyo `)` cerraba prematuramente el `if` en `cmd.exe` provocando `No se esperaba .Run en este momento`) por `if ... goto :_sga_boot_ok`.
 
+## 86. Relanzamiento CDP de navegadores ya abiertos al iniciar `watch-cdp` (`v18.4.65`)
+
+- `harvester/cli.py` (`_do_watch_cdp`): inicializa `prev_browsers = set()` en lugar de `_running_chromium_exes()` para que si Brave/Chrome/Edge ya estaba abierto sin `--remote-debugging-port` al momento de instalar o iniciar `watch-cdp`, se relance automáticamente con CDP y `--restore-last-session` (resolviendo `"puertos_cdp": []` en equipos recién instalados como `ADRIAN`).
+
 
 
 
