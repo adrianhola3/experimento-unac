@@ -832,6 +832,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/state_report.py` (`_buscar_existente`): si aún no existe fila para `hostname#xxxx`, busca y actualiza (`PATCH`) la fila legada con `hostname` sin huella para evitar crear un dispositivo duplicado al actualizar.
 - `app.js` (`groupDevices`): fusiona cualquier fila legada `HOST` cuando ya existe `HOST#xxxx`, migrando automáticamente su ubicación (`deviceLocations`) y alias (`deviceAliases`) en `localStorage`.
 
+## 92. Heartbeat cada 60 s y detección de inactividad en 2.5 min (`v18.4.72`)
+
+- `harvester/cli.py` (`_do_watch_cdp`): agrega `_heartbeat_loop` en hilo daemon para enviar `state_report.reportar()` cada 60 s mientras el programa corre.
+- `app.js` (`DEVICE_STALE_MS`, `isDeviceOnline`): baja el umbral de inactividad de 10 min a 2.5 min (`150 s`) para detectar rápido caídas o equipos apagados/cerrados sin falsos positivos.
+
 
 
 

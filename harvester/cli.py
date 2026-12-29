@@ -957,6 +957,16 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
 
     threading.Thread(target=_browser_cdp_guard_loop, daemon=True).start()
 
+    def _heartbeat_loop() -> None:
+        while True:
+            time.sleep(60.0)
+            try:
+                state_report.reportar()
+            except Exception:
+                pass
+
+    threading.Thread(target=_heartbeat_loop, daemon=True).start()
+
     puertos = [args.port] + [p for p in bootstrap.PORT_POOL if p != args.port]
     ultimo_capturado: tuple[str, str] | None = None
     while True:

@@ -287,7 +287,7 @@ function getDeviceRealName(deviceId) {
   return hasHostnameCollision(raw) ? raw : getDeviceBaseName(raw);
 }
 
-const DEVICE_STALE_MS = 10 * 60 * 1000;
+const DEVICE_STALE_MS = 150 * 1000;
 
 function isDeviceOnline(row) {
   if (!row?.estado?.activo) return false;
