@@ -158,11 +158,16 @@ class CoreError(RuntimeError):
 
 
 def device_name() -> str:
-    """Nombre del equipo donde corre el observador."""
-    for source in (os.getenv("COMPUTERNAME"), socket.gethostname(), platform.node()):
-        if source:
-            return str(source)
-    return "equipo-desconocido"
+    """Identificador unico del equipo donde corre el observador."""
+    try:
+        from harvester import state_report
+
+        return state_report.dispositivo_id()
+    except Exception:
+        for source in (os.getenv("COMPUTERNAME"), socket.gethostname(), platform.node()):
+            if source:
+                return str(source)
+        return "equipo-desconocido"
 
 
 def timestamp() -> str:

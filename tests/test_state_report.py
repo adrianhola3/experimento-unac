@@ -43,6 +43,18 @@ class StateReportTests(unittest.TestCase):
             state_report.formatear_version("v18.2.1", "4c4ac051234567890"),
             "v18.2.1",
         )
+
+    def test_dispositivo_id_diferencia_equipos_con_mismo_hostname(self) -> None:
+        from unittest import mock
+
+        with mock.patch.object(state_report, "host_name", return_value="LAB-PC"):
+            with mock.patch.object(state_report, "_machine_suffix", return_value="a1b2"):
+                id1 = state_report.dispositivo_id()
+            with mock.patch.object(state_report, "_machine_suffix", return_value="c3d4"):
+                id2 = state_report.dispositivo_id()
+        self.assertEqual(id1, "LAB-PC#a1b2")
+        self.assertEqual(id2, "LAB-PC#c3d4")
+        self.assertNotEqual(id1, id2)
         self.assertEqual(state_report.formatear_version("v18.2.1", ""), "v18.2.1")
         self.assertEqual(state_report.formatear_version("", "4c4ac0512345"), "4c4ac05")
         self.assertEqual(state_report.formatear_version("", ""), "")

@@ -822,6 +822,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`TAREA_COMANDOS`): `SGAKeyHarvesterLogon` ejecuta `keepalive` en lugar de solo `report-state` para levantar `watch-cdp` y `collector` de inmediato al iniciar sesión en Windows.
 - `harvester/bootstrap.py` (`_disable_background_boost`): cierra procesos ocultos `--no-startup-window` tanto de `msedge.exe` como de `chrome.exe` para que Google Chrome tome `--remote-debugging-port` y su junction `cdp-chrome` desde la primera apertura.
 
+## 90. Identificación única de dispositivos (`hostname#huella`) y alias en la web (`v18.4.70`)
+
+- `harvester/state_report.py` (`host_name`, `_machine_suffix`, `dispositivo_id`, `estado_actual`), `harvester/core.py` (`device_name`), `harvester/installer.py` (`_es_principal`): genera el identificador único `hostname#xxxx` usando 4 dígitos hex del SHA-256 de `MachineGuid` (o `/etc/machine-id` / `uuid.getnode()`) para evitar colisiones si dos PCs tienen el mismo nombre, y reporta `nombre_host` dentro de `estado`.
+- `index.html`, `app.js` (`deviceAliases`, `#device-alias-dialog`): permite nombrar/renombrar cualquier dispositivo desde la tabla de estado y mostrar simultáneamente su nombre personalizado y su identificador/nombre real en registros, estado y plano FIIS.
+
 
 
 

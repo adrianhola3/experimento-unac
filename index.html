@@ -545,6 +545,51 @@
       </form>
     </dialog>
 
+    <!-- Diálogo para renombrar dispositivos sin perder su identificador real -->
+    <dialog id="device-alias-dialog" class="modal-dialog" closedby="any" aria-labelledby="device-alias-dialog-title">
+      <form id="device-alias-form" method="dialog" class="modal-form">
+        <div class="modal-header">
+          <div>
+            <span class="modal-kicker">Identificación de equipo</span>
+            <h2 id="device-alias-dialog-title">Nombrar dispositivo</h2>
+          </div>
+          <button type="button" class="btn-icon modal-close" id="device-alias-close-btn" aria-label="Cerrar diálogo">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="target-preview">
+            <span class="target-label">Nombre real del equipo</span>
+            <code id="device-alias-target-raw" class="target-code">—</code>
+          </div>
+
+          <div class="form-field">
+            <label for="device-alias-name-input">Nombre personalizado</label>
+            <input
+              id="device-alias-name-input"
+              type="text"
+              maxlength="60"
+              placeholder="Ej. Laptop Adrián, PC Lab 302…"
+              autocomplete="off"
+              required
+            >
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="device-alias-delete-btn" class="btn-danger-ghost" hidden>Usar nombre real</button>
+          <div class="modal-footer-right">
+            <button type="button" id="device-alias-cancel-btn" class="btn-ghost-neutral">Cancelar</button>
+            <button type="submit" class="btn-primary">Guardar nombre</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
     <!-- Diálogo para gestionar y respaldar todos los alias -->
     <dialog id="aliases-dialog" class="modal-dialog modal-dialog--wide" closedby="any" aria-labelledby="aliases-dialog-title">
       <div class="modal-form">

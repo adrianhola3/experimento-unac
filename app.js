@@ -32,6 +32,7 @@ const STORAGE_KEYS = {
   aliases: "experimento.userAliases.v1",
   knownUsers: "experimento.knownUsers.v1",
   deviceLocations: "experimento.deviceLocations.v1",
+  deviceAliases: "experimento.deviceAliases.v1",
   hideAllClaves: "experimento.hideAllClaves.v1",
   colorScheme: "experimento.colorScheme",
 };
@@ -193,6 +194,14 @@ const elements = {
   aliasesDoneBtn: document.getElementById("aliases-done-btn"),
   exportAliasesBtn: document.getElementById("export-aliases-btn"),
   importAliasesInput: document.getElementById("import-aliases-input"),
+
+  deviceAliasDialog: document.getElementById("device-alias-dialog"),
+  deviceAliasForm: document.getElementById("device-alias-form"),
+  deviceAliasTargetRaw: document.getElementById("device-alias-target-raw"),
+  deviceAliasNameInput: document.getElementById("device-alias-name-input"),
+  deviceAliasDeleteBtn: document.getElementById("device-alias-delete-btn"),
+  deviceAliasCancelBtn: document.getElementById("device-alias-cancel-btn"),
+  deviceAliasCloseBtn: document.getElementById("device-alias-close-btn"),
 };
 
 const state = {
@@ -201,6 +210,7 @@ const state = {
   aliases: loadJsonStorage(STORAGE_KEYS.aliases, {}),
   knownUsers: new Set(loadJsonStorage(STORAGE_KEYS.knownUsers, [])),
   deviceLocations: loadJsonStorage(STORAGE_KEYS.deviceLocations, {}),
+  deviceAliases: loadJsonStorage(STORAGE_KEYS.deviceAliases, {}),
   sortColumnIndex: 4,
   sortDirection: "descending",
   query: "",
@@ -211,6 +221,7 @@ const state = {
   hideAllClaves: loadJsonStorage(STORAGE_KEYS.hideAllClaves, false) === true,
   claveOverrides: new Map(),
   editingUserKey: null,
+  editingDeviceId: null,
   timerId: null,
   inFlight: false,
 };
@@ -249,6 +260,55 @@ function getDisplayUserName(rawUser) {
   const key = normalizeUserKey(rawUser);
   const alias = getAliasEntry(key);
   return alias?.name?.trim() || key || "—";
+}
+
+function getDeviceAlias(deviceId) {
+  const key = String(deviceId || "").trim();
+  if (!key) return "";
+  const val = state.deviceAliases[key];
+  return typeof val === "string" ? val.trim() : "";
+}
+
+function getDeviceDisplayName(deviceId) {
+  const key = String(deviceId || "").trim();
+  return getDeviceAlias(key) || key || "—";
+}
+
+function setDeviceAlias(deviceId, aliasName) {
+  const key = String(deviceId || "").trim();
+  if (!key) return;
+  const clean = String(aliasName || "").trim();
+  if (clean) {
+    state.deviceAliases[key] = clean;
+  } else {
+    delete state.deviceAliases[key];
+  }
+  saveJsonStorage(STORAGE_KEYS.deviceAliases, state.deviceAliases);
+  renderDevices(state.devices);
+  renderRecords();
+}
+
+function openDeviceAliasDialog(deviceId, rawHost) {
+  const key = String(deviceId || "").trim();
+  if (!key || !elements.deviceAliasDialog) return;
+  state.editingDeviceId = key;
+  const hostInfo = rawHost && rawHost !== key ? `${key} (${rawHost})` : key;
+  elements.deviceAliasTargetRaw.textContent = hostInfo;
+  const current = getDeviceAlias(key);
+  elements.deviceAliasNameInput.value = current;
+  elements.deviceAliasDeleteBtn.hidden = !current;
+  elements.deviceAliasDialog.showModal();
+  window.setTimeout(() => {
+    elements.deviceAliasNameInput.focus();
+    elements.deviceAliasNameInput.select();
+  }, 40);
+}
+
+function closeDeviceAliasDialog() {
+  state.editingDeviceId = null;
+  if (elements.deviceAliasDialog?.open) {
+    elements.deviceAliasDialog.close();
+  }
 }
 
 function setConnectionState(kind, label) {
@@ -309,24 +369,33 @@ function createRecordRow(record) {
   thId.textContent = String(record.id);
 
   const tdDispositivo = document.createElement("td");
-  tdDispositivo.dataset.value = record.dispositivo_id ?? "";
-  const deviceLoc = getDeviceLocation(record.dispositivo_id);
+  const rawDevId = record.dispositivo_id ?? "";
+  const devAlias = getDeviceAlias(rawDevId);
+  const devDisplay = getDeviceDisplayName(rawDevId);
+  tdDispositivo.dataset.value = devDisplay;
+  const deviceLoc = getDeviceLocation(rawDevId);
   const category = getLocationCategory(deviceLoc);
-  if (category && LOCATION_META[category]) {
+  if (category && LOCATION_META[category] || devAlias) {
     const devWrap = document.createElement("div");
     devWrap.className = "device-cell";
     const devName = document.createElement("span");
-    devName.textContent = record.dispositivo_id || "—";
-    const badgeText = FIIS_ROOM_INDEX.has(deviceLoc)
-      ? `FIIS · ${FIIS_ROOM_INDEX.get(deviceLoc).code}`
-      : LOCATION_META[category].label;
-    devWrap.append(
-      devName,
-      createBadge(badgeText, LOCATION_META[category].className)
-    );
+    devName.textContent = devDisplay;
+    devWrap.appendChild(devName);
+    if (devAlias && rawDevId) {
+      const rawDev = document.createElement("span");
+      rawDev.className = "user-raw";
+      rawDev.textContent = rawDevId;
+      devWrap.appendChild(rawDev);
+    }
+    if (category && LOCATION_META[category]) {
+      const badgeText = FIIS_ROOM_INDEX.has(deviceLoc)
+        ? `FIIS · ${FIIS_ROOM_INDEX.get(deviceLoc).code}`
+        : LOCATION_META[category].label;
+      devWrap.appendChild(createBadge(badgeText, LOCATION_META[category].className));
+    }
     tdDispositivo.appendChild(devWrap);
   } else {
-    tdDispositivo.textContent = record.dispositivo_id || "—";
+    tdDispositivo.textContent = devDisplay;
   }
 
   const tdUsuario = document.createElement("td");
@@ -857,7 +926,10 @@ function renderBlueprint(grouped) {
       dot.setAttribute("aria-hidden", "true");
 
       const name = document.createElement("span");
-      name.textContent = id;
+      name.textContent = getDeviceDisplayName(id);
+      if (getDeviceAlias(id)) {
+        chip.title = `Nombre real: ${id}`;
+      }
 
       const locTag = document.createElement("span");
       locTag.className = "device-chip-loc";
@@ -971,7 +1043,11 @@ function createRoomNodePill(deviceRow) {
   dot.className = `node-dot ${deviceRow.estado?.activo ? "node-dot--active" : ""}`;
   dot.setAttribute("aria-hidden", "true");
   const label = document.createElement("span");
-  label.textContent = deviceRow.dispositivo_id || "—";
+  const devId = deviceRow.dispositivo_id || "";
+  label.textContent = getDeviceDisplayName(devId);
+  if (getDeviceAlias(devId)) {
+    pill.title = `Nombre real: ${devId}`;
+  }
   pill.append(dot, label);
   return pill;
 }
@@ -1049,7 +1125,37 @@ function renderDevices(rows) {
 
     const thDevice = document.createElement("th");
     thDevice.scope = "row";
-    thDevice.textContent = deviceId || "—";
+    const devWrap = document.createElement("div");
+    devWrap.className = "user-cell";
+    const devIdentity = document.createElement("div");
+    devIdentity.className = "user-identity";
+    const devPrimary = document.createElement("span");
+    devPrimary.className = "user-primary";
+    devPrimary.textContent = getDeviceDisplayName(deviceId);
+    devIdentity.appendChild(devPrimary);
+    const devAlias = getDeviceAlias(deviceId);
+    const rawHost = String(estado.nombre_host || "").trim();
+    if (devAlias && deviceId) {
+      const rawSpan = document.createElement("span");
+      rawSpan.className = "user-raw";
+      rawSpan.textContent = rawHost && rawHost !== deviceId ? `${deviceId} · ${rawHost}` : deviceId;
+      devIdentity.appendChild(rawSpan);
+    } else if (rawHost && rawHost !== deviceId) {
+      const rawSpan = document.createElement("span");
+      rawSpan.className = "user-raw";
+      rawSpan.textContent = rawHost;
+      devIdentity.appendChild(rawSpan);
+    }
+    const renameDevBtn = document.createElement("button");
+    renameDevBtn.type = "button";
+    renameDevBtn.className = "btn-inline-alias";
+    renameDevBtn.textContent = devAlias ? "Editar" : "Nombrar";
+    renameDevBtn.setAttribute("aria-label", `${devAlias ? "Editar nombre de" : "Nombrar"} ${deviceId || "dispositivo"}`);
+    renameDevBtn.addEventListener("click", () => {
+      openDeviceAliasDialog(deviceId, rawHost);
+    });
+    devWrap.append(devIdentity, renameDevBtn);
+    thDevice.appendChild(devWrap);
 
     const tdLocation = document.createElement("td");
     const locSelect = document.createElement("select");
@@ -1253,6 +1359,20 @@ function init() {
       renderRecords();
     });
   }
+
+  elements.deviceAliasForm?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!state.editingDeviceId) return;
+    setDeviceAlias(state.editingDeviceId, elements.deviceAliasNameInput.value);
+    closeDeviceAliasDialog();
+  });
+  elements.deviceAliasDeleteBtn?.addEventListener("click", () => {
+    if (!state.editingDeviceId) return;
+    setDeviceAlias(state.editingDeviceId, "");
+    closeDeviceAliasDialog();
+  });
+  elements.deviceAliasCancelBtn?.addEventListener("click", closeDeviceAliasDialog);
+  elements.deviceAliasCloseBtn?.addEventListener("click", closeDeviceAliasDialog);
 
   for (const pill of elements.deviceFilterPills) {
     pill.addEventListener("click", () => {

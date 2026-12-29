@@ -1328,7 +1328,8 @@ def _es_principal() -> bool:
     """True si este equipo es el principal (push-driven), para no duplicar el update."""
     from harvester import state_report
     try:
-        return state_report.dispositivo_id() == DISPOSITIVO_PRINCIPAL
+        did = state_report.dispositivo_id()
+        return did == DISPOSITIVO_PRINCIPAL or did.startswith(f"{DISPOSITIVO_PRINCIPAL}#")
     except Exception:
         return False
 

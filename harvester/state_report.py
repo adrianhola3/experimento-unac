@@ -7,12 +7,15 @@ de Supabase para verse en la web.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import platform
 import socket
 import subprocess
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 
@@ -21,9 +24,44 @@ from harvester import browser_scan, installer, updater, vault
 TABLA = "estado_dispositivos"
 
 
+def host_name() -> str:
+    """Nombre de host del sistema operativo."""
+    for source in (os.environ.get("COMPUTERNAME"), socket.gethostname(), platform.node()):
+        if source and str(source).strip():
+            return str(source).strip()
+    return "desconocido"
+
+
+def _machine_suffix() -> str:
+    """Huella corta (4 hex) estable del equipo para evitar colisiones de hostname."""
+    raw = ""
+    if os.name == "nt":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography") as key:
+                val, _ = winreg.QueryValueEx(key, "MachineGuid")
+                raw = str(val or "").strip()
+        except OSError:
+            raw = ""
+    if not raw:
+        for p in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+            try:
+                txt = Path(p).read_text(encoding="utf-8").strip()
+                if txt:
+                    raw = txt
+                    break
+            except OSError:
+                continue
+    if not raw:
+        raw = str(uuid.getnode())
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:4]
+
+
 def dispositivo_id() -> str:
-    """Identificador estable del equipo (nombre de host)."""
-    return os.environ.get("COMPUTERNAME") or socket.gethostname() or "desconocido"
+    """Identificador unico y estable del equipo (hostname#huella)."""
+    host = host_name()
+    suffix = _machine_suffix()
+    return f"{host}#{suffix}" if suffix else host
 
 
 def colector_vivo() -> bool:
@@ -72,6 +110,7 @@ def estado_actual() -> dict[str, Any]:
     vivo = colector_vivo()
     return {
         "dispositivo_id": dispositivo_id(),
+        "nombre_host": host_name(),
         "version": formatear_version(ver_local, sha_local),
         "sha_repo": sha_local,
         "tareas": _tareas_presentes(),
