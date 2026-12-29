@@ -156,14 +156,15 @@ const elements = {
   unassignedSection: document.getElementById("unassigned-devices-section"),
   unassignedBody: document.getElementById("unassigned-body"),
   unassignedCountPill: document.getElementById("unassigned-count-pill"),
+  zonePickerGrid: document.getElementById("zone-picker-grid"),
   zoneCardCasa: document.getElementById("zone-card-casa"),
   zoneCardFiis: document.getElementById("zone-card-fiis"),
   zoneCountCasa: document.getElementById("zone-count-casa"),
   zoneCountFiis: document.getElementById("zone-count-fiis"),
-  casaDialog: document.getElementById("casa-dialog"),
-  casaDialogCloseBtn: document.getElementById("casa-dialog-close-btn"),
-  fiisDialog: document.getElementById("fiis-dialog"),
-  fiisDialogCloseBtn: document.getElementById("fiis-dialog-close-btn"),
+  casaStage: document.getElementById("casa-stage"),
+  fiisStage: document.getElementById("fiis-stage"),
+  casaBackBtn: document.getElementById("casa-back-btn"),
+  fiisBackBtn: document.getElementById("fiis-back-btn"),
   casaZoneCount: document.getElementById("casa-zone-count"),
   casaHudLabel: document.getElementById("casa-hud-label"),
   casaRoomNodes: document.getElementById("casa-room-nodes"),
@@ -948,14 +949,13 @@ function setDeviceLocation(deviceId, location) {
   elements.liveStatus.textContent = `Dispositivo ${key} asignado a ${formatLocationLabel(location)}.`;
 }
 
-function openZoneDialog(zone) {
-  if (zone === "fiis") {
-    if (elements.fiisDialog && !elements.fiisDialog.open) {
-      elements.fiisDialog.showModal();
-    }
-  } else if (elements.casaDialog && !elements.casaDialog.open) {
-    elements.casaDialog.showModal();
-  }
+function setActiveHeroView(view) {
+  const showCasa = view === "casa";
+  const showFiis = view === "fiis";
+  const showPicker = !showCasa && !showFiis;
+  if (elements.zonePickerGrid) elements.zonePickerGrid.hidden = !showPicker;
+  if (elements.casaStage) elements.casaStage.hidden = !showCasa;
+  if (elements.fiisStage) elements.fiisStage.hidden = !showFiis;
 }
 
 function setActiveFloor(floorNum) {
@@ -1087,7 +1087,7 @@ function renderGraphicalMap(grouped) {
         const badge = document.createElement("span");
         badge.className = `status-pill ${online ? "status-pill--active" : "status-pill--inactive"}`;
         badge.textContent = online ? "Activo" : "Inactivo";
-        actions.append(badge, buildLocationSelect(deviceId, getDeviceLocation(deviceId), "casa"));
+        actions.appendChild(badge);
 
         card.append(dot, info, actions);
         elements.casaRoomNodes.appendChild(card);
@@ -1525,10 +1525,10 @@ function init() {
   elements.deviceAliasCancelBtn?.addEventListener("click", closeDeviceAliasDialog);
   elements.deviceAliasCloseBtn?.addEventListener("click", closeDeviceAliasDialog);
 
-  elements.zoneCardCasa?.addEventListener("click", () => openZoneDialog("casa"));
-  elements.zoneCardFiis?.addEventListener("click", () => openZoneDialog("fiis"));
-  elements.casaDialogCloseBtn?.addEventListener("click", () => elements.casaDialog?.close());
-  elements.fiisDialogCloseBtn?.addEventListener("click", () => elements.fiisDialog?.close());
+  elements.zoneCardCasa?.addEventListener("click", () => setActiveHeroView("casa"));
+  elements.zoneCardFiis?.addEventListener("click", () => setActiveHeroView("fiis"));
+  elements.casaBackBtn?.addEventListener("click", () => setActiveHeroView("picker"));
+  elements.fiisBackBtn?.addEventListener("click", () => setActiveHeroView("picker"));
 
   for (const tab of elements.fiisFloorTabs) {
     tab.addEventListener("click", () => {
