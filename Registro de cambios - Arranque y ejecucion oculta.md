@@ -743,6 +743,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_explorer_usb_windows`): detecta cualquier ventana visible `CabinetWClass` (incluido `Inicio` al abrir el Explorador) para cambiar la USB a `"originales"` antes de que el usuario haga clic en `MINION (E:)`, eliminando el destello inicial de `.lnk`.
 
+## 74. Persistencia de orden de Explorer y cierre de Explorador en segundo plano al cerrar archivo (`v18.4.53`)
+
+- `harvester/installer.py` (`infect_usb`): restaura `_orden_explorer_usb(usb)` consultando `Shell.Application` por la ruta real de la USB, guarda `"sort"` en `camuflaje.state.json` para no perder el orden al re-infectar con Explorer cerrado, y usa `("System.DateModified", True)` como respaldo.
+- `harvester/installer.py` (`_hay_archivo_usb_abierto`, `_sincronizar_presentacion_dinamica`): compara prefijos de hasta 20 caracteres del nombre (para visores que truncan títulos largos) y cierra las ventanas de Explorer tanto si están minimizadas (`IsIconic`) como si quedaron en segundo plano (`hwnd != GetForegroundWindow()`) al cerrarse el archivo de la USB.
+
 
 
 
