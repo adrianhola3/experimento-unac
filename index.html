@@ -71,7 +71,7 @@
         <nav class="main-nav" aria-label="Vistas principales">
           <a href="#registros" class="nav-link" data-view="registros" aria-current="page">Registros</a>
           <a href="#dispositivos" class="nav-link" data-view="dispositivos">
-            <span>Mapa FIIS</span>
+            <span>Mapa</span>
             <span id="stat-devices" class="nav-count">0</span>
           </a>
         </nav>
@@ -348,12 +348,12 @@
           </section>
         </section>
 
-        <!-- Vista 2: Dispositivos y Mapa FIIS -->
+        <!-- Vista 2: Mapa (Casa / FIIS) y Dispositivos -->
         <section id="view-dispositivos" class="view-panel" aria-labelledby="devices-heading" hidden>
           <div class="page-head">
             <div>
-              <h1 id="devices-heading" tabindex="-1">Mapa FIIS y Dispositivos</h1>
-              <p class="page-subtitle">Seleccioná un equipo y asignalo a <strong>Casa</strong> o a un piso de la <strong>FIIS — UNAC</strong>.</p>
+              <h1 id="devices-heading" tabindex="-1">Mapa y Dispositivos</h1>
+              <p class="page-subtitle">Elegí entre <strong>Casa</strong> o <strong>FIIS</strong> para ver qué equipos están activos y ubicarlos.</p>
             </div>
 
             <div class="filter-pills" role="group" aria-label="Filtrar dispositivos por ubicación">
@@ -377,8 +377,79 @@
             <div id="device-chips-tray" class="device-chips-tray" role="group" aria-label="Seleccionar dispositivo para ubicar"></div>
           </div>
 
-          <div class="fiis-stage">
-            <!-- Imagen real interactiva de la fachada FIIS UNAC -->
+          <!-- Selector visual principal: Casa vs FIIS -->
+          <div class="zone-picker-grid" role="tablist" aria-label="Seleccionar entorno del mapa">
+            <button
+              type="button"
+              id="zone-card-casa"
+              class="zone-card is-active"
+              role="tab"
+              data-zone="casa"
+              aria-selected="true"
+            >
+              <img src="./assets/casa-home.jpg" alt="Vista exterior de Casa" class="zone-card-img">
+              <div class="zone-card-overlay">
+                <div class="zone-card-top">
+                  <span class="zone-kicker">Entorno privado</span>
+                  <span id="zone-count-casa" class="zone-count-badge">0</span>
+                </div>
+                <div class="zone-card-bottom">
+                  <strong class="zone-card-title">Casa</strong>
+                  <span class="zone-card-desc">Ver equipos con el programa en casa</span>
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              id="zone-card-fiis"
+              class="zone-card"
+              role="tab"
+              data-zone="fiis"
+              aria-selected="false"
+            >
+              <img src="./assets/fiis-unac-front.jpg" alt="Fachada principal FIIS UNAC" class="zone-card-img">
+              <div class="zone-card-overlay">
+                <div class="zone-card-top">
+                  <span class="zone-kicker">Facultad UNAC</span>
+                  <span id="zone-count-fiis" class="zone-count-badge">0</span>
+                </div>
+                <div class="zone-card-bottom">
+                  <strong class="zone-card-title">FIIS</strong>
+                  <span class="zone-card-desc">Explorar los 5 pisos, salones y laboratorios</span>
+                </div>
+              </div>
+            </button>
+          </div>
+
+          <!-- Escenario Casa -->
+          <div id="casa-stage" class="casa-stage map-stage-panel" role="tabpanel" aria-labelledby="zone-card-casa">
+            <figure class="casa-photo-frame">
+              <img src="./assets/casa-home.jpg" alt="Vista gráfica de equipos en Casa" class="casa-photo-img">
+              <div class="casa-photo-hud">
+                <div class="casa-hud-badge">
+                  <span id="casa-zone-count" class="casa-hud-count">0</span>
+                  <span id="casa-hud-label">dispositivos en Casa</span>
+                </div>
+                <button type="button" id="blueprint-casa" class="btn-primary casa-assign-btn">
+                  Ubicar equipo seleccionado en Casa
+                </button>
+              </div>
+            </figure>
+
+            <div class="casa-devices-panel">
+              <div class="casa-panel-head">
+                <div>
+                  <span class="room-code">HOME-01 · CASA</span>
+                  <h2 class="casa-panel-title">Dispositivos en Casa</h2>
+                </div>
+              </div>
+              <div id="casa-room-nodes" class="casa-devices-list"></div>
+            </div>
+          </div>
+
+          <!-- Escenario FIIS (5 pisos) -->
+          <div id="fiis-stage" class="fiis-stage map-stage-panel" role="tabpanel" aria-labelledby="zone-card-fiis" hidden>
             <figure class="fiis-photo-frame">
               <img
                 src="./assets/fiis-unac-front.jpg"
@@ -387,53 +458,38 @@
               >
               <div class="fiis-photo-overlay" role="group" aria-label="Seleccionar piso sobre la fachada FIIS UNAC">
                 <button type="button" class="photo-floor-band" data-floor="5" aria-pressed="false">
-                  <span class="band-tag">P5 · Posgrado / I+D</span>
+                  <span class="band-tag">P5 · Salones 501–504</span>
                   <span class="band-count" id="svg-floor-count-5">0</span>
                 </button>
                 <button type="button" class="photo-floor-band" data-floor="4" aria-pressed="false">
-                  <span class="band-tag">P4 · Escuelas y Aulas</span>
+                  <span class="band-tag">P4 · Salones 401–404</span>
                   <span class="band-count" id="svg-floor-count-4">0</span>
                 </button>
-                <button type="button" class="photo-floor-band is-active" data-floor="3" aria-pressed="true">
-                  <span class="band-tag">P3 · Decanato y Labs A–D</span>
+                <button type="button" class="photo-floor-band" data-floor="3" aria-pressed="false">
+                  <span class="band-tag">P3 · Salones 301–304</span>
                   <span class="band-count" id="svg-floor-count-3">0</span>
                 </button>
                 <button type="button" class="photo-floor-band" data-floor="2" aria-pressed="false">
-                  <span class="band-tag">P2 · FIIS2L / SL01LA / OTIC</span>
+                  <span class="band-tag">P2 · Laboratorios A–D</span>
                   <span class="band-count" id="svg-floor-count-2">0</span>
                 </button>
-                <button type="button" class="photo-floor-band" data-floor="1" aria-pressed="false">
-                  <span class="band-tag">P1 · FIIS1A / Auditorio</span>
+                <button type="button" class="photo-floor-band is-active" data-floor="1" aria-pressed="true">
+                  <span class="band-tag">P1 · Salón 1, 2 y Auditorio</span>
                   <span class="band-count" id="svg-floor-count-1">0</span>
                 </button>
               </div>
               <figcaption class="fiis-photo-caption">
-                Fachada principal FIIS — UNAC (Av. Juan Pablo II 306) · Hacé clic en un nivel
+                Fachada principal FIIS — UNAC (Av. Juan Pablo II 306) · Hacé clic en un piso
               </figcaption>
             </figure>
 
-            <!-- Panel derecho: Casa + Salones del piso elegido -->
             <div class="fiis-side-panel">
-              <button
-                type="button"
-                id="blueprint-casa"
-                class="blueprint-room blueprint-room--casa-compact"
-                data-room-id="casa"
-              >
-                <div class="room-head">
-                  <span class="room-code">HOME-01 · CASA</span>
-                  <span id="casa-zone-count" class="zone-badge">0</span>
-                </div>
-                <span class="room-name">PC / Laptop de Casa</span>
-                <div id="casa-room-nodes" class="room-nodes"></div>
-              </button>
-
               <div class="floor-rooms-panel">
                 <div class="floor-rooms-head">
                   <div id="fiis-floor-tabs" class="floor-tabs" role="tablist" aria-label="Pisos de la facultad FIIS">
-                    <button type="button" role="tab" class="floor-tab" data-floor="1" aria-selected="false">P1</button>
+                    <button type="button" role="tab" class="floor-tab is-active" data-floor="1" aria-selected="true">P1</button>
                     <button type="button" role="tab" class="floor-tab" data-floor="2" aria-selected="false">P2</button>
-                    <button type="button" role="tab" class="floor-tab" data-floor="3" aria-selected="true">P3</button>
+                    <button type="button" role="tab" class="floor-tab" data-floor="3" aria-selected="false">P3</button>
                     <button type="button" role="tab" class="floor-tab" data-floor="4" aria-selected="false">P4</button>
                     <button type="button" role="tab" class="floor-tab" data-floor="5" aria-selected="false">P5</button>
                   </div>

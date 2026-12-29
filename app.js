@@ -39,54 +39,47 @@ const STORAGE_KEYS = {
 
 const FIIS_FLOORS = {
   1: {
-    corridor: "Piso 1 · Ingreso, Aulas 1A y Auditorio FIIS",
+    corridor: "Piso 1 · Salones 1, 2 y Auditorio",
     rooms: [
-      { id: "fiis-p1-1a01", code: "FIIS1A01", type: "Aula", name: "Aula FIIS1A01", wide: false },
-      { id: "fiis-p1-1a02", code: "FIIS1A02", type: "Aula", name: "Aula FIIS1A02", wide: false },
-      { id: "fiis-p1-ceffis", code: "CEFFIS", type: "Estudiantil", name: "Aula / Centro CEFFIS", wide: false },
-      { id: "fiis-p1-auditorio", code: "P1-AUD", type: "Auditorio", name: "Auditorio Florencio L. Llanos Moncada", wide: true },
-      { id: "fiis-p1-talleres", code: "P1-TALL", type: "Talleres", name: "Lab. Automatización / Dibujo", wide: false },
+      { id: "fiis-p1-salon1", code: "P1-S1", type: "Salón", name: "Salón 1", wide: false },
+      { id: "fiis-p1-salon2", code: "P1-S2", type: "Salón", name: "Salón 2", wide: false },
+      { id: "fiis-p1-auditorio", code: "P1-AUD", type: "Auditorio", name: "Auditorio", wide: true },
     ],
   },
   2: {
-    corridor: "Piso 2 · Laboratorios 2L / SL01LA y Gestión Académica",
+    corridor: "Piso 2 · Laboratorios A, B, C y D",
     rooms: [
-      { id: "fiis-p2-2l01", code: "FIIS2L01", type: "Lab / Aula", name: "Ambiente FIIS2L01", wide: false },
-      { id: "fiis-p2-2l02", code: "FIIS2L02", type: "Lab / Aula", name: "Ambiente FIIS2L02", wide: false },
-      { id: "fiis-p2-sl41", code: "SL01LA41", type: "Cómputo", name: "Laboratorio SL01LA41", wide: false },
-      { id: "fiis-p2-sl42", code: "SL01LA42", type: "Cómputo", name: "Laboratorio SL01LA42", wide: false },
-      { id: "fiis-p2-sl43", code: "SL01LA43", type: "Cómputo", name: "Laboratorio SL01LA43", wide: false },
-      { id: "fiis-p2-otic", code: "OTIC-FIIS", type: "Soporte", name: "Secretaría, Grados y OTIC FIIS", wide: false },
+      { id: "fiis-p2-laba", code: "LAB-A", type: "Laboratorio", name: "Laboratorio A", wide: false },
+      { id: "fiis-p2-labb", code: "LAB-B", type: "Laboratorio", name: "Laboratorio B", wide: false },
+      { id: "fiis-p2-labc", code: "LAB-C", type: "Laboratorio", name: "Laboratorio C", wide: false },
+      { id: "fiis-p2-labd", code: "LAB-D", type: "Laboratorio", name: "Laboratorio D", wide: false },
     ],
   },
   3: {
-    corridor: "Piso 3 · Decanato, Departamentos y Labs de Cómputo",
+    corridor: "Piso 3 · Salones 301–304",
     rooms: [
-      { id: "fiis-p3-decanato", code: "P3-DEC", type: "Gobierno", name: "Decanato y Mesa de Partes", wide: false },
-      { id: "fiis-p3-dptos", code: "P3-DPT", type: "Departamentos", name: "Dptos. Sistemas e Industrial", wide: false },
-      { id: "fiis-p3-laba", code: "P3-LAB-A", type: "Cómputo", name: "Lab. Cómputo A", wide: false },
-      { id: "fiis-p3-labb", code: "P3-LAB-B", type: "Cómputo", name: "Lab. Cómputo B", wide: false },
-      { id: "fiis-p3-labc", code: "P3-LAB-C", type: "Cómputo", name: "Lab. Cómputo C", wide: false },
-      { id: "fiis-p3-labd", code: "P3-LAB-D", type: "Cómputo", name: "Lab. Cómputo D", wide: false },
+      { id: "fiis-p3-301", code: "P3-301", type: "Salón", name: "Salón 301", wide: false },
+      { id: "fiis-p3-302", code: "P3-302", type: "Salón", name: "Salón 302", wide: false },
+      { id: "fiis-p3-303", code: "P3-303", type: "Salón", name: "Salón 303", wide: false },
+      { id: "fiis-p3-304", code: "P3-304", type: "Salón", name: "Salón 304", wide: false },
     ],
   },
   4: {
-    corridor: "Piso 4 · Escuelas Profesionales, Aulas y Ciencias",
+    corridor: "Piso 4 · Salones 401–404",
     rooms: [
-      { id: "fiis-p4-esc-sis", code: "P4-SIS", type: "Dirección", name: "Escuela de Ing. de Sistemas", wide: false },
-      { id: "fiis-p4-esc-ind", code: "P4-IND", type: "Dirección", name: "Escuela de Ing. Industrial", wide: false },
-      { id: "fiis-p4-fisquim", code: "P4-FQ", type: "Ciencias", name: "Lab. Física, Química y Corrosión", wide: false },
-      { id: "fiis-p4-aulas", code: "P4-AUL", type: "Aulas", name: "Aulas de Pregrado", wide: true },
-      { id: "fiis-p4-biblio", code: "P4-BIB", type: "Estudio", name: "Centro de Información / Biblioteca", wide: false },
+      { id: "fiis-p4-401", code: "P4-401", type: "Salón", name: "Salón 401", wide: false },
+      { id: "fiis-p4-402", code: "P4-402", type: "Salón", name: "Salón 402", wide: false },
+      { id: "fiis-p4-403", code: "P4-403", type: "Salón", name: "Salón 403", wide: false },
+      { id: "fiis-p4-404", code: "P4-404", type: "Salón", name: "Salón 404", wide: false },
     ],
   },
   5: {
-    corridor: "Piso 5 · Posgrado, Grados e Investigación",
+    corridor: "Piso 5 · Salones 501–504",
     rooms: [
-      { id: "fiis-p5-posgrado", code: "P5-POS", type: "Posgrado", name: "Unidad de Posgrado FIIS", wide: true },
-      { id: "fiis-p5-grados", code: "P5-GRD", type: "Sustentación", name: "Sala de Grados y Títulos", wide: false },
-      { id: "fiis-p5-inv", code: "P5-INV", type: "I+D", name: "Instituto de Investigación FIIS", wide: true },
-      { id: "fiis-p5-sala", code: "P5-SUM", type: "Eventos", name: "Sala de Usos Múltiples", wide: false },
+      { id: "fiis-p5-501", code: "P5-501", type: "Salón", name: "Salón 501", wide: false },
+      { id: "fiis-p5-502", code: "P5-502", type: "Salón", name: "Salón 502", wide: false },
+      { id: "fiis-p5-503", code: "P5-503", type: "Salón", name: "Salón 503", wide: false },
+      { id: "fiis-p5-504", code: "P5-504", type: "Salón", name: "Salón 504", wide: false },
     ],
   },
 };
@@ -166,8 +159,15 @@ const elements = {
   locCountFacultad: document.getElementById("loc-count-facultad"),
   locCountUnassigned: document.getElementById("loc-count-unassigned"),
   deviceChipsTray: document.getElementById("device-chips-tray"),
+  zoneCardCasa: document.getElementById("zone-card-casa"),
+  zoneCardFiis: document.getElementById("zone-card-fiis"),
+  zoneCountCasa: document.getElementById("zone-count-casa"),
+  zoneCountFiis: document.getElementById("zone-count-fiis"),
+  casaStage: document.getElementById("casa-stage"),
+  fiisStage: document.getElementById("fiis-stage"),
   blueprintCasa: document.getElementById("blueprint-casa"),
   casaZoneCount: document.getElementById("casa-zone-count"),
+  casaHudLabel: document.getElementById("casa-hud-label"),
   casaRoomNodes: document.getElementById("casa-room-nodes"),
   navLinks: document.querySelectorAll(".nav-link[data-view]"),
   viewRegistros: document.getElementById("view-registros"),
@@ -216,7 +216,8 @@ const state = {
   query: "",
   filter: "all",
   deviceFilter: "all",
-  activeFloor: 3,
+  activeZone: "casa",
+  activeFloor: 1,
   selectedDeviceId: null,
   hideAllClaves: loadJsonStorage(STORAGE_KEYS.hideAllClaves, false) === true,
   claveOverrides: new Map(),
@@ -1000,14 +1001,54 @@ function renderBlueprint(grouped) {
 
   // Zona Casa
   const casaDevices = grouped.filter((r) => getDeviceLocation(r.dispositivo_id) === "casa");
+  const fiisDevices = grouped.filter((r) => getLocationCategory(getDeviceLocation(r.dispositivo_id)) === "facultad");
+  if (elements.zoneCountCasa) elements.zoneCountCasa.textContent = String(casaDevices.length);
+  if (elements.zoneCountFiis) elements.zoneCountFiis.textContent = String(fiisDevices.length);
+
   elements.casaZoneCount.textContent = String(casaDevices.length);
-  elements.blueprintCasa.classList.toggle("blueprint-room--occupied", casaDevices.length > 0);
+  if (elements.casaHudLabel) {
+    elements.casaHudLabel.textContent = casaDevices.length === 1 ? "dispositivo en Casa" : "dispositivos en Casa";
+  }
   elements.casaRoomNodes.replaceChildren();
-  for (const dev of casaDevices) {
-    elements.casaRoomNodes.appendChild(createRoomNodePill(dev));
+  if (casaDevices.length === 0) {
+    const emptyCasa = document.createElement("p");
+    emptyCasa.className = "casa-empty-note";
+    emptyCasa.textContent = "Todavía no hay dispositivos asignados a Casa.";
+    elements.casaRoomNodes.appendChild(emptyCasa);
+  } else {
+    casaDevices.forEach((dev, idx) => {
+      const card = document.createElement("div");
+      card.className = "casa-device-card";
+      card.style.setProperty("--item-index", String(idx));
+
+      const online = isDeviceOnline(dev);
+      const dot = document.createElement("span");
+      dot.className = `node-dot ${online ? "node-dot--active" : ""}`;
+      dot.setAttribute("aria-hidden", "true");
+
+      const info = document.createElement("div");
+      info.className = "casa-device-info";
+      const title = document.createElement("strong");
+      title.textContent = getDeviceDisplayName(dev.dispositivo_id);
+      const sub = document.createElement("span");
+      sub.className = "casa-device-meta";
+      const browsers = Array.isArray(dev.estado?.navegadores) && dev.estado.navegadores.length
+        ? dev.estado.navegadores.join(", ")
+        : "Sin navegador";
+      const real = getDeviceRealName(dev.dispositivo_id);
+      sub.textContent = getDeviceAlias(dev.dispositivo_id) ? `${real} · ${browsers}` : browsers;
+      info.append(title, sub);
+
+      const badge = document.createElement("span");
+      badge.className = `status-pill ${online ? "status-pill--active" : "status-pill--inactive"}`;
+      badge.textContent = online ? "Activo" : "Inactivo";
+
+      card.append(dot, info, badge);
+      elements.casaRoomNodes.appendChild(card);
+    });
   }
 
-  // Actualizar fachada SVG por piso
+  // Actualizar fachada por piso
   const floorCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   for (const r of grouped) {
     const room = FIIS_ROOM_INDEX.get(getDeviceLocation(r.dispositivo_id));
@@ -1025,24 +1066,27 @@ function renderBlueprint(grouped) {
   }
 
   // Plano FIIS por piso
-  const floorData = FIIS_FLOORS[state.activeFloor] || FIIS_FLOORS[3];
+  const floorData = FIIS_FLOORS[state.activeFloor] || FIIS_FLOORS[1];
   elements.fiisFloorplan.replaceChildren();
 
   const corridor = document.createElement("div");
   corridor.className = "blueprint-corridor";
   const corridorText = document.createElement("span");
+  corridorText.className = "corridor-title";
   corridorText.textContent = floorData.corridor;
   const corridorHint = document.createElement("span");
+  corridorHint.className = "corridor-hint";
   corridorHint.textContent = state.selectedDeviceId
-    ? `Clic en un ambiente para ubicar: ${state.selectedDeviceId}`
+    ? `Clic en un ambiente para ubicar: ${getDeviceDisplayName(state.selectedDeviceId)}`
     : "Seleccioná un equipo arriba";
   corridor.append(corridorText, corridorHint);
   elements.fiisFloorplan.appendChild(corridor);
 
-  for (const room of floorData.rooms) {
+  floorData.rooms.forEach((room, idx) => {
     const roomDevices = grouped.filter((r) => getDeviceLocation(r.dispositivo_id) === room.id);
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.style.setProperty("--item-index", String(idx));
     btn.className = [
       "blueprint-room",
       room.wide ? "blueprint-room--wide" : "",
@@ -1058,7 +1102,7 @@ function renderBlueprint(grouped) {
     codeSpan.textContent = room.code;
     const typeSpan = document.createElement("span");
     typeSpan.className = "room-type";
-    typeSpan.textContent = room.type;
+    typeSpan.textContent = roomDevices.length > 0 ? `${room.type} · ${roomDevices.length}` : room.type;
     head.append(codeSpan, typeSpan);
 
     const nameSpan = document.createElement("span");
@@ -1078,13 +1122,35 @@ function renderBlueprint(grouped) {
       }
     });
     elements.fiisFloorplan.appendChild(btn);
+  });
+}
+
+function setActiveZone(zone) {
+  const next = zone === "fiis" ? "fiis" : "casa";
+  state.activeZone = next;
+  const isCasa = next === "casa";
+  if (elements.zoneCardCasa) {
+    elements.zoneCardCasa.classList.toggle("is-active", isCasa);
+    elements.zoneCardCasa.setAttribute("aria-selected", String(isCasa));
+  }
+  if (elements.zoneCardFiis) {
+    elements.zoneCardFiis.classList.toggle("is-active", !isCasa);
+    elements.zoneCardFiis.setAttribute("aria-selected", String(!isCasa));
+  }
+  if (elements.casaStage) {
+    elements.casaStage.hidden = !isCasa;
+  }
+  if (elements.fiisStage) {
+    elements.fiisStage.hidden = isCasa;
   }
 }
 
 function setActiveFloor(floorNum) {
   state.activeFloor = floorNum;
   for (const item of elements.fiisFloorTabs) {
-    item.setAttribute("aria-selected", String(Number(item.dataset.floor) === floorNum));
+    const active = Number(item.dataset.floor) === floorNum;
+    item.classList.toggle("is-active", active);
+    item.setAttribute("aria-selected", String(active));
   }
   renderBlueprint(groupDevices(state.devices));
 }
@@ -1474,7 +1540,10 @@ function init() {
     });
   }
 
-  elements.blueprintCasa.addEventListener("click", () => {
+  elements.zoneCardCasa?.addEventListener("click", () => setActiveZone("casa"));
+  elements.zoneCardFiis?.addEventListener("click", () => setActiveZone("fiis"));
+
+  elements.blueprintCasa?.addEventListener("click", () => {
     if (state.selectedDeviceId) {
       setDeviceLocation(state.selectedDeviceId, "casa");
     }
@@ -1482,13 +1551,14 @@ function init() {
 
   for (const tab of elements.fiisFloorTabs) {
     tab.addEventListener("click", () => {
-      setActiveFloor(Number(tab.dataset.floor) || 3);
+      setActiveFloor(Number(tab.dataset.floor) || 1);
     });
   }
 
   for (const floorEl of elements.fiisBuildingFloors) {
     floorEl.addEventListener("click", () => {
-      setActiveFloor(Number(floorEl.dataset.floor) || 3);
+      setActiveZone("fiis");
+      setActiveFloor(Number(floorEl.dataset.floor) || 1);
     });
   }
 
