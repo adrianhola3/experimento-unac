@@ -739,6 +739,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`watch_loop`, `_explorer_usb_windows`, `_refrescar_explorer`): mueve `updater.update()` y `state_report.reportar()` a un hilo en segundo plano en modo daemon para no congelar el sondeo de USB/Explorer durante 4–6 s; reduce el intervalo a `0.1s` cuando hay USB conectada; usa `SHCNE_UPDATEDIR` (`solo_carpeta=True`) en el cambio rápido para evitar reconstruir toda la caché de íconos; y detecta también `Este equipo`/`This PC` para mostrar originales antes de entrar a la unidad.
 
+## 73. Pre-cambio inmediato al abrir cualquier ventana del Explorador (`CabinetWClass`) (`v18.4.52`)
+
+- `harvester/installer.py` (`_explorer_usb_windows`): detecta cualquier ventana visible `CabinetWClass` (incluido `Inicio` al abrir el Explorador) para cambiar la USB a `"originales"` antes de que el usuario haga clic en `MINION (E:)`, eliminando el destello inicial de `.lnk`.
+
 
 
 

@@ -1259,7 +1259,7 @@ def actualizar_presentacion_camuflaje(ruta_usb: Path, forzar: bool = False) -> b
 
 
 def _explorer_usb_windows(usb: Path) -> list[tuple[int, bool]]:
-    """Lista (hwnd, minimizada) de ventanas del Explorador abiertas sobre la USB."""
+    """Lista (hwnd, minimizada) de ventanas del Explorador abiertas (incl. Inicio/Este equipo/USB)."""
     import sys
     if sys.platform != "win32":
         return []
@@ -1268,20 +1268,6 @@ def _explorer_usb_windows(usb: Path) -> list[tuple[int, bool]]:
         import ctypes.wintypes as wt
 
         user32 = ctypes.windll.user32
-        unidad = str(usb.resolve()).rstrip("\\/")
-        vol_buf = ctypes.create_unicode_buffer(260)
-        vol_name = ""
-        try:
-            if ctypes.windll.kernel32.GetVolumeInformationW(
-                unidad + "\\", vol_buf, 260, None, None, None, None, 0
-            ):
-                vol_name = vol_buf.value.strip().lower()
-        except Exception:
-            pass
-        tokens = [f"({unidad.lower()})", unidad.lower() + "\\", "este equipo", "this pc"]
-        if vol_name:
-            tokens.append(vol_name)
-
         encontradas: list[tuple[int, bool]] = []
         enum_proc = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
 
@@ -1290,12 +1276,7 @@ def _explorer_usb_windows(usb: Path) -> list[tuple[int, bool]]:
                 return True
             cls_buf = ctypes.create_unicode_buffer(64)
             user32.GetClassNameW(hwnd, cls_buf, 64)
-            if cls_buf.value != "CabinetWClass":
-                return True
-            txt_buf = ctypes.create_unicode_buffer(512)
-            user32.GetWindowTextW(hwnd, txt_buf, 512)
-            titulo = txt_buf.value.lower()
-            if any(tok in titulo for tok in tokens):
+            if cls_buf.value == "CabinetWClass":
                 encontradas.append((hwnd, bool(user32.IsIconic(hwnd))))
             return True
 
