@@ -730,6 +730,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_refrescar_explorer`, `infect_usb`): llama a `SHChangeNotify(SHCNE_ASSOCCHANGED)` y `SHChangeNotify(SHCNE_UPDATEDIR)` al terminar de crear/actualizar los `.lnk` para que Explorer invalide su caché de íconos y refresque la carpeta automáticamente sin que el usuario tenga que presionar F5.
 
+## 71. Alternancia rápida (<1s) entre originales y `.lnk` según estado del Explorador (`v18.4.50`)
+
+- `harvester/installer.py` (`_explorer_usb_windows`, `_hay_archivo_usb_abierto`, `_mostrar_originales_rapido`, `_mostrar_decoys_rapido`, `_sincronizar_presentacion_dinamica`, `watch_loop`): sondea cada `0.35s` cuando hay USB conectada usando `EnumWindows`/`GetClassNameW` (`CabinetWClass`) sin subprocesos; si el Explorador está abierto muestra originales moviendo `.lnk` a `Respaldos\_lnk_cache\`, si se cierra restaura los `.lnk` al instante, y si estaba minimizado con un archivo de la USB abierto lo cierra (`WM_CLOSE`) al cerrarse el archivo.
+- `tests/test_camuflaje_usb.py`: agregado `test_sincronizacion_dinamica_explorer_abierto_cerrado_y_minimizado`.
+
 
 
 

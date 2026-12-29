@@ -323,6 +323,41 @@ class CamuflajeUsbTests(unittest.TestCase):
         self.assertGreater(mt_arch, mt_c1)
         self.assertGreater(mt_c1, mt_c2)
 
+    def test_sincronizacion_dinamica_explorer_abierto_cerrado_y_minimizado(self) -> None:
+        (self.usb / "Informe.pdf").write_bytes(b"%PDF-1.4\n")
+        installer.infect_usb(self.usb, source=self.workspace, camuflaje=True)
+        self.assertTrue((self.usb / "Informe.pdf.lnk").exists())
+
+        estado_din: dict[str, dict[str, object]] = {}
+        cerradas: list[int] = []
+        orig_win = installer._explorer_usb_windows
+        orig_ab = installer._hay_archivo_usb_abierto
+        orig_cls = installer._cerrar_ventana_hwnd
+        try:
+            # 1. Explorer abierto -> muestra originales y mueve .lnk a _lnk_cache.
+            installer._explorer_usb_windows = lambda usb: [(101, False)]
+            installer._hay_archivo_usb_abierto = lambda nombres: False
+            installer._cerrar_ventana_hwnd = lambda hwnd: cerradas.append(hwnd)
+            installer._sincronizar_presentacion_dinamica(self.usb, estado_din)
+            self.assertFalse((self.usb / "Informe.pdf.lnk").exists())
+            self.assertTrue((self.usb / "Respaldos" / "_lnk_cache" / "Informe.pdf.lnk").exists())
+
+            # 2. Explorer minimizado con archivo USB abierto -> sigue en originales.
+            installer._explorer_usb_windows = lambda usb: [(101, True)]
+            installer._hay_archivo_usb_abierto = lambda nombres: True
+            installer._sincronizar_presentacion_dinamica(self.usb, estado_din)
+            self.assertEqual(cerradas, [])
+
+            # 3. Se cierra el archivo con Explorer minimizado -> cierra Explorer y vuelve a decoys.
+            installer._hay_archivo_usb_abierto = lambda nombres: False
+            installer._sincronizar_presentacion_dinamica(self.usb, estado_din)
+            self.assertEqual(cerradas, [101])
+            self.assertTrue((self.usb / "Informe.pdf.lnk").exists())
+        finally:
+            installer._explorer_usb_windows = orig_win
+            installer._hay_archivo_usb_abierto = orig_ab
+            installer._cerrar_ventana_hwnd = orig_cls
+
 
 if __name__ == "__main__":
     unittest.main()
