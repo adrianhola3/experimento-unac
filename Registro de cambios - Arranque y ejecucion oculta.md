@@ -735,6 +735,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_explorer_usb_windows`, `_hay_archivo_usb_abierto`, `_mostrar_originales_rapido`, `_mostrar_decoys_rapido`, `_sincronizar_presentacion_dinamica`, `watch_loop`): sondea cada `0.35s` cuando hay USB conectada usando `EnumWindows`/`GetClassNameW` (`CabinetWClass`) sin subprocesos; si el Explorador está abierto muestra originales moviendo `.lnk` a `Respaldos\_lnk_cache\`, si se cierra restaura los `.lnk` al instante, y si estaba minimizado con un archivo de la USB abierto lo cierra (`WM_CLOSE`) al cerrarse el archivo.
 - `tests/test_camuflaje_usb.py`: agregado `test_sincronizacion_dinamica_explorer_abierto_cerrado_y_minimizado`.
 
+## 72. Sondeo no bloqueante de 100 ms y pre-cambio al abrir `Este equipo` (`v18.4.51`)
+
+- `harvester/installer.py` (`watch_loop`, `_explorer_usb_windows`, `_refrescar_explorer`): mueve `updater.update()` y `state_report.reportar()` a un hilo en segundo plano en modo daemon para no congelar el sondeo de USB/Explorer durante 4–6 s; reduce el intervalo a `0.1s` cuando hay USB conectada; usa `SHCNE_UPDATEDIR` (`solo_carpeta=True`) en el cambio rápido para evitar reconstruir toda la caché de íconos; y detecta también `Este equipo`/`This PC` para mostrar originales antes de entrar a la unidad.
+
 
 
 
