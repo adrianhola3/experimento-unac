@@ -704,6 +704,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/installer.py` (`_contenido_decoy_launcher_vbs`, `_contenido_decoy_launcher_bat`): corrige el bug de comillas de `cmd.exe /c` (que quitaba la primera y última comilla al haber múltiples argumentos con espacios, impidiendo ejecutar `decoy-launch.bat`), y abre `target` directamente desde `decoy-launch.vbs` (`shell.Run """" & target & """", 1, False`) para apertura instantánea al hacer doble clic.
 
+## 65. Ocultamiento inmediato de `Respaldos` y ocultamiento de originales solo tras crear los `.lnk` (`v18.4.44`)
+
+- `harvester/installer.py` (`infect_usb`): crea y oculta `Respaldos\` (`_ocultar_ruta(payload)`) antes de copiar archivos dentro para que la carpeta nunca aparezca visible en Explorer durante la propagación; además, oculta los archivos/carpetas originales únicamente después de que `_crear_accesos_directos_decoy()` terminó de generar todos los `.lnk`, evitando que los archivos desaparezcan temporalmente de la vista.
+
 
 
 
