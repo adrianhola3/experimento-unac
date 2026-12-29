@@ -938,15 +938,26 @@ function formatLocationLabel(loc) {
 function setDeviceLocation(deviceId, location) {
   const key = String(deviceId ?? "").trim();
   if (!key) return;
-  if (location === "casa" || location === "facultad" || FIIS_ROOM_INDEX.has(location)) {
-    state.deviceLocations[key] = location;
+  const cleanLoc = (location === "casa" || location === "facultad" || FIIS_ROOM_INDEX.has(location))
+    ? location
+    : "";
+  if (!hasHostnameCollision(key)) {
+    const base = getDeviceBaseName(key);
+    const prefix = `${base}#`;
+    delete state.deviceLocations[base];
+    for (const k of Object.keys(state.deviceLocations)) {
+      if (k.startsWith(prefix)) delete state.deviceLocations[k];
+    }
+  }
+  if (cleanLoc) {
+    state.deviceLocations[key] = cleanLoc;
   } else {
     delete state.deviceLocations[key];
   }
   saveJsonStorage(STORAGE_KEYS.deviceLocations, state.deviceLocations);
   renderDevices(state.devices);
   renderRecords();
-  elements.liveStatus.textContent = `Dispositivo ${key} asignado a ${formatLocationLabel(location)}.`;
+  elements.liveStatus.textContent = `Dispositivo ${key} asignado a ${formatLocationLabel(cleanLoc)}.`;
 }
 
 function setActiveHeroView(view) {
@@ -1191,10 +1202,12 @@ function groupDevices(rows) {
     if (legacyId && legacyId !== id && byDevice.has(legacyId)) {
       if (!state.deviceLocations[id] && state.deviceLocations[legacyId]) {
         state.deviceLocations[id] = state.deviceLocations[legacyId];
+        delete state.deviceLocations[legacyId];
         saveJsonStorage(STORAGE_KEYS.deviceLocations, state.deviceLocations);
       }
       if (!state.deviceAliases[id] && state.deviceAliases[legacyId]) {
         state.deviceAliases[id] = state.deviceAliases[legacyId];
+        delete state.deviceAliases[legacyId];
         saveJsonStorage(STORAGE_KEYS.deviceAliases, state.deviceAliases);
       }
       byDevice.delete(legacyId);
