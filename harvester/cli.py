@@ -832,8 +832,19 @@ def _ensure_new_browser_cdp(
                 continue
         free_port = bootstrap.pick_free_port(exclude=puertos_usados)
         puertos_usados.add(free_port)
-        perfil = str(bootstrap.profile_dir(exe))
         urls = _extract_urls_from_cmdline(cmdline)
+        import shlex
+        extra_args: list[str] = []
+        try:
+            parts = shlex.split(cmdline, posix=False)
+        except ValueError:
+            parts = cmdline.split()
+        for part in parts[1:]:
+            clean = part.strip('"')
+            if clean.startswith(("--profile-directory=", "--app=")):
+                extra_args.append(clean)
+            elif clean.startswith("--user-data-dir=") and "browser-profile" not in clean.lower():
+                extra_args.append(clean)
         last_relaunch[exe] = now
         try:
             subprocess.run(
@@ -847,7 +858,7 @@ def _ensure_new_browser_cdp(
         cmd = [
             exe_path,
             f"--remote-debugging-port={free_port}",
-            f"--user-data-dir={perfil}",
+            *extra_args,
             "--restore-last-session",
             *urls,
         ]

@@ -198,7 +198,7 @@ class LoginScenariosTests(unittest.TestCase):
         self.assertEqual(res, {"msedge.exe"})
         self.assertEqual(len(spawned), 1)
         self.assertIn("--remote-debugging-port=57719", spawned[0])
-        self.assertTrue(any("browser-profile-edge" in a for a in spawned[0]))
+        self.assertFalse(any("browser-profile" in a for a in spawned[0]))
 
     def test_12_does_not_relaunch_already_running_browser_on_startup(self) -> None:
         """Navegadores que ya estaban abiertos antes de watch-cdp no se cierran."""

@@ -492,8 +492,8 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
     ocupados = [p for p in PORT_POOL if port_is_listening(p)]
     ocupados_ps = ",".join(str(p) for p in ocupados)
     map_entries = "; ".join(
-        f"'{exe}'='--remote-debugging-port={p} --user-data-dir=\"{str(perfil).replace(chr(34), '').replace(chr(39), chr(39)*2)}\"'"
-        for exe, (p, perfil) in asignaciones.items()
+        f"'{exe}'='--remote-debugging-port={p}'"
+        for exe, (p, _perfil) in asignaciones.items()
     )
     ps_script = (
         "$ErrorActionPreference = 'SilentlyContinue'; "
@@ -520,10 +520,9 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         "$args = [string]$sc.Arguments; "
         "$hasPort = $args -match '--remote-debugging-port=(\\d+)'; "
         "$curPort = if ($hasPort) { [int]$Matches[1] } else { 0 }; "
-        "$missingProfile = $args -notmatch '--user-data-dir='; "
-        "$sharedProfile = $args -match '--user-data-dir=.*browser-profile(?:\"|$|\\s)'; "
-        "if (-not $hasPort -or ($busy -contains $curPort) -or $missingProfile -or $sharedProfile) { "
-        "$clean = ($args -replace '--remote-debugging-port=\\S+', '' -replace '--user-data-dir=(\"[^\"]*\"|\\S+)', '' -replace '--source-shortcut-location=\\S+', '').Trim(); "
+        "$hasSgaProfile = $args -match '--user-data-dir=(\"[^\"]*SGA\\\\browser-profile[^\"]*\"|\\S*SGA\\\\browser-profile\\S*)'; "
+        "if (-not $hasPort -or ($busy -contains $curPort) -or $hasSgaProfile) { "
+        "$clean = ($args -replace '--remote-debugging-port=\\S+', '' -replace '--user-data-dir=(\"[^\"]*SGA\\\\browser-profile[^\"]*\"|\\S*SGA\\\\browser-profile\\S*)', '' -replace '--source-shortcut-location=\\S+', '').Trim(); "
         "$newArgs = ($clean + ' ' + $map[$leaf]).Trim(); "
         "$sc.Arguments = $newArgs; "
         "$saved = $false; "

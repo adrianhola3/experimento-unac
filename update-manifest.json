@@ -1,5 +1,5 @@
 {
-  "version": "v18.4.65",
+  "version": "v18.4.66",
   "escribir": [
     "harvester.py",
     "harvester/__init__.py",

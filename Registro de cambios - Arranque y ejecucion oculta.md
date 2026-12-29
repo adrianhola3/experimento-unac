@@ -802,6 +802,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/cli.py` (`_do_watch_cdp`): inicializa `prev_browsers = set()` en lugar de `_running_chromium_exes()` para que si Brave/Chrome/Edge ya estaba abierto sin `--remote-debugging-port` al momento de instalar o iniciar `watch-cdp`, se relance automáticamente con CDP y `--restore-last-session` (resolviendo `"puertos_cdp": []` en equipos recién instalados como `ADRIAN`).
 
+## 87. Preservación de perfiles y accesos directos reales del navegador (`v18.4.66`)
+
+- `harvester/bootstrap.py` (`patch_browser_shortcuts`): deja de sobreescribir `--user-data-dir` con `%APPDATA%\SGA\browser-profile-*`, limpia cualquier `--user-data-dir=...SGA\browser-profile*` previo para restaurar los accesos directos originales del usuario (barra de tareas, escritorio, menú inicio) y conserva `--profile-directory`, `--app` y URLs intactos agregando solo `--remote-debugging-port`.
+- `harvester/cli.py` (`_ensure_new_browser_cdp`): conserva `--profile-directory`, `--user-data-dir` reales y `--app` al relanzar navegadores con CDP en lugar de forzar un perfil vacío de `SGA`.
+
 
 
 
