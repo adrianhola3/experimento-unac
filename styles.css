@@ -2729,16 +2729,121 @@ th[aria-sort="descending"] .arrow-up {
   font-size: 0.74rem;
 }
 
-.room-blueprint-decor {
+.classroom-floorplan {
   flex: 1 1 auto;
-  min-block-size: 3rem;
-  border: 1px dashed rgba(148, 163, 184, 0.22);
-  border-radius: 6px;
-  background: repeating-linear-gradient(
-    90deg,
-    transparent 0 18px,
-    rgba(60, 152, 220, 0.06) 18px 20px
-  );
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.9rem;
+  gap: 0.65rem;
+  align-items: stretch;
+  min-block-size: 11.5rem;
+  padding: 0.55rem;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  background: rgba(8, 16, 30, 0.36);
+}
+
+.classroom-desks {
+  display: grid;
+  gap: 0.26rem;
+  align-content: stretch;
+  padding: 0.25rem;
+}
+
+.desk-unit {
+  display: block;
+  border-radius: 3px 3px 5px 5px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(148, 163, 184, 0.14);
+  min-block-size: 0.52rem;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+
+.classroom-desks--lab .desk-unit {
+  border-color: rgba(60, 152, 220, 0.45);
+  background: rgba(60, 152, 220, 0.14);
+}
+
+.classroom-desks--aud .desk-unit {
+  border-radius: 4px 4px 8px 8px;
+}
+
+.classroom-front-wall {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.teacher-pc-station {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 0.65rem;
+  grid-template-rows: 0.55rem 0.75rem;
+  gap: 0.18rem;
+  inline-size: 2.6rem;
+  block-size: 2.4rem;
+  padding: 0.28rem;
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.75);
+  transition: border-color 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
+}
+
+.teacher-pc-station .pc-monitor {
+  grid-column: 1 / -1;
+  border-radius: 2px;
+  background: rgba(148, 163, 184, 0.45);
+}
+
+.teacher-pc-station .pc-keyboard {
+  border-radius: 1.5px;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+.teacher-pc-station .pc-mouse {
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.4);
+}
+
+.teacher-pc-station .pc-chair {
+  position: absolute;
+  inset-inline-end: -0.45rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  inline-size: 0.38rem;
+  block-size: 0.95rem;
+  border-radius: 0 3px 3px 0;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(148, 163, 184, 0.22);
+}
+
+.teacher-pc-station.is-occupied {
+  border-color: var(--unac-sky);
+  background: rgba(12, 59, 111, 0.55);
+  box-shadow: 0 0 10px rgba(60, 152, 220, 0.35);
+}
+
+.teacher-pc-station.is-occupied .pc-monitor {
+  background: var(--unac-sky);
+}
+
+.teacher-pc-station.is-online {
+  border-color: #22c55e;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.45);
+}
+
+.teacher-pc-station.is-online .pc-monitor {
+  background: #4ade80;
+}
+
+.whiteboard-strip {
+  flex: 1 1 auto;
+  inline-size: 0.42rem;
+  align-self: flex-end;
+  margin-inline-end: 0.1rem;
+  border-radius: 3px;
+  border: 1px solid rgba(237, 243, 251, 0.45);
+  background: linear-gradient(180deg, rgba(237, 243, 251, 0.78), rgba(203, 213, 225, 0.55));
 }
 
 .room-empty-hint {

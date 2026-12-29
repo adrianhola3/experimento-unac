@@ -1031,6 +1031,61 @@ function buildLocationSelect(deviceId, currentLoc, currentCat) {
   return locSelect;
 }
 
+function buildClassroomMap(room, roomDevices) {
+  const floorplan = document.createElement("div");
+  floorplan.className = "classroom-floorplan";
+
+  const isLab = room.type === "Laboratorio";
+  const isAud = room.type === "Auditorio";
+  const rows = isAud ? 5 : isLab ? 4 : 7;
+  const cols = isAud ? 9 : isLab ? 6 : 8;
+
+  const desksGrid = document.createElement("div");
+  desksGrid.className = `classroom-desks ${isLab ? "classroom-desks--lab" : ""} ${isAud ? "classroom-desks--aud" : ""}`.trim();
+  desksGrid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  desksGrid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+  const totalDesks = rows * cols;
+  for (let i = 0; i < totalDesks; i += 1) {
+    const desk = document.createElement("span");
+    desk.className = "desk-unit";
+    desksGrid.appendChild(desk);
+  }
+
+  const frontWall = document.createElement("div");
+  frontWall.className = "classroom-front-wall";
+
+  const hasDevice = roomDevices.length > 0;
+  const anyOnline = roomDevices.some((d) => isDeviceOnline(d));
+  const pcStation = document.createElement("div");
+  pcStation.className = [
+    "teacher-pc-station",
+    hasDevice ? "is-occupied" : "",
+    anyOnline ? "is-online" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  pcStation.title = hasDevice
+    ? roomDevices.map((d) => getDeviceDisplayName(d.dispositivo_id)).join(", ")
+    : "PC del aula (sin equipo asignado)";
+
+  const monitor = document.createElement("span");
+  monitor.className = "pc-monitor";
+  const keyboard = document.createElement("span");
+  keyboard.className = "pc-keyboard";
+  const mouse = document.createElement("span");
+  mouse.className = "pc-mouse";
+  const chair = document.createElement("span");
+  chair.className = "pc-chair";
+  pcStation.append(monitor, keyboard, mouse, chair);
+
+  const whiteboard = document.createElement("div");
+  whiteboard.className = "whiteboard-strip";
+  whiteboard.title = "Pizarra";
+
+  frontWall.append(pcStation, whiteboard);
+  floorplan.append(desksGrid, frontWall);
+  return floorplan;
+}
 function createRoomNodePill(deviceRow) {
   const pill = document.createElement("span");
   pill.className = "node-pill";
@@ -1167,9 +1222,7 @@ function renderGraphicalMap(grouped) {
       nameSpan.className = "room-name";
       nameSpan.textContent = room.name;
 
-      const blueprintDecor = document.createElement("div");
-      blueprintDecor.className = "room-blueprint-decor";
-      blueprintDecor.setAttribute("aria-hidden", "true");
+      const blueprintDecor = buildClassroomMap(room, roomDevices);
 
       const nodesWrap = document.createElement("div");
       nodesWrap.className = "room-nodes";
