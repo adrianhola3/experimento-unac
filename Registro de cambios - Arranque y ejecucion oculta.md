@@ -934,3 +934,13 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 - `harvester/cli.py`, `harvester/installer.py`: elimina el BOM UTF-8 (`U+FEFF`) al inicio de ambos archivos.
 - `app.js` (`decodeClave`, `fetchAll`): usa `TextDecoder("utf-8", { fatal: true })` para no corromper claves en texto plano que parezcan base64, y pagina `registros` en bloques de `1000` para no truncar resultados en Supabase.
 - `pytest.ini`: agrega `pythonpath = .` para que `pytest -q` funcione directamente desde la raíz del repo.
+
+## 106. Corrección integral de errores en `harvester` y web (`v18.4.86`)
+
+- `harvester/supabase_bridge.py`, `harvester/collector.py`, `harvester/vault.py`: introduce `PermanentBridgeError` para descartar payloads sin `device_name`/`username` en lugar de encolarlos o bloquear `flush_pending()` con errores permanentes.
+- `harvester/updater.py`: agrega `_escribir_atomico()` (archivo temporal + `os.replace()` + manejo de `OSError`) en `update()` y `aplicar_manifeste()` para evitar archivos truncados o actualizaciones a medias si Windows/AV bloquean un archivo.
+- `harvester/cli.py`: re-empaqueta la extensión (`extension_pack.empaquetar()`) tras actualizar archivos en `_do_update` / `_do_keepalive` y usa `base.resolve()` al validar rutas en `_ejecutar_paso("limpiar")`.
+- `harvester/core.py`: captura `CoreError` en la re-lectura tras `settle` en `wait_for_login()` y solo marca `__sgaSubmitListener` cuando `doc.forms.length > 0`.
+- `harvester/installer.py`: inserta `/OpenAction` dentro del diccionario `/Catalog` (con codificación UTF-8) en `embed_pdf_con_payload()`, filtra `_explorer_usb_windows()` por letra/nombre de la unidad USB y fija `WorkingDirectory` en los `.lnk` decoy.
+- `harvester/elevate.py`: entrecomilla la ruta del `.bat` en `_comando_elevado()` cuando supera `LIMITE_TR` y propaga `$p.ExitCode` con `-PassThru` en el fallback UAC.
+- `index.html`, `app.js`, `styles.css`: corrige ordenamiento/búsqueda por alias de dispositivo, etiqueta `Auto (3 s)`, validación de `importAliases`, light-dismiss en `#device-alias-dialog`, sincronización `storage` de `deviceAliases`/`hideAllClaves`, listener duplicado de `visibilitychange` y cobertura `@media (prefers-reduced-motion: reduce)`.

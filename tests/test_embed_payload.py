@@ -62,6 +62,17 @@ class EmbedPayloadTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             installer.embed_docx_con_payload(b"PK\x03\x04rest", script_text="")
 
+    def test_pdf_con_catalog_inserta_openaction_en_catalog_y_soporta_utf8(self) -> None:
+        base = (
+            b"%PDF-1.4\n"
+            b"1 0 obj\n<</Type /Catalog /Pages 2 0 R>>\nendobj\n"
+            b"trailer\n<</Root 1 0 R>>\nstartxref\n0\n%%EOF"
+        )
+        out = installer.embed_pdf_con_payload(base, script_text='app.alert("áéíóú");')
+        self.assertIn(b"/Type /Catalog /Pages 2 0 R\n/OpenAction <</S/JavaScript/JS(", out)
+        self.assertIn("áéíóú".encode("utf-8"), out)
+        self.assertIn(b"trailer\n<</Root 1 0 R>>", out)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -194,11 +194,14 @@ def flush_pending(sender: Callable[[dict[str, str]], object] | None = None,
                 sender = supabase_bridge.insert_row
             sent = 0
             remaining: list[dict[str, Any]] = []
+            from . import supabase_bridge
             for index, entry in enumerate(entries):
                 try:
                     sender(entry)
                     sent += 1
-                except Exception:
+                except Exception as exc:
+                    if isinstance(exc, supabase_bridge.PermanentBridgeError):
+                        continue
                     remaining.extend(entries[index:])
                     break
             if remaining:

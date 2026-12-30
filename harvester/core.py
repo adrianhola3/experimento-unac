@@ -76,6 +76,7 @@ PAGE_READ_EXPRESSION = """(() => {
   // siguiente cae a la estabilizacion del campo visible.
   const markSubmit = (doc) => {
     try {
+      if (!doc.forms || doc.forms.length === 0) return;
       if (doc.defaultView && doc.defaultView.__sgaSubmitListener) return;
       if (doc.defaultView) doc.defaultView.__sgaSubmitListener = true;
       for (const form of doc.forms) {
@@ -334,7 +335,7 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
                     time.sleep(settle)
                     try:
                         relectura = read_page(ws)
-                    except (cdp.CdpError, OSError):
+                    except (cdp.CdpError, CoreError, OSError):
                         _safe_close(ws)
                         continue
                     nuevo_valor = str(relectura.get("decoded_password") or "")

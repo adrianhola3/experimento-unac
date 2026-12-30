@@ -49,6 +49,8 @@ def _guardar_por_defecto(datos: dict[str, str]) -> dict[str, object]:
     vault.append(datos)
     try:
         respuesta = supabase_bridge.insert_row(datos)
+    except supabase_bridge.PermanentBridgeError:
+        return {"id": None, "invalid": True}
     except supabase_bridge.BridgeError:
         vault.enqueue_pending(datos)
         return {"id": None, "queued": True}

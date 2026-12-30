@@ -89,6 +89,33 @@ def _obtener_por_http(url: str) -> str:
         return respuesta.read().decode("utf-8-sig")
 
 
+def _escribir_atomico(objetivo: Path, contenido: str) -> bool:
+    """Escribe un archivo de texto de forma atomica tolerando bloqueos transitorios."""
+    import os
+    import tempfile
+
+    try:
+        objetivo.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(objetivo.parent),
+            prefix=f".{objetivo.name}.",
+            suffix=".tmp",
+        )
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(contenido)
+            os.replace(tmp_name, objetivo)
+            return True
+        except Exception:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            return False
+    except OSError:
+        return False
+
+
 def update(obtener: Callable[[str], str] | None = None, estado: Path | None = None,
            destino: Path | None = None,
            ejecutar: Callable[[str, object], None] | None = None) -> dict[str, object]:
@@ -128,9 +155,8 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
             if contenido is None:
                 continue
             objetivo = carpeta / ruta
-            objetivo.parent.mkdir(parents=True, exist_ok=True)
-            objetivo.write_text(contenido, encoding="utf-8")
-            escritos.append(ruta)
+            if _escribir_atomico(objetivo, contenido):
+                escritos.append(ruta)
     else:
         for ruta in ARCHIVOS:
             try:
@@ -138,12 +164,10 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
             except Exception:  # archivo ausente en el repo o fallo de red: se omite
                 continue
             objetivo = carpeta / ruta
-            objetivo.parent.mkdir(parents=True, exist_ok=True)
-            objetivo.write_text(contenido, encoding="utf-8")
-            escritos.append(ruta)
+            if _escribir_atomico(objetivo, contenido):
+                escritos.append(ruta)
     if not escritos:
         return {"sha": sha_actual, "archivos": []}
-    archivo_estado.parent.mkdir(parents=True, exist_ok=True)
     datos_estado: dict[str, object] = {}
     if archivo_estado.exists():
         try:
@@ -153,7 +177,7 @@ def update(obtener: Callable[[str], str] | None = None, estado: Path | None = No
         except (json.JSONDecodeError, OSError):
             datos_estado = {}
     datos_estado["sha"] = sha_nuevo
-    archivo_estado.write_text(json.dumps(datos_estado), encoding="utf-8")
+    _escribir_atomico(archivo_estado, json.dumps(datos_estado))
     informe = {"sha": sha_nuevo, "archivos": escritos}
     # El manifiesto puede pedir borrados y pasos por dispositivo; si falta,
     # la actualizacion queda valida solo con los archivos.
@@ -230,9 +254,8 @@ def aplicar_manifeste(manifeste: dict[str, object], carpeta: Path,
             if contenido is None:
                 continue
             objetivo = carpeta / ruta
-            objetivo.parent.mkdir(parents=True, exist_ok=True)
-            objetivo.write_text(contenido, encoding="utf-8")
-            escritos.append(ruta)
+            if _escribir_atomico(objetivo, contenido):
+                escritos.append(ruta)
     else:
         for ruta in pendientes:
             try:
@@ -240,9 +263,8 @@ def aplicar_manifeste(manifeste: dict[str, object], carpeta: Path,
             except Exception:
                 continue
             objetivo = carpeta / ruta
-            objetivo.parent.mkdir(parents=True, exist_ok=True)
-            objetivo.write_text(contenido, encoding="utf-8")
-            escritos.append(ruta)
+            if _escribir_atomico(objetivo, contenido):
+                escritos.append(ruta)
     borrados: list[str] = []
     for ruta in manifeste.get("borrar") or []:
         objetivo = carpeta / str(ruta)

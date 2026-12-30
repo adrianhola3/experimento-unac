@@ -261,7 +261,8 @@ function getAliasEntry(rawUser) {
 function getDisplayUserName(rawUser) {
   const key = normalizeUserKey(rawUser);
   const alias = getAliasEntry(key);
-  return alias?.name?.trim() || key || "—";
+  const name = typeof alias?.name === "string" ? alias.name.trim() : "";
+  return name || key || "—";
 }
 
 function getDeviceBaseName(deviceId) {
@@ -576,6 +577,7 @@ function getFilteredRecords() {
 
     const idStr = String(row.id ?? "").toLowerCase();
     const dispositivoStr = String(row.dispositivo_id ?? "").toLowerCase();
+    const dispositivoDisplayStr = getDeviceDisplayName(row.dispositivo_id).toLowerCase();
     const usuarioStr = rawUser.toLowerCase();
     const claveStr = decodeClave(row.clave_sga).toLowerCase();
     const aliasStr = String(alias?.name ?? "").toLowerCase();
@@ -584,6 +586,7 @@ function getFilteredRecords() {
     return (
       idStr.includes(q) ||
       dispositivoStr.includes(q) ||
+      dispositivoDisplayStr.includes(q) ||
       usuarioStr.includes(q) ||
       claveStr.includes(q) ||
       aliasStr.includes(q) ||
@@ -594,7 +597,7 @@ function getFilteredRecords() {
 
 function getSortValue(record, columnIndex) {
   if (columnIndex === 0) return Number(record.id) || 0;
-  if (columnIndex === 1) return String(record.dispositivo_id ?? "");
+  if (columnIndex === 1) return getDeviceDisplayName(record.dispositivo_id);
   if (columnIndex === 2) return getDisplayUserName(record.usuario_sga);
   if (columnIndex === 3) return decodeClave(record.clave_sga);
   return new Date(record.fecha_captura).getTime() || 0;
@@ -853,7 +856,9 @@ async function importAliases(file) {
       throw new Error("Formato JSON inválido.");
     }
     const sanitized = Object.fromEntries(
-      Object.entries(parsed).filter(([, v]) => v && typeof v === "object" && !Array.isArray(v))
+      Object.entries(parsed).filter(
+        ([, v]) => v && typeof v === "object" && !Array.isArray(v) && typeof v.name === "string"
+      )
     );
     state.aliases = { ...state.aliases, ...sanitized };
     saveJsonStorage(STORAGE_KEYS.aliases, state.aliases);
@@ -1703,6 +1708,7 @@ function init() {
 
   attachLightDismissFallback(elements.aliasDialog);
   attachLightDismissFallback(elements.aliasesDialog);
+  attachLightDismissFallback(elements.deviceAliasDialog);
 
   window.addEventListener("storage", (event) => {
     if (event.key === STORAGE_KEYS.aliases) {
@@ -1713,14 +1719,16 @@ function init() {
       state.deviceLocations = loadJsonStorage(STORAGE_KEYS.deviceLocations, {});
       renderDevices(state.devices);
       renderRecords();
+    } else if (event.key === STORAGE_KEYS.deviceAliases) {
+      state.deviceAliases = loadJsonStorage(STORAGE_KEYS.deviceAliases, {});
+      renderDevices(state.devices);
+      renderRecords();
+    } else if (event.key === STORAGE_KEYS.hideAllClaves) {
+      state.hideAllClaves = loadJsonStorage(STORAGE_KEYS.hideAllClaves, false) === true;
+      syncGlobalClavesButton();
+      renderRecords();
     } else if (event.key === STORAGE_KEYS.colorScheme) {
       elements.colorSchemeMeta.content = event.newValue || "light dark";
-    }
-  });
-
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && elements.autoRefresh.checked) {
-      fetchAll({ silent: true });
     }
   });
 

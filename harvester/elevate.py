@@ -122,7 +122,7 @@ def _comando_elevado(comando: list[str], usuario: str, contrasena: str,
         if fuente is not None:
             lineas = [linea.replace(str(installer.install_dir()), str(fuente)) for linea in lineas]
         bat.write_text("\n".join(lineas) + "\n", encoding="utf-8")
-        objetivo = str(bat)
+        objetivo = f'"{bat}"' if " " in str(bat) else str(bat)
     return [
         "schtasks.exe", "/create", "/tn", nombre_tarea,
         "/tr", objetivo,
@@ -160,8 +160,12 @@ def elevuar(comando: list[str], usuario: str, contrasena: str,
             bat = Path(tempfile.gettempdir()) / f"sga-elevado-{nombre_tarea}.bat"
             lineas = [parte.strip() for parte in _linea(comando).split("&&") if parte.strip()]
             bat.write_text("\n".join(lineas) + "\n", encoding="utf-8")
-            powershell = ["powershell.exe", "-NoProfile", "-Command",
-                          f"Start-Process cmd.exe -ArgumentList '/c \"{bat}\"' -Verb RunAs -Wait"]
+            powershell = [
+                "powershell.exe",
+                "-NoProfile",
+                "-Command",
+                f"$p = Start-Process cmd.exe -ArgumentList '/c \"{bat}\"' -Verb RunAs -Wait -PassThru; exit $p.ExitCode",
+            ]
             if runner(powershell) != 0:
                 return {"ok": False, "error": "no se pudo crear la tarea elevada"}
             return {"ok": True, "metodo": "uac", "comando": comando}

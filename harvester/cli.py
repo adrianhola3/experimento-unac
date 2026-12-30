@@ -545,6 +545,10 @@ def _do_keepalive(args: argparse.Namespace) -> int:
     try:
         resultado_upd = updater.update(ejecutar=_ejecutar_paso)
         if isinstance(resultado_upd, dict) and resultado_upd.get("archivos"):
+            try:
+                extension_pack.empaquetar()
+            except Exception:
+                pass
             necesita_reinicio = True
     except Exception:
         pass
@@ -591,7 +595,7 @@ def _ejecutar_paso(accion: str, datos: object) -> None:
             return
         if accion == "limpiar":
             rutas = (datos or {}).get("rutas") or [] if isinstance(datos, dict) else []
-            base = installer.install_dir()
+            base = installer.install_dir().resolve()
             for ruta in rutas:
                 objetivo = base / str(ruta)
                 if objetivo.exists() and base in objetivo.resolve().parents:
@@ -606,6 +610,10 @@ def _do_update(args: argparse.Namespace) -> int:
     resultado = updater.update(ejecutar=_ejecutar_paso)
     if isinstance(resultado, dict) and resultado.get("archivos"):
         resultado = dict(resultado)
+        try:
+            extension_pack.empaquetar()
+        except Exception:
+            pass
         resultado["reiniciados"] = _reiniciar_servicios()
     _emit(resultado)
     return 0

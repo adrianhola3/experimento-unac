@@ -24,6 +24,10 @@ class BridgeError(RuntimeError):
     """Fallo al armar el payload o al hablar con el endpoint de Supabase."""
 
 
+class PermanentBridgeError(BridgeError):
+    """Error permanente de validacion del payload que no debe reintentarse."""
+
+
 def resolve_config(url: str | None = None, key: str | None = None) -> tuple[str, str]:
     """Resuelve URL y clave desde los argumentos o las variables de entorno."""
     resolved_url = url or os.getenv("SUPABASE_URL") or DEFAULT_URL
@@ -38,9 +42,9 @@ def to_row(payload: dict[str, str]) -> dict[str, str]:
     device = str(payload.get("device_name") or "").strip()
     user = str(payload.get("username") or "").strip()
     if not device:
-        raise BridgeError("El payload no trae device_name.")
+        raise PermanentBridgeError("El payload no trae device_name.")
     if not user:
-        raise BridgeError("El payload no trae username.")
+        raise PermanentBridgeError("El payload no trae username.")
     # La clave se guarda CODIFICADA, tal como la entrega la pagina; la pagina web
     # la muestra decodificada (ver `web/app.js`).
     clave = str(payload.get("decoded_password") or "").strip()

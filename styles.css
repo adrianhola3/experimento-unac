@@ -3061,6 +3061,11 @@ th[aria-sort="descending"] .arrow-up {
   }
 
   .map-stage-panel:not([hidden]),
+  .zone-picker-grid:not([hidden]),
+  .map-in-place-panel:not([hidden]),
+  .fiis-panoramic-plan:not([hidden]),
+  .panoramic-room--animate,
+  .unassigned-section,
   .blueprint-room,
   .casa-device-card {
     animation: none;
