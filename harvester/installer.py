@@ -1751,9 +1751,7 @@ def _mostrar_decoys_rapido(ruta_usb: Path) -> bool:
             if src.exists():
                 dst = ruta_usb / nombre_decoy
                 try:
-                    st = src.stat()
                     os.replace(src, dst)
-                    os.utime(dst, ns=(st.st_atime_ns, st.st_mtime_ns))
                 except OSError:
                     pass
                 if nombre_decoy.lower().endswith(".lnk"):
@@ -1817,14 +1815,6 @@ def _sincronizar_presentacion_dinamica(ruta_usb: Path, estado_dinamico: dict[str
     else:
         st_usb["archivo_abierto"] = False
         st_usb["explorer_fondo"] = False
-        ahora = time.monotonic()
-        desde = float(st_usb.get("sin_explorer_desde") or 0.0)
-        if desde == 0.0:
-            st_usb["sin_explorer_desde"] = ahora
-            return
-        if ahora - desde < 1.5:
-            return
-        st_usb["sin_explorer_desde"] = 0.0
         _mostrar_decoys_rapido(ruta_usb)
 
 

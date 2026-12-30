@@ -968,3 +968,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 112. Pre-revelado instantáneo en 25 ms al abrir Explorer (`v18.4.92`)
 
 - `harvester/installer.py` (`_hay_explorer_abierto`, `_mostrar_originales_rapido`, `_sincronizar_presentacion_dinamica`, `watch_loop`): agrega un hilo dedicado de sincronización cada `25 ms` y pre-revela la USB a `originales` en cuanto se abre cualquier ventana de Windows Explorer (antes de que el usuario navegue a la unidad), eliminando también `stat`/`utime` redundantes en `_lnk_cache` para que el cambio tome milisegundos y sea imperceptible.
+
+## 113. Reversión inmediata a decoys en milisegundos al cerrar Explorer (`v18.4.93`)
+
+- `harvester/installer.py` (`_sincronizar_presentacion_dinamica`, `_mostrar_decoys_rapido`): elimina el debounce de `1.5 s` (ya cubierto por `_hay_explorer_abierto()`) y quita `stat`/`utime` redundantes al restaurar `.lnk` desde `_lnk_cache`, de modo que apenas se cierra Explorer la USB vuelve a `decoys` en ~`25 ms` lista para retirar.

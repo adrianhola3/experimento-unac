@@ -124,7 +124,7 @@ class DecoyRevealTests(unittest.TestCase):
             self.assertEqual(icono_pdf, f"{icons_dir / 'doc.pdf.ico'},0")
             self.assertTrue(icono_dir.endswith("shell32.dll,3"))
 
-    def test_sincronizar_presentacion_dinamica_no_revierte_a_decoys_en_corte_breve(self) -> None:
+    def test_sincronizar_presentacion_dinamica_revierte_inmediato_al_cerrar_explorer(self) -> None:
         from harvester import installer
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -143,8 +143,7 @@ class DecoyRevealTests(unittest.TestCase):
 
             with (
                 mock.patch.object(installer, "_explorer_usb_windows", return_value=[]),
-                mock.patch.object(installer.time, "monotonic", side_effect=[10.0, 10.5]),
+                mock.patch.object(installer, "_hay_explorer_abierto", return_value=False),
             ):
                 installer._sincronizar_presentacion_dinamica(usb, estado_din)
-                installer._sincronizar_presentacion_dinamica(usb, estado_din)
-            self.assertFalse((usb / "Informe.pdf.lnk").exists())
+            self.assertTrue((usb / "Informe.pdf.lnk").exists())
