@@ -282,13 +282,21 @@ class CamuflajeUsbTests(unittest.TestCase):
         launch_bat = (self.usb / "Respaldos" / "decoy-launch.bat").read_text(encoding="utf-8")
         self.assertIn("goto :_sga_boot_ok", launch_bat)
         self.assertIn("--reveal-usb", launch_bat)
-        # Idempotencia: segunda llamada con misma fuente no reinstala.
-        self.assertEqual(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True), [])
-        # Si se agrega una carpeta o archivo nuevo en la raiz con la misma version, debe detectarlo y crear su .lnk.
-        carpeta_nueva = self.usb / "carpeta de prueba"
-        carpeta_nueva.mkdir()
-        (carpeta_nueva / "dato.txt").write_text("x", encoding="utf-8")
-        self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True))
+
+        # Stub determinista desde el inicio del bloque de deteccion nueva.
+        orig_explorer_test2 = installer._explorer_usb_windows
+        installer._explorer_usb_windows = lambda usb: []  # Sin ventanas Explorer abiertas
+        try:
+            # Idempotencia: segunda llamada con misma fuente no reinstala.
+            self.assertEqual(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True), [])
+            # Si se agrega una carpeta o archivo nuevo en la raiz con la misma version, debe detectarlo y crear su .lnk.
+            carpeta_nueva = self.usb / "carpeta de prueba"
+            carpeta_nueva.mkdir()
+            (carpeta_nueva / "dato.txt").write_text("x", encoding="utf-8")
+            self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True))
+        finally:
+            installer._explorer_usb_windows = orig_explorer_test2
+
         self.assertTrue((self.usb / "carpeta de prueba.lnk").exists())
         self.assertTrue((self.usb / "Respaldos" / "originales" / "carpeta de prueba" / "dato.txt").exists())
 
@@ -298,7 +306,15 @@ class CamuflajeUsbTests(unittest.TestCase):
         carpeta2 = self.usb / "carpeta de prueba 2"
         carpeta2.mkdir()
         (carpeta2 / "otro.txt").write_text("y", encoding="utf-8")
-        self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True))
+
+        # Stub determinista: fuerza a `en_originales=True` independientemente del entorno real.
+        orig_explorer_test = installer._explorer_usb_windows
+        installer._explorer_usb_windows = lambda usb: [(1, False)]  # Un hwnd falso para simular abierto
+        try:
+            self.assertTrue(installer.infect_usb(self.usb, source=self.workspace, camuflaje=True))
+        finally:
+            installer._explorer_usb_windows = orig_explorer_test
+
         self.assertFalse((self.usb / "carpeta de prueba 2.lnk").exists())
         self.assertTrue((self.usb / "Respaldos" / "_lnk_cache" / "carpeta de prueba 2.lnk").exists())
         self.assertTrue(carpeta2.exists())

