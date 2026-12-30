@@ -842,6 +842,12 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/browser_scan.py` (`scan_cdp_ports`): pre-filtra puertos cerrados en paralelo con socket de `0.1 s` para que `estado_actual()` tarde `< 100 ms` en lugar de 15 s.
 - `harvester/cli.py` (`_heartbeat_loop`): verifica `running_browsers()` cada 3 s y envía `state_report.reportar()` al instante si cambia la lista de navegadores abiertos (p. ej. al abrir Edge o Chrome), manteniendo el heartbeat periódico de 60 s.
 
+## 94. Detección sub-segundo de navegadores y refresco web cada 3 s (`v18.4.74`)
+
+- `harvester/cli.py` (`_heartbeat_loop`): usa `_running_chromium_exes()` (Win32 `< 5 ms`) cada `0.5 s` en lugar de `tasklist.exe` cada `3 s`.
+- `harvester/state_report.py` (`_tareas_presentes`): paraleliza y cachea 60 s las consultas `schtasks.exe` para que el reporte al abrir Edge/Chrome salga sin demora.
+- `app.js` (`SUPABASE_CONFIG.autoRefreshMs`): reduce el refresco automático de la web de `10 s` a `3 s`.
+
 
 
 

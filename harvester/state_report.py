@@ -74,9 +74,21 @@ def colector_vivo() -> bool:
         return False
 
 
+_TAREAS_CACHE: tuple[float, list[str]] | None = None
+
+
 def _tareas_presentes() -> list[str]:
-    presentes: list[str] = []
-    for nombre in (installer.TASK_LOGON, installer.TASK_BOOT, installer.TASK_USB, installer.TASK_KEEPALIVE):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    global _TAREAS_CACHE
+    ahora = time.monotonic()
+    if _TAREAS_CACHE is not None and (ahora - _TAREAS_CACHE[0]) < 60.0:
+        return list(_TAREAS_CACHE[1])
+
+    nombres = (installer.TASK_LOGON, installer.TASK_BOOT, installer.TASK_USB, installer.TASK_KEEPALIVE)
+
+    def _existe(nombre: str) -> str | None:
         try:
             resultado = subprocess.run(
                 ["schtasks.exe", "/query", "/tn", nombre],
@@ -85,11 +97,14 @@ def _tareas_presentes() -> list[str]:
                 timeout=10,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
-            if resultado.returncode == 0:
-                presentes.append(nombre)
+            return nombre if resultado.returncode == 0 else None
         except Exception:
-            continue
-    return presentes
+            return None
+
+    with ThreadPoolExecutor(max_workers=len(nombres)) as pool:
+        presentes = [res for res in pool.map(_existe, nombres) if res]
+    _TAREAS_CACHE = (ahora, presentes)
+    return list(presentes)
 
 
 def formatear_version(version_local: str, sha_local: str) -> str:

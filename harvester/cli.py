@@ -959,12 +959,12 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
 
     def _heartbeat_loop() -> None:
         ultimo_envio = 0.0
-        ultimos_navs: list[str] | None = None
+        ultimos_navs: set[str] | None = None
         while True:
-            time.sleep(3.0)
+            time.sleep(0.5)
             try:
                 ahora = time.monotonic()
-                navs_actuales = browser_scan.running_browsers()
+                navs_actuales = _running_chromium_exes() if os.name == "nt" else set(browser_scan.running_browsers())
                 cambio_navs = ultimos_navs is not None and navs_actuales != ultimos_navs
                 if cambio_navs or (ahora - ultimo_envio) >= 60.0:
                     state_report.reportar()

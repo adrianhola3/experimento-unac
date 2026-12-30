@@ -9,7 +9,7 @@ const SUPABASE_CONFIG = {
   publishableKey: "sb_publishable_SMFIqucRYJZhHSIfTKiASQ_Vt43GQqZ",
   table: "registros",
   devicesTable: "estado_dispositivos",
-  autoRefreshMs: 10_000,
+  autoRefreshMs: 3_000,
 };
 
 /**
