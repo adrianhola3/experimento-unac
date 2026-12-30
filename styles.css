@@ -2534,27 +2534,25 @@ th[aria-sort="descending"] .arrow-up {
 
 .casa-stage {
   display: grid;
-  grid-template-columns: minmax(300px, 1.05fr) minmax(0, 1fr);
-  gap: 1.15rem;
-  align-items: stretch;
-  margin-block: 0.5rem 1.5rem;
-}
-
-@media (max-width: 900px) {
-  .casa-stage {
-    grid-template-columns: 1fr;
-  }
+  grid-template-columns: 1fr;
+  margin-block: 0;
 }
 
 .casa-photo-frame {
   position: relative;
   margin: 0;
-  min-block-size: 18rem;
+  block-size: clamp(20rem, 52vh, 33rem);
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   overflow: hidden;
   background: var(--surface);
   box-shadow: var(--shadow-sm);
+}
+
+.casa-hud-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 .casa-photo-img {

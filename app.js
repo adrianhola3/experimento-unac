@@ -1114,61 +1114,11 @@ function renderGraphicalMap(grouped) {
     elements.casaHudLabel.textContent = casaDevices.length === 1 ? "dispositivo en Casa" : "dispositivos en Casa";
   }
 
-  // Vista gráfica Casa
+  // Vista gráfica Casa (píldoras sobre el HUD de la imagen)
   if (elements.casaRoomNodes) {
     elements.casaRoomNodes.replaceChildren();
-    if (casaDevices.length === 0) {
-      const emptyCasa = document.createElement("p");
-      emptyCasa.className = "casa-empty-note";
-      emptyCasa.textContent = "Todavía no hay dispositivos asignados a Casa.";
-      elements.casaRoomNodes.appendChild(emptyCasa);
-    } else {
-      casaDevices.forEach((dev, idx) => {
-        const deviceId = dev.dispositivo_id || "";
-        const card = document.createElement("div");
-        card.className = "casa-device-card";
-        card.style.setProperty("--item-index", String(idx));
-
-        const online = isDeviceOnline(dev);
-        const dot = document.createElement("span");
-        dot.className = `node-dot ${online ? "node-dot--active" : ""}`;
-        dot.setAttribute("aria-hidden", "true");
-
-        const info = document.createElement("div");
-        info.className = "casa-device-info";
-        const titleRow = document.createElement("div");
-        titleRow.className = "casa-device-title-row";
-        const title = document.createElement("strong");
-        title.textContent = getDeviceDisplayName(deviceId);
-        const renameBtn = document.createElement("button");
-        renameBtn.type = "button";
-        renameBtn.className = "btn-device-rename";
-        renameBtn.title = "Cambiar nombre del dispositivo";
-        renameBtn.setAttribute("aria-label", `Cambiar nombre de ${getDeviceRealName(deviceId)}`);
-        renameBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
-        renameBtn.addEventListener("click", () => {
-          openDeviceAliasDialog(deviceId, String(dev.estado?.nombre_host || "").trim());
-        });
-        titleRow.append(title, renameBtn);
-
-        const sub = document.createElement("span");
-        sub.className = "casa-device-meta";
-        const browsers = Array.isArray(dev.estado?.navegadores) && dev.estado.navegadores.length
-          ? dev.estado.navegadores.join(", ")
-          : "Sin navegador";
-        sub.textContent = getDeviceAlias(deviceId) ? `${getDeviceRealName(deviceId)} · ${browsers}` : browsers;
-        info.append(titleRow, sub);
-
-        const actions = document.createElement("div");
-        actions.className = "casa-device-actions";
-        const badge = document.createElement("span");
-        badge.className = `status-pill ${online ? "status-pill--active" : "status-pill--inactive"}`;
-        badge.textContent = online ? "Activo" : "Inactivo";
-        actions.appendChild(badge);
-
-        card.append(dot, info, actions);
-        elements.casaRoomNodes.appendChild(card);
-      });
+    for (const dev of casaDevices) {
+      elements.casaRoomNodes.appendChild(createRoomNodePill(dev));
     }
   }
 
