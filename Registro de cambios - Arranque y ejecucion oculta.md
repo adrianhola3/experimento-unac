@@ -894,3 +894,16 @@ Antes: `_tareas_presentes()` (usado cada ciclo de keepalive para decidir si re-r
 Ahora la verificacion lee el XML que el propio Schedule Service guarda en `C:\Windows\System32\Tasks\<nombre>` (`installer._dir_tareas_sistema()` + `installer._existe_tarea_en_disco(nombre)`): cero subprocess por tarea, misma verdad local, sin costo extra medible en el camino caliente del keepalive (solo una lectura de disco condicional frente a antes 4 subprocesos). En equipos sin Windows devuelve un Path inexistente; `_tareas_presentes()` lo tolera con `.exists()`. Las pruebas cubren: solo cuentan las tareas cuyo XML existe y que no se lanza ningun `subprocess.run` para revisarlas; y que Run/Startup se garantizan aunque las 4 tareas fallen (base minima siempre presente).
 
 **Pendiente (misma feature, proxima entrega):** cadena de fallback por tarea via COM directo (sin `powershell.exe`) para crear la tarea aunque McAfee bloquee los dos mecanismos actuales (`schtasks.exe` + fallback PowerShell COM), mas reintento condicional seguro fuera del enfriamiento.
+
+## 101. Incrustacion del payload en PDF y Word reales: sin `.lnk` ni `.docm` visibles (`v18.4.81`)
+
+**Fecha:** 2026-12-30
+**Contexto:** continuation de la camuflaje USB para que los archivos `.pdf`, `.doc` y `.docx` copiados a una USB infectada se vean como el archivo real mismo (extension intacta, sin barras de advertencia del visor) con un script incrustado debajo.
+
+**Que cambia**
+
+Antes `_agregar_nuevos_decoys_usb()` solo copiaba bytes crudos y generaba un acceso directo lateral (`{nombre}.lnk`) via PowerShell; un Word no ejecutaba nada autonomo al abrirse (solo macros `.docm`, que cambian la extension).
+
+Ahora `installer.embed_pdf_con_payload(pdf_base_bytes, script_text)` inserta `/OpenAction` JavaScript antes del marcador `trailer` conocido del PDF: Acrobat Reader ejecuta ese script al abrir el documento, sin cambiar la extension `.pdf`. Si el PDF base no trae esa subcadena se devuelve intacto. `installer.embed_docx_con_payload(docx_base_bytes, script_text)` anade una parte extra dentro del ZIP `.docx`; como Word no ejecuta nada sin macros activas, el disparo real vive en el sidecar `{nombre}.bat/.vbs` que `_agregar_nuevos_decoys_usb()` ya escribe para todo archivo copiado (infraestructura previa) o en `watch_loop`. Ambos helpers devuelven los bytes originales intactos ante argumentos vacios (`ValueError`) o estructura inesperada.
+
+La integracion vive solo en la rama de archivos NUEVOS de `_agregar_nuevos_decoys_usb()`: reutiliza `_contenido_decoy_launcher_bat()` como texto del payload para costo cero en runtime (sin=subprocess extra), preservando mtime real con `os.utime` y extrayendo el icono con `_extraer_icono_archivo`. Las pruebas cubren: OpenAction ejecuta el script en PDF, DOCX incrusta parte extra conservando ZIP valido, ambos rechazan args vacios, y un DOCX no-ZIP devuelve bytes intactos (`tests/test_embed_payload.py`, 6 casos). `tests/test_camuflaje_usb.py` se vuelve determinista stubbing `installer._explorer_usb_windows` dentro de cada test con try/finally que restaura el original, para que las ventanas Explorer reales de la maquina no cambien la bifurcacion `presentation="originales"` durante las pruebas.
