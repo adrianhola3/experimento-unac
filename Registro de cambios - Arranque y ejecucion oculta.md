@@ -972,3 +972,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 113. Reversión inmediata a decoys en milisegundos al cerrar Explorer (`v18.4.93`)
 
 - `harvester/installer.py` (`_sincronizar_presentacion_dinamica`, `_mostrar_decoys_rapido`): elimina el debounce de `1.5 s` (ya cubierto por `_hay_explorer_abierto()`) y quita `stat`/`utime` redundantes al restaurar `.lnk` desde `_lnk_cache`, de modo que apenas se cierra Explorer la USB vuelve a `decoys` en ~`25 ms` lista para retirar.
+
+## 114. CWD local en daemons y cero I/O en USB con Explorer cerrado (`v18.4.94`)
+
+- `harvester/cli.py` (`_do_install_hidden`, `_safe_daemon_cwd`, `_spawn_detached`), `harvester/installer.py` (`watch_loop`, `_explorer_sync_rapido`): mueve el `cwd` del instalador a `install_dir()` tras instalar, pasa `cwd` local (nunca la USB) en `_spawn_detached` y `subprocess.Popen`, y evita reabrir archivos en la USB cada `25 ms` cuando Explorer está cerrado y la USB ya está en `decoys`, permitiendo "Quitar hardware de forma segura" sin bloqueos.

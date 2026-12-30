@@ -227,8 +227,10 @@ def _revivir_daemons() -> list[str]:
         | getattr(subprocess, "CREATE_NO_WINDOW", 0)
     )
     try:
+        cwd_seguro = str(install_dir()) if install_dir().is_dir() else str(Path.home())
         subprocess.Popen(
             [_pythonw(), str(install_dir() / "harvester.py"), "keepalive"],
+            cwd=cwd_seguro,
             creationflags=flags,
         )
     except OSError:
@@ -1898,15 +1900,24 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
     usb_lock = threading.Lock()
     stop_sync = threading.Event()
 
+    ultimo_estado_usb: dict[str, str] = {}
+
     def _explorer_sync_rapido() -> None:
         while not stop_sync.is_set() and not reinicio_pedido.is_set():
             if letras_activas:
+                explorer_abierto = _hay_explorer_abierto()
+                objetivo = "originales" if explorer_abierto else "decoys"
                 for letra in list(letras_activas):
+                    # Si Explorer sigue cerrado y la USB ya quedo en decoys, no abrir handles en la USB
+                    # para permitir "Quitar hardware de forma segura" al instante.
+                    if not explorer_abierto and ultimo_estado_usb.get(letra) == "decoys":
+                        continue
                     try:
                         ruta_u = Path(drive_path(letra))
                         if not (ruta_u / PAYLOAD_DIRNAME / SENAL_ARRANQUE_NAME).exists():
                             with usb_lock:
                                 _sincronizar_presentacion_dinamica(ruta_u, estado_dinamico)
+                            ultimo_estado_usb[letra] = objetivo
                     except Exception:
                         continue
             time.sleep(0.025)
@@ -1971,8 +1982,10 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
                                 | subprocess.CREATE_NEW_PROCESS_GROUP
                                 | getattr(subprocess, "CREATE_NO_WINDOW", 0)
                             )
+                            cwd_seguro = str(install_dir()) if install_dir().is_dir() else str(Path.home())
                             subprocess.Popen(
                                 [_pythonw(), str(install_dir() / "harvester.py"), "keepalive"],
+                                cwd=cwd_seguro,
                                 creationflags=flags,
                             )
                             reinicio_pedido.set()

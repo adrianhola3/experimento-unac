@@ -147,3 +147,14 @@ class DecoyRevealTests(unittest.TestCase):
             ):
                 installer._sincronizar_presentacion_dinamica(usb, estado_din)
             self.assertTrue((usb / "Informe.pdf.lnk").exists())
+
+    def test_spawn_detached_usa_cwd_local_y_no_usb(self) -> None:
+        from harvester import cli
+        import subprocess as _sp
+
+        with mock.patch.object(_sp, "Popen") as popen_mock:
+            cli._spawn_detached(["pythonw.exe", "harvester.py", "watch-usb"])
+        self.assertTrue(popen_mock.called)
+        kwargs = popen_mock.call_args.kwargs
+        self.assertIn("cwd", kwargs)
+        self.assertTrue(kwargs["cwd"])

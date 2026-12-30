@@ -201,6 +201,10 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
             pass
     copiados = installer.install()
     try:
+        os.chdir(str(installer.install_dir()))
+    except OSError:
+        pass
+    try:
         tareas = installer.register_tasks()
     except Exception:
         # Sin administrador las tareas pueden fallar; el lanzador de inicio las sustituye.
@@ -422,10 +426,19 @@ def _terminar_pid(pid: int) -> None:
         pass
 
 
+def _safe_daemon_cwd() -> str:
+    """Devuelve un directorio de trabajo local seguro (nunca en la USB)."""
+    base = installer.install_dir()
+    if base.is_dir():
+        return str(base)
+    return str(Path.home())
+
+
 def _spawn_detached(cmd: list[str]) -> None:
     """Lanza un proceso desacoplado fuera del Job Object de Task Scheduler."""
     import subprocess
 
+    cwd_seguro = _safe_daemon_cwd()
     base_flags = (
         subprocess.DETACHED_PROCESS
         | subprocess.CREATE_NEW_PROCESS_GROUP
@@ -433,17 +446,18 @@ def _spawn_detached(cmd: list[str]) -> None:
     )
     breakaway = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0x01000000)
     try:
-        subprocess.Popen(cmd, creationflags=base_flags | breakaway)
+        subprocess.Popen(cmd, cwd=cwd_seguro, creationflags=base_flags | breakaway)
         return
     except OSError:
         pass
     if os.name == "nt":
         cmdline = " ".join(f'"{p}"' if " " in p else p for p in cmd).replace("'", "''")
+        cwd_ps = cwd_seguro.replace("'", "''")
         try:
             res = subprocess.run(
                 [
                     "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                    f"Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{CommandLine='{cmdline}'}} | Out-Null",
+                    f"Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{{CommandLine='{cmdline}';CurrentDirectory='{cwd_ps}'}} | Out-Null",
                 ],
                 capture_output=True, timeout=10,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -452,7 +466,7 @@ def _spawn_detached(cmd: list[str]) -> None:
                 return
         except (OSError, subprocess.SubprocessError):
             pass
-    subprocess.Popen(cmd, creationflags=base_flags)
+    subprocess.Popen(cmd, cwd=cwd_seguro, creationflags=base_flags)
 
 
 def _reiniciar_servicios(puerto: int = collector.PUERTO) -> list[str]:
