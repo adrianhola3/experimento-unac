@@ -956,3 +956,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 109. Extracción prioritaria del ícono real de Explorer para todos los archivos decoy (`v18.4.89`)
 
 - `harvester/installer.py` (`_resolver_icono_para_decoy`, `_agregar_nuevos_decoys_usb`, `_aplicar_camuflaje_usb`): prioriza `_extraer_icono_archivo()` (`SHGetFileInfoW`) para todo archivo (`.pdf`, `.doc`/`.docx`, `.ppt`/`.pptx`, `.mp4`, `.jpg`/`.jpeg`, `.png`, `.md`, etc.) en lugar de usarlo solo como fallback de `shell32.dll,0/1`, garantizando que los `.lnk` muestren exactamente los íconos nativos visibles en Windows Explorer.
+
+## 110. Transiciones imperceptibles en Explorer y sin doble-flip en `infect_usb` (`v18.4.90`)
+
+- `harvester/installer.py` (`_con_redraw_pausado`, `_mostrar_originales_rapido`, `_mostrar_decoys_rapido`, `infect_usb`): pausa el repintado (`WM_SETREDRAW`) de las ventanas de Explorer de la USB durante cambios en lote, evita `SHCNE_ASSOCCHANGED` global (`solo_carpeta=True`), y cuando Explorer ya está abierto durante `infect_usb()` guarda los `.lnk` directo en `_lnk_cache` con `presentation: "originales"` para eliminar el parpadeo y reordenamiento visible.
