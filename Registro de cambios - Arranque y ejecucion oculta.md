@@ -922,3 +922,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 103. Heartbeat inmediato tras el arranque de Windows (`v18.4.83`)
 
 - `harvester/cli.py` (`_heartbeat_loop`): inicializa `ultimo_envio = -60.0` en lugar de `0.0` para que, si el equipo acaba de encender (`time.monotonic() < 60 s`), el primer reporte de estado (`Activo`) salga en `0.5 s` en vez de esperar a que el sistema cumpla 60 s de uptime.
+
+## 104. Sin cierre ni relanzamiento automático de Edge/navegadores al abrirlos (`v18.4.84`)
+
+- `harvester/cli.py` (`_do_watch_cdp`): desactiva `_browser_cdp_guard_loop()` para que `watch-cdp` nunca mate (`taskkill`) ni vuelva a abrir Edge/Chrome/Brave cuando el usuario los abre; los accesos directos parcheados por `patch_browser_shortcuts()` siguen aportando los flags CDP sin interrumpir la ventana abierta.
