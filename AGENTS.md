@@ -52,7 +52,7 @@ Guía completa de contexto, arquitectura, rutas de instalación y convenciones p
    - Documentar todo cambio relevante en `Registro de cambios - Arranque y ejecucion oculta.md` manteniendo la numeración correlativa y la versión.
 4. **Reglas de la web (`index.html`, `app.js`, `styles.css`)**:
    - Mantener `clave_sga` dentro de `select=` en `fetchAll()` (`app.js`) y conservar `decodeClave()`.
-   - No cambiar las claves de `localStorage` (`experimento.userAliases.v1`, `experimento.knownUsers.v1`, `experimento.deviceLocations.v1`, `experimento.colorScheme`) sin migración.
+   - No cambiar las claves de `localStorage` (`experimento.userAliases.v1`, `experimento.knownUsers.v1`, `experimento.deviceLocations.v1`, `experimento.deviceAliases.v1`, `experimento.colorScheme`) sin migración.
    - Mantener sincronizados los selectores de `#estado-table`, las píldoras de filtro y el plano interactivo FIIS UNAC (`FIIS_FLOORS` en `app.js`, 5 pisos `P1`–`P5`).
 5. **Verificación mínima antes de hacer push**:
    - Validar JS: `node --check app.js`

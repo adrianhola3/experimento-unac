@@ -857,6 +857,12 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_registrar_tarea_usuario`, `register_tasks`): si `schtasks.exe /sc ONLOGON` o `ONSTART` falla por falta de administrador, registra automáticamente las tareas faltantes a nivel de usuario mediante `Schedule.Service` COM (`LogonTrigger` por usuario, batería habilitada, oculta).
 - `harvester/cli.py` (`_do_keepalive`): detecta si falta alguna de las 4 tareas y ejecuta `installer.register_tasks()` para completar equipos ya instalados como `ADRIAN`.
 
+## 97. Rediseño visual de la pestaña Mapa, salones 7×8 y tarjetas gráficas (web `dfaa9ef`–`e3d64fd`)
+
+- `index.html`, `app.js`, `styles.css`: renombra `Mapa FIIS` a `Mapa` y divide la vista en mitad superior interactiva (recuadros con imagen `Casa` y `FIIS` con `assets/casa-home.jpg` y `assets/fiis-unac-front.jpg`) y mitad inferior con tabla de dispositivos asignados y sección separada de **Dispositivos sin asignar**.
+- `app.js`, `styles.css`: navegación in-place sin modales bloqueantes; en **Casa** muestra tarjetas gráficas centradas de PC/Laptop (ícono, nombre, versión, estado y última actualización) y en **FIIS** muestra la fachada completa (`P1`–`P5`) y vista panorámica por piso en fila de izquierda a derecha (`Salón 1`, `Salón 2`, `Auditorio` en P1; `Lab A–D` en P2; `Salón 301–504` en P3–P5) con plano `7×8` carpetas, PC arriba a la derecha y pizarra larga.
+- `app.js`: oculta el sufijo `#xxxx` cuando no hay colisión de hostnames, agrega recarga automática por `ETag` de `app.js` al desplegar en Vercel, limpia claves legadas al pasar a `Sin asignar` y omite el retraso de fade-in al reasignar dentro del mismo piso.
+
 
 
 
