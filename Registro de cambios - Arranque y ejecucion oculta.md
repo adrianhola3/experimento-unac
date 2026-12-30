@@ -852,6 +852,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 - `harvester/cli.py` (`_ensure_new_browser_cdp`): amplía de 2 s a 5 s (`10 x 0.5 s`) la espera cuando el navegador ya arrancó con `--remote-debugging-port`, evitando cerrarlo y reabrirlo si tarda >2 s en abrir su socket CDP en frío.
 
+## 96. Registro completo de las 4 tareas sin requerir administrador (`v18.4.76`)
+
+- `harvester/installer.py` (`_registrar_tarea_usuario`, `register_tasks`): si `schtasks.exe /sc ONLOGON` o `ONSTART` falla por falta de administrador, registra automáticamente las tareas faltantes a nivel de usuario mediante `Schedule.Service` COM (`LogonTrigger` por usuario, batería habilitada, oculta).
+- `harvester/cli.py` (`_do_keepalive`): detecta si falta alguna de las 4 tareas y ejecuta `installer.register_tasks()` para completar equipos ya instalados como `ADRIAN`.
+
 
 
 

@@ -551,6 +551,14 @@ def _do_keepalive(args: argparse.Namespace) -> int:
     if necesita_reinicio:
         restart_flag.unlink(missing_ok=True)
         acciones.extend(_reiniciar_servicios(puerto))
+    # Si falta alguna de las 4 tareas programadas (p. ej. instalada sin admin), las completa.
+    try:
+        if len(state_report._tareas_presentes()) < 4:
+            installer.register_tasks()
+            state_report._TAREAS_CACHE = None
+            acciones.append("tareas-completadas")
+    except Exception:
+        pass
     try:
         state_report.reportar()
     except Exception:
