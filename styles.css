@@ -2549,10 +2549,124 @@ th[aria-sort="descending"] .arrow-up {
   box-shadow: var(--shadow-sm);
 }
 
-.casa-hud-nodes {
+.casa-center-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 1.5rem 1.5rem 4rem;
+}
+
+.casa-empty-badge {
+  padding: 0.65rem 1.1rem;
+  border-radius: 999px;
+  background: rgba(8, 16, 30, 0.72);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(237, 243, 251, 0.86);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.gfx-device-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.42rem;
+  min-inline-size: 11.5rem;
+  padding: 0.95rem 1.15rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  background: rgba(10, 19, 34, 0.78);
+  backdrop-filter: blur(10px);
+  color: #f8fafc;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.gfx-device-card:hover {
+  transform: translateY(-3px);
+}
+
+.gfx-device-card.is-online {
+  border-color: rgba(34, 197, 94, 0.65);
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.22), 0 10px 28px rgba(0, 0, 0, 0.38);
+}
+
+.gfx-device-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+}
+
+.gfx-device-card.is-online .gfx-device-icon {
+  color: #4ade80;
+}
+
+.gfx-device-svg {
+  inline-size: 4.2rem;
+  block-size: 3.1rem;
+}
+
+.gfx-device-card.is-online .gfx-screen {
+  fill: rgba(74, 222, 128, 0.24);
+  stroke: #4ade80;
+}
+
+.gfx-device-card.is-offline .gfx-screen {
+  fill: rgba(148, 163, 184, 0.14);
+}
+
+.gfx-device-card.is-online .gfx-led {
+  fill: #4ade80;
+}
+
+.gfx-device-name {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.gfx-device-meta {
+  display: inline-flex;
+  align-items: center;
   gap: 0.45rem;
+}
+
+.gfx-device-version {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: rgba(237, 243, 251, 0.85);
+}
+
+.gfx-device-updated {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: rgba(203, 213, 225, 0.78);
+}
+
+.gfx-device-card--compact {
+  min-inline-size: 0;
+  inline-size: 100%;
+  padding: 0.55rem 0.65rem;
+  gap: 0.28rem;
+  background: rgba(15, 23, 42, 0.86);
+}
+
+.gfx-device-card--compact .gfx-device-svg {
+  inline-size: 2.8rem;
+  block-size: 2.1rem;
+}
+
+.gfx-device-card--compact .gfx-device-name {
+  font-size: 0.82rem;
 }
 
 .casa-photo-img {

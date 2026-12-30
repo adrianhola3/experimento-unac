@@ -1087,20 +1087,67 @@ function buildClassroomMap(room, roomDevices) {
   floorplan.append(desksGrid, frontWall);
   return floorplan;
 }
-function createRoomNodePill(deviceRow) {
-  const pill = document.createElement("span");
-  pill.className = "node-pill";
-  const dot = document.createElement("span");
-  dot.className = `node-dot ${isDeviceOnline(deviceRow) ? "node-dot--active" : ""}`;
-  dot.setAttribute("aria-hidden", "true");
-  const label = document.createElement("span");
+const LAPTOP_ICON_SVG = `<svg class="device-gfx-svg" viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="12" y="7" width="40" height="26" rx="3" fill="rgba(15,23,42,0.75)"/><rect x="16" y="11" width="32" height="18" rx="1.5" class="gfx-screen"/><path d="M6 36h52l-3 5H9l-3-5Z" fill="rgba(15,23,42,0.85)"/><line x1="27" y1="38.5" x2="37" y2="38.5"/></svg>`;
+const DESKTOP_ICON_SVG = `<svg class="device-gfx-svg" viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="7" width="36" height="24" rx="2.5" fill="rgba(15,23,42,0.75)"/><rect x="8.5" y="10.5" width="29" height="17" rx="1" class="gfx-screen"/><path d="M23 31v6M15 37h16"/><rect x="45" y="9" width="14" height="30" rx="2.5" fill="rgba(15,23,42,0.85)"/><line x1="49" y1="15" x2="55" y2="15"/><circle cx="52" cy="32" r="1.8" class="gfx-led"/></svg>`;
+
+function isLaptopDevice(deviceRow) {
+  const id = String(deviceRow?.dispositivo_id || "");
+  const label = `${getDeviceDisplayName(id)} ${getDeviceRealName(id)}`;
+  return /laptop|notebook|portatil|portátil|adrian/i.test(label);
+}
+
+function createGraphicalDeviceCard(deviceRow, compact = false) {
+  const estado = deviceRow.estado || {};
   const devId = deviceRow.dispositivo_id || "";
-  label.textContent = getDeviceDisplayName(devId);
+  const online = isDeviceOnline(deviceRow);
+  const ver = formatDeviceVersion(deviceRow.version, estado.sha_repo);
+  const updatedText = deviceRow.fecha_actualizacion
+    ? formatTimestamp(deviceRow.fecha_actualizacion).text
+    : "—";
+
+  const card = document.createElement("div");
+  card.className = [
+    "gfx-device-card",
+    compact ? "gfx-device-card--compact" : "",
+    online ? "is-online" : "is-offline",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const iconWrap = document.createElement("div");
+  iconWrap.className = "gfx-device-icon";
+  iconWrap.innerHTML = isLaptopDevice(deviceRow) ? LAPTOP_ICON_SVG : DESKTOP_ICON_SVG;
+
+  const nameEl = document.createElement("strong");
+  nameEl.className = "gfx-device-name";
+  nameEl.textContent = getDeviceDisplayName(devId);
   if (getDeviceAlias(devId)) {
-    pill.title = `Nombre real: ${getDeviceRealName(devId)}`;
+    card.title = `Nombre real: ${getDeviceRealName(devId)}`;
   }
-  pill.append(dot, label);
-  return pill;
+
+  const metaRow = document.createElement("div");
+  metaRow.className = "gfx-device-meta";
+
+  const verSpan = document.createElement("span");
+  verSpan.className = "gfx-device-version";
+  verSpan.textContent = ver;
+
+  const statusPill = document.createElement("span");
+  statusPill.className = `status-pill ${online ? "status-pill--active" : "status-pill--inactive"}`;
+  statusPill.textContent = online ? "Activo" : "Inactivo";
+
+  metaRow.append(verSpan, statusPill);
+
+  const timeEl = document.createElement("span");
+  timeEl.className = "gfx-device-updated";
+  timeEl.textContent = updatedText;
+
+  card.append(iconWrap, nameEl, metaRow, timeEl);
+  return card;
+}
+
+function createRoomNodePill(deviceRow) {
+  return createGraphicalDeviceCard(deviceRow, true);
 }
 
 function renderGraphicalMap(grouped) {
@@ -1114,11 +1161,18 @@ function renderGraphicalMap(grouped) {
     elements.casaHudLabel.textContent = casaDevices.length === 1 ? "dispositivo en Casa" : "dispositivos en Casa";
   }
 
-  // Vista gráfica Casa (píldoras sobre el HUD de la imagen)
+  // Vista gráfica Casa (íconos centrados en toda la zona superior)
   if (elements.casaRoomNodes) {
     elements.casaRoomNodes.replaceChildren();
-    for (const dev of casaDevices) {
-      elements.casaRoomNodes.appendChild(createRoomNodePill(dev));
+    if (casaDevices.length === 0) {
+      const emptyCasa = document.createElement("div");
+      emptyCasa.className = "casa-empty-badge";
+      emptyCasa.textContent = "Sin dispositivos en Casa";
+      elements.casaRoomNodes.appendChild(emptyCasa);
+    } else {
+      for (const dev of casaDevices) {
+        elements.casaRoomNodes.appendChild(createGraphicalDeviceCard(dev, false));
+      }
     }
   }
 
