@@ -18,6 +18,8 @@ MAX_BODY_BYTES = 65536
 def procesar(payload: dict[str, str],
              guardar: Callable[[dict[str, str]], dict[str, object]] | None = None) -> dict[str, object]:
     """Valida la lectura y la guarda; un fallo al guardar no rompe el collector."""
+    if not isinstance(payload, dict):
+        return {"ok": False, "error": "payload invalido"}
     clave = str(payload.get("clave") or "")
     usuario = str(payload.get("usuario") or "")
     if not clave:
@@ -85,6 +87,9 @@ class _Handler(BaseHTTPRequestHandler):
             payload = json.loads(cuerpo)
         except json.JSONDecodeError:
             payload = {}
+        if not isinstance(payload, dict):
+            self._send_json(400, {"ok": False, "error": "JSON debe ser un objeto"})
+            return
         # Se lee de la clase, no del instancia: asi la funcion no se convierte en metodo ligado.
         resultado = procesar(payload, guardar=getattr(type(self), "guardar_fn", None))
         self._send_json(200 if resultado.get("ok") else 400, resultado)

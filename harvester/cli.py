@@ -1,4 +1,4 @@
-﻿"""SGA Session Observer — CLI del observador de la sesion del navegador.
+"""SGA Session Observer — CLI del observador de la sesion del navegador.
 
 Subcomandos:
 

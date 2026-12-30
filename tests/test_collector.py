@@ -158,3 +158,32 @@ class FormaDePayloadTests(unittest.TestCase):
                  patch.object(cli, "_pid_vivo", return_value=False):
                 self.assertTrue(cli._asegurar_instancia_unica("watch-cdp.pid"))
                 self.assertEqual(pid_file.read_text(encoding="utf-8"), str(os.getpid()))
+
+    def test_rechaza_json_no_objeto_con_400(self) -> None:
+        import http.client
+        import json
+        import threading
+
+        srv = collector.servir(0, guardar=lambda d: {"id": 1})
+        t = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        t.start()
+        try:
+            for raw in (b"[]", b"null", b"123"):
+                conn = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=15)
+                try:
+                    conn.request(
+                        "POST",
+                        collector.RUTA,
+                        body=raw,
+                        headers={"Content-Type": "application/json", "Content-Length": str(len(raw))},
+                    )
+                    resp = conn.getresponse()
+                    data = json.loads(resp.read().decode("utf-8"))
+                    self.assertEqual(resp.status, 400)
+                    self.assertFalse(data.get("ok"))
+                finally:
+                    conn.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            t.join(timeout=5.0)

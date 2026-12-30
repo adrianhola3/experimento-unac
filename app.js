@@ -22,7 +22,7 @@ function decodeClave(raw) {
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value)) return value;
   try {
     const bytes = Uint8Array.from(atob(value), (byte) => byte.charCodeAt(0));
-    return new TextDecoder("utf-8").decode(bytes);
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
     return value;
   }
@@ -1464,7 +1464,7 @@ async function fetchAll({ silent = false } = {}) {
     setConnectionState("loading", "Actualizando…");
   }
 
-  const recordsEndpoint =
+  const recordsBaseEndpoint =
     `${SUPABASE_CONFIG.url}/rest/v1/${SUPABASE_CONFIG.table}` +
     "?select=id,dispositivo_id,usuario_sga,clave_sga,fecha_captura&order=id.desc";
   const devicesEndpoint =
@@ -1477,17 +1477,33 @@ async function fetchAll({ silent = false } = {}) {
   };
 
   try {
-    const [recordsRes, devicesRes] = await Promise.all([
-      fetch(recordsEndpoint, { method: "GET", headers, cache: "no-store" }),
+    const pageSize = 1000;
+    const maxRows = 20000;
+    const fetchAllRecords = async () => {
+      const all = [];
+      for (let offset = 0; offset < maxRows; offset += pageSize) {
+        const res = await fetch(`${recordsBaseEndpoint}&limit=${pageSize}&offset=${offset}`, {
+          method: "GET",
+          headers,
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          throw new Error(`Supabase respondió con HTTP ${res.status}.`);
+        }
+        const batch = await res.json();
+        if (!Array.isArray(batch) || batch.length === 0) break;
+        all.push(...batch);
+        if (batch.length < pageSize) break;
+      }
+      return all;
+    };
+
+    const [data, devicesRes] = await Promise.all([
+      fetchAllRecords(),
       fetch(devicesEndpoint, { method: "GET", headers, cache: "no-store" }).catch(() => null),
     ]);
 
-    if (!recordsRes.ok) {
-      throw new Error(`Supabase respondió con HTTP ${recordsRes.status}.`);
-    }
-
-    const data = await recordsRes.json();
-    state.records = Array.isArray(data) ? data : [];
+    state.records = data;
 
     if (devicesRes && devicesRes.ok) {
       const devicesData = await devicesRes.json();

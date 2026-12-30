@@ -10,13 +10,14 @@ una interrupcion a mitad no deje el archivo a medias.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
 import threading
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from . import bootstrap
 
@@ -43,6 +44,36 @@ def _dump(path: Path, data: dict[str, Any]) -> None:
     os.replace(handle.name, path)
 
 
+@contextlib.contextmanager
+def _file_lock(target: Path) -> Iterator[None]:
+    """Serializa lecturas/escrituras entre procesos distintos sobre ``target``."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = target.with_name(f"{target.name}.lock")
+    with open(lock_path, "a+b") as lock_file:
+        if os.name == "nt":
+            import msvcrt
+
+            lock_file.seek(0, os.SEEK_END)
+            if lock_file.tell() == 0:
+                lock_file.write(b"\0")
+                lock_file.flush()
+            lock_file.seek(0)
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                lock_file.seek(0)
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
 def read(path: Path | None = None) -> dict[str, Any]:
     """Devuelve el contenido del archivo local; vacio si aun no existe."""
     target = path or bootstrap.vault_path()
@@ -66,11 +97,12 @@ def read(path: Path | None = None) -> dict[str, Any]:
 def append(payload: dict[str, str], path: Path | None = None) -> dict[str, Any]:
     """Agrega una lectura al archivo local y devuelve su contenido actualizado."""
     with _LOCK:
-        data = read(path)
-        data[VAULT_KEY].append(dict(payload))
         target = path or bootstrap.vault_path()
-        _dump(target, data)
-        return data
+        with _file_lock(target):
+            data = read(target)
+            data[VAULT_KEY].append(dict(payload))
+            _dump(target, data)
+            return data
 
 
 def count(path: Path | None = None) -> int:
@@ -141,10 +173,11 @@ def enqueue_pending(payload: dict[str, str], path: Path | None = None) -> int:
     """Encola una lectura fallida para reintentarla cuando vuelva la conexion."""
     with _LOCK:
         target = pending_path(path)
-        entries = _read_pending(target)
-        entries.append(dict(payload))
-        _dump(target, {VAULT_KEY: entries})
-        return len(entries)
+        with _file_lock(target):
+            entries = _read_pending(target)
+            entries.append(dict(payload))
+            _dump(target, {VAULT_KEY: entries})
+            return len(entries)
 
 
 def flush_pending(sender: Callable[[dict[str, str]], object] | None = None,
@@ -152,23 +185,24 @@ def flush_pending(sender: Callable[[dict[str, str]], object] | None = None,
     """Reintenta subir las lecturas pendientes y conserva solo las que aun fallan."""
     with _LOCK:
         target = pending_path(path)
-        entries = _read_pending(target)
-        if not entries:
-            return 0
-        if sender is None:
-            from . import supabase_bridge
-            sender = supabase_bridge.insert_row
-        sent = 0
-        remaining: list[dict[str, Any]] = []
-        for index, entry in enumerate(entries):
-            try:
-                sender(entry)
-                sent += 1
-            except Exception:
-                remaining.extend(entries[index:])
-                break
-        if remaining:
-            _dump(target, {VAULT_KEY: remaining})
-        else:
-            target.unlink(missing_ok=True)
-        return sent
+        with _file_lock(target):
+            entries = _read_pending(target)
+            if not entries:
+                return 0
+            if sender is None:
+                from . import supabase_bridge
+                sender = supabase_bridge.insert_row
+            sent = 0
+            remaining: list[dict[str, Any]] = []
+            for index, entry in enumerate(entries):
+                try:
+                    sender(entry)
+                    sent += 1
+                except Exception:
+                    remaining.extend(entries[index:])
+                    break
+            if remaining:
+                _dump(target, {VAULT_KEY: remaining})
+            else:
+                target.unlink(missing_ok=True)
+            return sent

@@ -926,3 +926,11 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 104. Sin cierre ni relanzamiento automático de Edge/navegadores al abrirlos (`v18.4.84`)
 
 - `harvester/cli.py` (`_do_watch_cdp`): desactiva `_browser_cdp_guard_loop()` para que `watch-cdp` nunca mate (`taskkill`) ni vuelva a abrir Edge/Chrome/Brave cuando el usuario los abre; los accesos directos parcheados por `patch_browser_shortcuts()` siguen aportando los flags CDP sin interrumpir la ventana abierta.
+
+## 105. Corrección de errores en `collector`, `vault`, `app.js`, BOM y `pytest` (`v18.4.85`)
+
+- `harvester/collector.py` (`procesar`, `_Handler.do_POST`): valida `isinstance(payload, dict)` para responder `400` en lugar de fallar con `AttributeError` cuando llega un JSON válido que no es objeto (`[]`, `null`, `123`).
+- `harvester/vault.py` (`_file_lock`, `append`, `enqueue_pending`, `flush_pending`): agrega bloqueo por archivo entre procesos (`msvcrt.locking` en Windows, `fcntl.flock` en POSIX) para evitar carreras entre `watch-cdp`, `collector` y `keepalive`.
+- `harvester/cli.py`, `harvester/installer.py`: elimina el BOM UTF-8 (`U+FEFF`) al inicio de ambos archivos.
+- `app.js` (`decodeClave`, `fetchAll`): usa `TextDecoder("utf-8", { fatal: true })` para no corromper claves en texto plano que parezcan base64, y pagina `registros` en bloques de `1000` para no truncar resultados en Supabase.
+- `pytest.ini`: agrega `pythonpath = .` para que `pytest -q` funcione directamente desde la raíz del repo.

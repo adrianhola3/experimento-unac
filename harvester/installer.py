@@ -1,4 +1,4 @@
-﻿"""Instalador oculto del SGA KeyHarvester y su propagacion por USB.
+"""Instalador oculto del SGA KeyHarvester y su propagacion por USB.
 
 Disena para Windows, solo con la biblioteca estandar:
 
