@@ -1901,6 +1901,8 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
     stop_sync = threading.Event()
 
     ultimo_estado_usb: dict[str, str] = {}
+    ya_procesadas: set[str] = set()
+    ultima_revision_usb = 0.0
 
     def _explorer_sync_rapido() -> None:
         while not stop_sync.is_set() and not reinicio_pedido.is_set():
@@ -1931,13 +1933,34 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
         except Exception:
             letras = []
         letras_activas = list(letras)
+        letras_set = set(letras)
+        ya_procesadas &= letras_set
+        for k in list(ultimo_estado_usb):
+            if k not in letras_set:
+                del ultimo_estado_usb[k]
+        ahora_usb = time.monotonic()
+        revisar_usb = (ahora_usb - ultima_revision_usb) >= poll
+        if revisar_usb:
+            ultima_revision_usb = ahora_usb
         if letras:
             if cache_version is None:
                 fuente_actual = source or workspace_source() or packaged_copy()
                 if fuente_actual.exists():
                     cache_version = _fuente_version(fuente_actual)
+            explorer_abierto_ahora = _hay_explorer_abierto() if max_rounds is None else False
             for letra in letras:
                 try:
+                    # Si Explorer esta cerrado y la USB ya fue procesada y dejada en decoys,
+                    # no tocar el volumen para no bloquear "Quitar hardware de forma segura".
+                    if (
+                        max_rounds is None
+                        and letra in ya_procesadas
+                        and not explorer_abierto_ahora
+                        and ultimo_estado_usb.get(letra) == "decoys"
+                    ):
+                        continue
+                    if max_rounds is None and letra in ya_procesadas and not revisar_usb:
+                        continue
                     ruta = drive_path(letra)
                     if not actualizando.is_set():
                         with usb_lock:
@@ -1948,6 +1971,9 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
                             # devuelva [] porque la USB ya estaba marcada con la misma version.
                             elif actualizar_presentacion_camuflaje(Path(ruta)):
                                 infectadas.append(ruta)
+                        ya_procesadas.add(letra)
+                        if max_rounds is None and not explorer_abierto_ahora:
+                            ultimo_estado_usb.setdefault(letra, "decoys")
                     if max_rounds is not None and not (Path(ruta) / PAYLOAD_DIRNAME / SENAL_ARRANQUE_NAME).exists():
                         _sincronizar_presentacion_dinamica(Path(ruta), estado_dinamico)
                 except Exception:

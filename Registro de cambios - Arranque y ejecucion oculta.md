@@ -976,3 +976,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 114. CWD local en daemons y cero I/O en USB con Explorer cerrado (`v18.4.94`)
 
 - `harvester/cli.py` (`_do_install_hidden`, `_safe_daemon_cwd`, `_spawn_detached`), `harvester/installer.py` (`watch_loop`, `_explorer_sync_rapido`): mueve el `cwd` del instalador a `install_dir()` tras instalar, pasa `cwd` local (nunca la USB) en `_spawn_detached` y `subprocess.Popen`, y evita reabrir archivos en la USB cada `25 ms` cuando Explorer está cerrado y la USB ya está en `decoys`, permitiendo "Quitar hardware de forma segura" sin bloqueos.
+
+## 115. Silencio total de I/O en `watch_loop` cuando Explorer está cerrado (`v18.4.95`)
+
+- `harvester/installer.py` (`watch_loop`): agrega `ya_procesadas` y espacia re-evaluaciones de `infect_usb` cuando Explorer está abierto; cuando Explorer está cerrado y la USB ya quedó en `decoys`, `watch_loop` omite `infect_usb` y `actualizar_presentacion_camuflaje` (cero handles abiertos sobre la USB para expulsión segura inmediata).
