@@ -952,3 +952,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 108. Romper el cascarón en cualquier carpeta del usuario al abrir un decoy (`v18.4.88`)
 
 - `harvester/installer.py` (`_contenido_decoy_launcher_vbs`, `revelar_decoys_copiados`), `harvester/cli.py` (`_do_install_hidden`): al abrir un acceso directo decoy (incluso si fue copiado al Escritorio u otra carpeta), `decoy-launch.vbs` abre primero el archivo real desde `Respaldos\originales\` y `install-hidden --reveal-usb` reemplaza tanto los `.lnk` de la USB como cualquier `.lnk` decoy copiado bajo `%USERPROFILE%` por su archivo/carpeta original en el mismo lugar.
+
+## 109. Extracción prioritaria del ícono real de Explorer para todos los archivos decoy (`v18.4.89`)
+
+- `harvester/installer.py` (`_resolver_icono_para_decoy`, `_agregar_nuevos_decoys_usb`, `_aplicar_camuflaje_usb`): prioriza `_extraer_icono_archivo()` (`SHGetFileInfoW`) para todo archivo (`.pdf`, `.doc`/`.docx`, `.ppt`/`.pptx`, `.mp4`, `.jpg`/`.jpeg`, `.png`, `.md`, etc.) en lugar de usarlo solo como fallback de `shell32.dll,0/1`, garantizando que los `.lnk` muestren exactamente los íconos nativos visibles en Windows Explorer.

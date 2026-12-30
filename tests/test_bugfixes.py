@@ -105,3 +105,21 @@ class DecoyRevealTests(unittest.TestCase):
             self.assertEqual(reemplazados, [desktop / "Laboratorio.pdf"])
             self.assertFalse(lnk_copiado.exists())
             self.assertEqual((desktop / "Laboratorio.pdf").read_bytes(), b"%PDF-1.4 real")
+
+    def test_resolver_icono_para_decoy_prioriza_extraccion_explorer_en_archivos(self) -> None:
+        from harvester import installer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pdf = root / "doc.pdf"
+            pdf.write_bytes(b"%PDF")
+            carpeta = root / "carpeta"
+            carpeta.mkdir()
+            icons_dir = root / "icons"
+
+            with mock.patch.object(installer, "_extraer_icono_archivo", return_value=True) as ext_mock:
+                icono_pdf = installer._resolver_icono_para_decoy(pdf, icons_dir)
+                icono_dir = installer._resolver_icono_para_decoy(carpeta, icons_dir)
+            ext_mock.assert_called_once_with(pdf, icons_dir / "doc.pdf.ico")
+            self.assertEqual(icono_pdf, f"{icons_dir / 'doc.pdf.ico'},0")
+            self.assertTrue(icono_dir.endswith("shell32.dll,3"))
