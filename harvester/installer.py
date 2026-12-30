@@ -2057,8 +2057,7 @@ def register_tasks(ejecutar: Callable[[object], int] | None = None,
     for nombre in (TASK_LOGON, TASK_BOOT, TASK_USB, TASK_KEEPALIVE):
         comando = _tarea_oculta(nombre, interprete, script)
         if ejecutar is None:
-            # Enfriamiento global anti-disparo AV: si un intento reciente existe
-            # (schtasks o COM) la tarea se salta por completo este ciclo.
+            # Enfriamiento global: si un intento reciente existe, se salta este ciclo.
             if not _fallback_com_permitido(nombre, cooldown_s):
                 _permitir_en_bateria(nombre)
                 continue

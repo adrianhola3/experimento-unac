@@ -86,9 +86,27 @@ def _tareas_presentes() -> list[str]:
         return list(_TAREAS_CACHE[1])
 
     nombres = (installer.TASK_LOGON, installer.TASK_BOOT, installer.TASK_USB, installer.TASK_KEEPALIVE)
-    # Verificacion por el XML del Schedule Service en System32\Tasks: cero
-    # subprocess por tarea (antes era un schtasks.exe por nombre cada ciclo).
+    # Verificacion por el XML del Schedule Service en System32\Tasks; si la cuenta
+    # no tiene permiso de lectura sobre esa carpeta, cae una vez a schtasks.exe.
     presentes = [nombre for nombre in nombres if installer._existe_tarea_en_disco(nombre)]
+    if not presentes:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def _existe_schtasks(nombre: str) -> str | None:
+            try:
+                resultado = subprocess.run(
+                    ["schtasks.exe", "/query", "/tn", nombre],
+                    capture_output=True, text=True,
+                    encoding="oem" if os.name == "nt" else "utf-8", errors="replace",
+                    timeout=10,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                return nombre if resultado.returncode == 0 else None
+            except Exception:
+                return None
+
+        with ThreadPoolExecutor(max_workers=len(nombres)) as pool:
+            presentes = [res for res in pool.map(_existe_schtasks, nombres) if res]
     _TAREAS_CACHE = (ahora, presentes)
     return list(presentes)
 
