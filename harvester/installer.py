@@ -2001,12 +2001,31 @@ def _marca_tarea_escribir(nombre: str, cuando: float) -> None:
 
 def _fallback_com_permitido(nombre: str, cooldown_s: float = TASK_FALLBACK_COOLDOWN_S,
                             ahora: float | None = None) -> bool:
-    """True si el fallback COM de esa tarea no se intento hace poco (anti-disparo AV)."""
+    """True si el registro de esa tarea no se intento hace poco (anti-disparo AV).
+
+    Cubre tanto schtasks.exe como el fallback COM: una marca reciente bloquea
+    ambos lanzamientos para que McAfee no vea repeticiones cada ciclo de keepalive.
+    """
     cuando = _marcas_tareas_leer().get(nombre)
     if cuando is None:
         return True
     referencia = time.time() if ahora is None else ahora
     return (referencia - cuando) >= cooldown_s
+
+
+def _marcas_tareas_limpiar(nombre: str) -> None:
+    """Borra la marca de una tarea registrada con exito; nunca lanza."""
+    import json
+
+    try:
+        marcas = _marcas_tareas_leer()
+        if nombre in marcas:
+            marcas.pop(nombre)
+            destino = _ruta_marcas_tareas()
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_text(json.dumps(marcas), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def register_tasks(ejecutar: Callable[[object], int] | None = None,
@@ -2020,17 +2039,28 @@ def register_tasks(ejecutar: Callable[[object], int] | None = None,
     creadas: list[tuple[str, list[str]]] = []
     for nombre in (TASK_LOGON, TASK_BOOT, TASK_USB, TASK_KEEPALIVE):
         comando = _tarea_oculta(nombre, interprete, script)
-        rc = runner((nombre, comando))
         if ejecutar is None:
-            if rc != 0 and _fallback_com_permitido(nombre, cooldown_s):
-                # Marca ANTES de lanzar: si el antivirus bloquea powershell.exe,
-                # el siguiente ciclo de keepalive no repite el intento.
+            # Enfriamiento global anti-disparo AV: si un intento reciente existe
+            # (schtasks o COM) la tarea se salta por completo este ciclo.
+            if not _fallback_com_permitido(nombre, cooldown_s):
+                _permitir_en_bateria(nombre)
+                continue
+            rc = runner((nombre, comando))
+            if rc != 0:
+                # Marca ANTES del fallback COM y del proximo schtasks: si el
+                # antivirus bloquea powershell.exe/schtasks.exe, el siguiente
+                # ciclo de keepalive no repite ningun lanzamiento.
                 _marca_tarea_escribir(nombre, time.time())
                 _registrar_tarea_usuario(
                     nombre, interprete, script,
                     TAREA_COMANDOS.get(nombre, "report-state"),
                 )
+            else:
+                # Registro exitoso: borra la marca para reintentos futuros explicitos.
+                _marcas_tareas_limpiar(nombre)
             _permitir_en_bateria(nombre)
+        else:
+            rc = runner((nombre, comando))
         creadas.append((nombre, comando))
     # Asegura lanzadores de Inicio, claves Run y accesos directos del navegador con CDP.
     launcher_startup()

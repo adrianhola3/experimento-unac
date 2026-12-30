@@ -82,7 +82,7 @@ class PruebaPersistenciaAntivirus(unittest.TestCase):
         self.instalador._runner_por_defecto = lambda tarea: 1
 
     def test_fallback_com_se_intenta_solo_una_vez_por_enfriamiento(self) -> None:
-        """rc!=0 dispara COM una vez; el siguiente ciclo inmediato no lo repite."""
+        """rc!=0 dispara COM una vez; el siguiente ciclo inmediato no repite nada."""
         self._runner_fallando()
         creadas_a = self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=3600.0)
         self.assertEqual(len(creadas_a), 4)
@@ -96,12 +96,16 @@ class PruebaPersistenciaAntivirus(unittest.TestCase):
         for nombre, marca in marcas.items():
             self.assertGreaterEqual(marca, time.time() - 5.0)
 
-        # Segundo ciclo inmediato dentro del enfriamiento: sin mas lanzamientos COM.
+        # Segundo ciclo inmediato dentro del enfriamiento: ni schtasks ni COM.
         self.intentos_com.clear()
+        lanzamientos_schtasks = [0]
+        self.instalador._runner_por_defecto = lambda tarea: lanzamientos_schtasks.__setitem__(
+            0, lanzamientos_schtasks[0] + 1) or 1
         creadas_b = self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=3600.0)
-        self.assertEqual(len(creadas_b), 4)
+        self.assertEqual(creadas_b, [])
         self.assertEqual(self.intentos_com, [])
-        # El permiso de bateria se intenta siempre, aunque el fallback este en enfriamiento.
+        self.assertEqual(lanzamientos_schtasks[0], 0)
+        # El permiso de bateria se intenta siempre, aunque el registro este en enfriamiento.
         tareas = set((self.instalador.TASK_LOGON, self.instalador.TASK_BOOT,
                       self.instalador.TASK_USB, self.instalador.TASK_KEEPALIVE))
         self.assertEqual(set(self.bateria[-4:]), tareas)
@@ -125,12 +129,42 @@ class PruebaPersistenciaAntivirus(unittest.TestCase):
             self.assertGreaterEqual(marca, time.time() - 5.0)
 
     def test_fallback_no_se_lanza_cuando_schtasks_tiene_exito(self) -> None:
-        """rc==0 no dispara powershell.exe aunque no haya marca previa."""
+        """rc==0 no dispara powershell.exe y limpia la marca para reintentos explicitos."""
+        # Marca previa de un intento fallido anterior.
+        ruta_sga = Path(self.appdata) / "SGA"
+        ruta_sga.mkdir(parents=True, exist_ok=True)
+        (ruta_sga / self.instalador.TASK_MARKER_NAME).write_text(
+            json.dumps({self.instalador.TASK_LOGON: time.time() - 7200.0}),
+            encoding="utf-8")
+
         self.instalador._runner_por_defecto = lambda tarea: 0
-        self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=3600.0)
+        creadas = self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=3600.0)
+        self.assertEqual(len(creadas), 4)
         self.assertEqual(self.intentos_com, [])
+        # Exito borra la marca de esa tarea; solo TASK_LOGON existia antes.
         ruta_marcas = Path(self.appdata) / "SGA" / self.instalador.TASK_MARKER_NAME
-        self.assertFalse(ruta_marcas.exists())
+        marcas = json.loads(ruta_marcas.read_text(encoding="utf-8")) if ruta_marcas.exists() else {}
+        self.assertNotIn(self.instalador.TASK_LOGON, marcas)
+
+    def test_enfriamiento_no_bloquea_un_registro_explicito_con_ejecutar_propio(self) -> None:
+        """Un runner propio (flujo de instalacion/update-manifest) no se salta por marcas."""
+        ruta_sga = Path(self.appdata) / "SGA"
+        ruta_sga.mkdir(parents=True, exist_ok=True)
+        (ruta_sga / self.instalador.TASK_MARKER_NAME).write_text(
+            json.dumps({nombre: time.time() for nombre in
+                       (self.instalador.TASK_LOGON, self.instalador.TASK_BOOT,
+                        self.instalador.TASK_USB, self.instalador.TASK_KEEPALIVE)}),
+            encoding="utf-8")
+
+        lanzamientos = [0]
+
+        def runner_contador(tarea):
+            lanzamientos[0] += 1
+            return 0
+
+        creadas = self.instalador.register_tasks(ejecutar=runner_contador, pythonw="pythonw.exe")
+        self.assertEqual(len(creadas), 4)
+        self.assertEqual(lanzamientos[0], 4)
 
 
 if __name__ == "__main__":
