@@ -30,12 +30,28 @@ def _get(url: str, timeout: int = DEFAULT_TIMEOUT) -> str:
         return respuesta.read().decode("utf-8", "replace")
 
 
+def _puerto_abierto(puerto: int) -> bool:
+    import socket
+
+    try:
+        with socket.create_connection(("127.0.0.1", puerto), timeout=0.1):
+            return True
+    except OSError:
+        return False
+
+
 def scan_cdp_ports(fetch: Callable[[str], str] | None = None,
                    ports: tuple[int, ...] = CDP_PORTS) -> list[int]:
     """Puertos CDP que responden: solo los navegadores ya abiertos con depuracion."""
     leer = fetch or _get
+    candidatos = ports
+    if fetch is None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=max(1, len(ports))) as pool:
+            candidatos = tuple(p for p, ok in zip(ports, pool.map(_puerto_abierto, ports)) if ok)
     vivos: list[int] = []
-    for puerto in ports:
+    for puerto in candidatos:
         try:
             leer(f"http://127.0.0.1:{puerto}/json/version")
             vivos.append(puerto)

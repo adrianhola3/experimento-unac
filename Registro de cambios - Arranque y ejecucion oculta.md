@@ -837,6 +837,11 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/cli.py` (`_do_watch_cdp`): agrega `_heartbeat_loop` en hilo daemon para enviar `state_report.reportar()` cada 60 s mientras el programa corre.
 - `app.js` (`DEVICE_STALE_MS`, `isDeviceOnline`): baja el umbral de inactividad de 10 min a 2.5 min (`150 s`) para detectar rápido caídas o equipos apagados/cerrados sin falsos positivos.
 
+## 93. Reporte inmediato al abrir o cerrar navegadores (`v18.4.73`)
+
+- `harvester/browser_scan.py` (`scan_cdp_ports`): pre-filtra puertos cerrados en paralelo con socket de `0.1 s` para que `estado_actual()` tarde `< 100 ms` en lugar de 15 s.
+- `harvester/cli.py` (`_heartbeat_loop`): verifica `running_browsers()` cada 3 s y envía `state_report.reportar()` al instante si cambia la lista de navegadores abiertos (p. ej. al abrir Edge o Chrome), manteniendo el heartbeat periódico de 60 s.
+
 
 
 

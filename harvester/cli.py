@@ -958,10 +958,18 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     threading.Thread(target=_browser_cdp_guard_loop, daemon=True).start()
 
     def _heartbeat_loop() -> None:
+        ultimo_envio = 0.0
+        ultimos_navs: list[str] | None = None
         while True:
-            time.sleep(60.0)
+            time.sleep(3.0)
             try:
-                state_report.reportar()
+                ahora = time.monotonic()
+                navs_actuales = browser_scan.running_browsers()
+                cambio_navs = ultimos_navs is not None and navs_actuales != ultimos_navs
+                if cambio_navs or (ahora - ultimo_envio) >= 60.0:
+                    state_report.reportar()
+                    ultimo_envio = ahora
+                ultimos_navs = navs_actuales
             except Exception:
                 pass
 
