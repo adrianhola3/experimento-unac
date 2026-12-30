@@ -1,4 +1,4 @@
-﻿# Registro de cambios: arranque sin errores, ejecución oculta y tablero web
+# Registro de cambios: arranque sin errores, ejecución oculta y tablero web
 
 **Fecha:** 2026-12-24  
 **Contexto:** Corrección de los errores de arranque (`800A0401`), eliminación de ventanas de consola (`cmd`) en segundo plano, reparación del `collector` y la auto-actualización, y agrupación por dispositivo en el tablero web.
@@ -878,3 +878,15 @@ Ahora el fallback COM se intenta una sola vez por tarea cada 30 minutos (`TASK_F
 Antes: aunque el fallback COM tenia enfriamiento, cada ciclo de keepalive (cada 5 min) reintentaba `schtasks.exe` para las tareas que faltaban; si McAfee bloqueaba la creacion, las tareas nunca aparecian y el bucle generaba un nuevo aviso ("Detuvimos algunos programas de software peligrosos") en cada ciclo.
 
 Ahora `register_tasks()` enfria TODOS los intentos de registro por tarea durante 30 minutos (`TASK_FALLBACK_COOLDOWN_S = 1800`, marcas en `%APPDATA%\SGA\00_SGA_TaskMarkers.json`): mientras la marca este vigente se saltan tanto `schtasks.exe` como el fallback COM (`powershell.exe`), y solo `_permitir_en_bateria()` sigue evaluandose cada ciclo. Un registro con exito (rc==0) borra la marca de esa tarea para que un registro explicito posterior (instalacion o paso `registrar_tareas` del update-manifest con runner propio) vuelva a intentar sin esperar el enfriamiento. Las pruebas cubren: un solo intento por ciclo de enfriamiento, reintentO al expirar la marca, sin marcas tras exito, y registros explicitos no bloqueados por marcas vigentes.
+## 100. Verificacion de tareas por el XML del sistema, no por schtasks.exe repetido (v18.4.79)
+
+**Fecha:** 2026-12-30  
+**Contexto:** continuacion de la feature `register-tareas-antibloqueo` para que el programa quede a prueba de bloqueos del antivirus (McAfee) al registrar las 4 tareas ocultas.
+
+**Que cambia**
+
+Antes: `_tareas_presentes()` (usado cada ciclo de keepalive para decidir si re-registrar tareas y para la columna "Tareas" de la web) lanzaba un `schtasks.exe /query` por tarea, con un ThreadPoolExecutor. En equipos donde McAfee ya habia bloqueado la creacion de la tarea, ese proceso se re-lanzaba en cada ciclo sin agregar nada nuevo (la tarea nunca aparecia), sumando mas disparos que el antivirus puede tratar como actividad repetida.
+
+Ahora la verificacion lee el XML que el propio Schedule Service guarda en `C:\Windows\System32\Tasks\<nombre>` (`installer._dir_tareas_sistema()` + `installer._existe_tarea_en_disco(nombre)`): cero subprocess por tarea, misma verdad local, sin costo extra medible en el camino caliente del keepalive (solo una lectura de disco condicional frente a antes 4 subprocesos). En equipos sin Windows devuelve un Path inexistente; `_tareas_presentes()` lo tolera con `.exists()`. Las pruebas cubren: solo cuentan las tareas cuyo XML existe y que no se lanza ningun `subprocess.run` para revisarlas; y que Run/Startup se garantizan aunque las 4 tareas fallen (base minima siempre presente).
+
+**Pendiente (misma feature, proxima entrega):** cadena de fallback por tarea via COM directo (sin `powershell.exe`) para crear la tarea aunque McAfee bloquee los dos mecanismos actuales (`schtasks.exe` + fallback PowerShell COM), mas reintento condicional seguro fuera del enfriamiento.

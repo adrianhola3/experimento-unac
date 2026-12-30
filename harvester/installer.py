@@ -2028,6 +2028,23 @@ def _marcas_tareas_limpiar(nombre: str) -> None:
         pass
 
 
+def _dir_tareas_sistema() -> Path:
+    """Carpeta donde el Schedule Service guarda cada tarea como XML (solo lectura).
+
+    Usada por la verificacion post-registro (`state_report._tareas_presentes`) para
+    comprobar si una tarea existe sin lanzar schtasks.exe: menos procesos que el
+    antivirus pueda tratar como repetidos y cero costo extra en el keepalive.
+    En equipos sin Windows devuelve un Path inexistente; quien lo consulta debe
+    tolerarlo con `.exists()` y caer al mecanismo anterior si falta el archivo.
+    """
+    return Path(r"C:\Windows\System32\Tasks")
+
+
+def _existe_tarea_en_disco(nombre: str) -> bool:
+    """True si el XML de esa tarea ya existe en la carpeta del sistema."""
+    return (_dir_tareas_sistema() / nombre).is_file()
+
+
 def register_tasks(ejecutar: Callable[[object], int] | None = None,
                    pythonw: str | None = None,
                    cooldown_s: float = TASK_FALLBACK_COOLDOWN_S) -> list[tuple[str, list[str]]]:

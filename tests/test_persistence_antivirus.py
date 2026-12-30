@@ -166,6 +166,57 @@ class PruebaPersistenciaAntivirus(unittest.TestCase):
         self.assertEqual(len(creadas), 4)
         self.assertEqual(lanzamientos[0], 4)
 
+    def test_verificacion_de_tareas_no_lanza_schtasks_repetido(self) -> None:
+        r"""S2: la verificacion post-registro usa el XML de System32\Tasks como
+        verdad local sin lanzar schtasks.exe por cada tarea (menos disparos del
+        antivirus, cero costo extra en el camino caliente del keepalive)."""
+        from harvester import installer as mod_installer, state_report
+
+        carpeta_tareas = Path(tempfile.mkdtemp())
+        # TASK_LOGON y TASK_KEEPALIVE existen como archivo; las otras dos no.
+        (carpeta_tareas / mod_installer.TASK_LOGON).write_text("<Task/>", encoding="utf-8")
+        (carpeta_tareas / mod_installer.TASK_KEEPALIVE).write_text("<Task/>", encoding="utf-8")
+
+        original_dir = getattr(mod_installer, "_dir_tareas_sistema", None)
+        mod_installer._dir_tareas_sistema = lambda: carpeta_tareas  # type: ignore[assignment]
+        self.addCleanup(lambda: setattr(
+            mod_installer, "_dir_tareas_sistema", original_dir) if original_dir is not None
+            else setattr(mod_installer, "_dir_tareas_sistema", original_dir))
+
+        Lanzamientos = [0]
+
+        class _R:
+            returncode = 0
+
+        def _query_sustituto(*args, **kw):
+            Lanzamientos[0] += 1
+            return _R()
+
+        original_run = state_report.subprocess.run
+        state_report.subprocess.run = _query_sustituto  # type: ignore[assignment]
+        self.addCleanup(lambda: setattr(state_report.subprocess, "run", original_run))
+
+        try:
+            state_report._TAREAS_CACHE = None
+            presentes = state_report._tareas_presentes()
+        finally:
+            pass
+        # Solo las dos tareas cuyo XML existe cuentan como presentes; nunca se
+        # lanza schtasks.exe para revisarlas (cero subprocess en este camino).
+        self.assertEqual(sorted(presentes), sorted(
+            (mod_installer.TASK_LOGON, mod_installer.TASK_KEEPALIVE)))
+        self.assertEqual(Lanzamientos[0], 0)
+
+    def test_persistencia_base_run_startup_segarantizada_aunque_todas_las_tareas_fallen(self) -> None:
+        """S3: Run/Startup siempre se escribe aunque schtasks y COM fallen en las 4."""
+        escritas: list[str] = []
+        self.instalador.launcher_startup = lambda: escritas.append("startup")  # type: ignore[assignment]
+        self.instalador.launcher_registry = lambda: escritas.append("registry") or 4  # type: ignore[assignment]
+        self._runner_fallando()
+        self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=1.0)
+        self.assertIn("startup", escritas)
+        self.assertIn("registry", escritas)
+
 
 if __name__ == "__main__":
     unittest.main()
