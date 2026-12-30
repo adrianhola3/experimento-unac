@@ -857,6 +857,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/installer.py` (`_registrar_tarea_usuario`, `register_tasks`): si `schtasks.exe /sc ONLOGON` o `ONSTART` falla por falta de administrador, registra automáticamente las tareas faltantes a nivel de usuario mediante `Schedule.Service` COM (`LogonTrigger` por usuario, batería habilitada, oculta).
 - `harvester/cli.py` (`_do_keepalive`): detecta si falta alguna de las 4 tareas y ejecuta `installer.register_tasks()` para completar equipos ya instalados como `ADRIAN`.
 
+## 98. Registro y verificación dinámica de tareas desde `TAREA_COMANDOS` (`v18.4.80`)
+
+- `harvester/installer.py` (`register_tasks`), `harvester/state_report.py` (`_tareas_presentes`), `harvester/cli.py` (`_do_keepalive`): reemplaza las listas fijas y el conteo `< 4` por `installer.TAREA_COMANDOS`, de modo que cualquier tarea nueva que se agregue a futuro se registre, verifique y complete automáticamente en todos los equipos.
+
 ## 97. Rediseño visual de la pestaña Mapa, salones 7×8 y tarjetas gráficas (web `dfaa9ef`–`e3d64fd`)
 
 - `index.html`, `app.js`, `styles.css`: renombra `Mapa FIIS` a `Mapa` y divide la vista en mitad superior interactiva (recuadros con imagen `Casa` y `FIIS` con `assets/casa-home.jpg` y `assets/fiis-unac-front.jpg`) y mitad inferior con tabla de dispositivos asignados y sección separada de **Dispositivos sin asignar**.

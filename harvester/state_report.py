@@ -85,7 +85,7 @@ def _tareas_presentes() -> list[str]:
     if _TAREAS_CACHE is not None and (ahora - _TAREAS_CACHE[0]) < 60.0:
         return list(_TAREAS_CACHE[1])
 
-    nombres = (installer.TASK_LOGON, installer.TASK_BOOT, installer.TASK_USB, installer.TASK_KEEPALIVE)
+    nombres = tuple(installer.TAREA_COMANDOS.keys())
     # Verificacion por el XML del Schedule Service en System32\Tasks; si la cuenta
     # no tiene permiso de lectura sobre esa carpeta, cae una vez a schtasks.exe.
     presentes = [nombre for nombre in nombres if installer._existe_tarea_en_disco(nombre)]

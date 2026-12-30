@@ -2054,7 +2054,7 @@ def register_tasks(ejecutar: Callable[[object], int] | None = None,
     raiz = install_dir()
     script = str(raiz / "harvester.py")
     creadas: list[tuple[str, list[str]]] = []
-    for nombre in (TASK_LOGON, TASK_BOOT, TASK_USB, TASK_KEEPALIVE):
+    for nombre in tuple(TAREA_COMANDOS.keys()):
         comando = _tarea_oculta(nombre, interprete, script)
         if ejecutar is None:
             # Enfriamiento global: si un intento reciente existe, se salta este ciclo.
