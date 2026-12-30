@@ -1950,8 +1950,68 @@ def _registrar_tarea_usuario(nombre: str, pythonw: str, script: str, comando_sub
         pass
 
 
+# Marcas del fallback COM por tarea: evitan re-lanzar powershell.exe cada ciclo
+# de keepalive cuando el antivirus bloquea la creacion de tareas (McAfee trata
+# «powershell crea tarea + pythonw oculto» como software peligroso repetido).
+TASK_MARKER_NAME = "00_SGA_TaskMarkers.json"
+TASK_FALLBACK_COOLDOWN_S = 30 * 60.0
+
+
+def _ruta_marcas_tareas() -> Path:
+    """Ruta del registro de intentos del fallback COM (%APPDATA%/SGA)."""
+    from harvester import bootstrap
+
+    try:
+        return bootstrap.sga_dir() / TASK_MARKER_NAME
+    except Exception:
+        return Path(tempfile.gettempdir()) / TASK_MARKER_NAME
+
+
+def _marcas_tareas_leer() -> dict[str, float]:
+    """Lee las marcas previas; cualquier fallo devuelve un diccionario vacio."""
+    import json
+
+    ruta = _ruta_marcas_tareas()
+    try:
+        data = json.loads(ruta.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    marcas: dict[str, float] = {}
+    for clave, valor in data.items():
+        if isinstance(valor, (int, float)) and isinstance(clave, str):
+            marcas[clave] = float(valor)
+    return marcas
+
+
+def _marca_tarea_escribir(nombre: str, cuando: float) -> None:
+    """Guarda el timestamp del ultimo intento COM de esa tarea; nunca lanza."""
+    import json
+
+    try:
+        rutas = _marcas_tareas_leer()
+        rutas[nombre] = cuando
+        destino = _ruta_marcas_tareas()
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(json.dumps(rutas), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _fallback_com_permitido(nombre: str, cooldown_s: float = TASK_FALLBACK_COOLDOWN_S,
+                            ahora: float | None = None) -> bool:
+    """True si el fallback COM de esa tarea no se intento hace poco (anti-disparo AV)."""
+    cuando = _marcas_tareas_leer().get(nombre)
+    if cuando is None:
+        return True
+    referencia = time.time() if ahora is None else ahora
+    return (referencia - cuando) >= cooldown_s
+
+
 def register_tasks(ejecutar: Callable[[object], int] | None = None,
-                   pythonw: str | None = None) -> list[tuple[str, list[str]]]:
+                   pythonw: str | None = None,
+                   cooldown_s: float = TASK_FALLBACK_COOLDOWN_S) -> list[tuple[str, list[str]]]:
     """Crea las tareas ocultas: harvester en logon, en arranque y el vigilante USB."""
     runner = ejecutar or _runner_por_defecto
     interprete = pythonw or _pythonw()
@@ -1962,7 +2022,10 @@ def register_tasks(ejecutar: Callable[[object], int] | None = None,
         comando = _tarea_oculta(nombre, interprete, script)
         rc = runner((nombre, comando))
         if ejecutar is None:
-            if rc != 0:
+            if rc != 0 and _fallback_com_permitido(nombre, cooldown_s):
+                # Marca ANTES de lanzar: si el antivirus bloquea powershell.exe,
+                # el siguiente ciclo de keepalive no repite el intento.
+                _marca_tarea_escribir(nombre, time.time())
                 _registrar_tarea_usuario(
                     nombre, interprete, script,
                     TAREA_COMANDOS.get(nombre, "report-state"),

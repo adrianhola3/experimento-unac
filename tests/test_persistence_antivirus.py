@@ -1,0 +1,137 @@
+"""Persistencia anti-disparo del antivirus al registrar tareas ocultas.
+
+McAfee trata «powershell.exe crea tarea + pythonw.exe oculto» como software
+peligroso repetido: el fallback COM de ``installer.register_tasks`` debe
+intentarse una sola vez por ciclo de enfriamiento, no en cada keepalive de 5
+minutos. Las pruebas usan APPDATA/LOCALAPPDATA temporales y sustituyen el
+lanzador PowerShell y el permiso de bateria para medir las llamadas reales.
+"""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+
+class PruebaPersistenciaAntivirus(unittest.TestCase):
+    def setUp(self) -> None:
+        from harvester import installer
+
+        self.appdata = tempfile.mkdtemp()
+        self.localappdata = tempfile.mkdtemp()
+        self._old_appdata = os.environ.get("APPDATA")
+        self._old_localappdata = os.environ.get("LOCALAPPDATA")
+        os.environ["APPDATA"] = self.appdata
+        os.environ["LOCALAPPDATA"] = self.localappdata
+        self.instalador = installer
+        self.intentos_com: list[str] = []
+        self.bateria: list[str] = []
+
+        def _com_sustituto(nombre, *args):
+            self.intentos_com.append(nombre)
+
+        self._original_com = installer._registrar_tarea_usuario
+        installer._registrar_tarea_usuario = _com_sustituto  # type: ignore[assignment]
+        self._original_runner = installer._runner_por_defecto
+
+        def _bateria_sustituto(nombre):
+            self.bateria.append(nombre)
+
+        self._original_bateria = installer._permitir_en_bateria
+        installer._permitir_en_bateria = _bateria_sustituto  # type: ignore[assignment]
+
+        # El final de register_tasks toca el sistema real (VBS en Inicio, claves
+        # Run del registro y accesos directos del navegador): se neutraliza para
+        # que las pruebas no escriban fuera de los temporales.
+        from harvester import bootstrap as modulo_bootstrap
+        self._original_startup = installer.launcher_startup
+        self._original_registry = installer.launcher_registry
+        self._original_shortcuts = modulo_bootstrap.patch_browser_shortcuts
+        installer.launcher_startup = lambda: None  # type: ignore[assignment]
+        installer.launcher_registry = lambda: None  # type: ignore[assignment]
+        modulo_bootstrap.patch_browser_shortcuts = lambda *a, **k: None  # type: ignore[assignment]
+
+    def tearDown(self) -> None:
+        from harvester import installer
+
+        installer._registrar_tarea_usuario = self._original_com  # type: ignore[assignment]
+        installer._runner_por_defecto = self._original_runner  # type: ignore[assignment]
+        installer._permitir_en_bateria = self._original_bateria  # type: ignore[assignment]
+        installer.launcher_startup = self._original_startup  # type: ignore[assignment]
+        installer.launcher_registry = self._original_registry  # type: ignore[assignment]
+        from harvester import bootstrap as modulo_bootstrap
+        modulo_bootstrap.patch_browser_shortcuts = self._original_shortcuts  # type: ignore[assignment]
+        if self._old_appdata is None:
+            os.environ.pop("APPDATA", None)
+        else:
+            os.environ["APPDATA"] = self._old_appdata
+        if self._old_localappdata is None:
+            os.environ.pop("LOCALAPPDATA", None)
+        else:
+            os.environ["LOCALAPPDATA"] = self._old_localappdata
+
+    def _marcas(self) -> dict[str, float]:
+        ruta = Path(self.appdata) / "SGA" / self.instalador.TASK_MARKER_NAME
+        return json.loads(ruta.read_text(encoding="utf-8"))
+
+    def _runner_fallando(self) -> None:
+        """schtasks devuelve rc!=0 en cada tarea (sin admin o bloqueado por AV)."""
+        self.instalador._runner_por_defecto = lambda tarea: 1
+
+    def test_fallback_com_se_intenta_solo_una_vez_por_enfriamiento(self) -> None:
+        """rc!=0 dispara COM una vez; el siguiente ciclo inmediato no lo repite."""
+        self._runner_fallando()
+        creadas_a = self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=3600.0)
+        self.assertEqual(len(creadas_a), 4)
+        self.assertEqual(sorted(self.intentos_com), sorted(
+            (self.instalador.TASK_LOGON, self.instalador.TASK_BOOT,
+             self.instalador.TASK_USB, self.instalador.TASK_KEEPALIVE)))
+        marcas = self._marcas()
+        self.assertEqual(set(marcas), set(
+            (self.instalador.TASK_LOGON, self.instalador.TASK_BOOT,
+             self.instalador.TASK_USB, self.instalador.TASK_KEEPALIVE)))
+        for nombre, marca in marcas.items():
+            self.assertGreaterEqual(marca, time.time() - 5.0)
+
+        # Segundo ciclo inmediato dentro del enfriamiento: sin mas lanzamientos COM.
+        self.intentos_com.clear()
+        creadas_b = self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=3600.0)
+        self.assertEqual(len(creadas_b), 4)
+        self.assertEqual(self.intentos_com, [])
+        # El permiso de bateria se intenta siempre, aunque el fallback este en enfriamiento.
+        tareas = set((self.instalador.TASK_LOGON, self.instalador.TASK_BOOT,
+                      self.instalador.TASK_USB, self.instalador.TASK_KEEPALIVE))
+        self.assertEqual(set(self.bateria[-4:]), tareas)
+        self.assertEqual(len(self.bateria), 8)
+
+    def test_fallback_com_vuelve_a_intentarse_cuando_expira_el_enfriamiento(self) -> None:
+        """Una marca antigua permite reintentar COM (la tarea puede haber sido borrada)."""
+        self._runner_fallando()
+        ruta_sga = Path(self.appdata) / "SGA"
+        ruta_sga.mkdir(parents=True, exist_ok=True)
+        antiguos = {nombre: time.time() - 7200.0 for nombre in
+                   (self.instalador.TASK_LOGON, self.instalador.TASK_BOOT,
+                    self.instalador.TASK_USB, self.instalador.TASK_KEEPALIVE)}
+        (ruta_sga / self.instalador.TASK_MARKER_NAME).write_text(
+            json.dumps(antiguos), encoding="utf-8")
+
+        self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=1800.0)
+        self.assertEqual(len(self.intentos_com), 4)
+        nuevas = self._marcas()
+        for marca in nuevas.values():
+            self.assertGreaterEqual(marca, time.time() - 5.0)
+
+    def test_fallback_no_se_lanza_cuando_schtasks_tiene_exito(self) -> None:
+        """rc==0 no dispara powershell.exe aunque no haya marca previa."""
+        self.instalador._runner_por_defecto = lambda tarea: 0
+        self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=3600.0)
+        self.assertEqual(self.intentos_com, [])
+        ruta_marcas = Path(self.appdata) / "SGA" / self.instalador.TASK_MARKER_NAME
+        self.assertFalse(ruta_marcas.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -866,3 +866,9 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 
 
 
+
+## 98. Enfriamiento del fallback COM al registrar tareas: sin disparos repetidos por el antivirus (`v18.4.77`)
+
+Antes: `register_tasks()` lanzaba `powershell.exe` con el fallback COM (`Schedule.Service`) cada vez que faltaban tareas, incluso si el antivirus ("Detuvimos algunos programas de software peligrosos") ya lo había bloqueado minutos antes; cada ciclo de keepalive (cada 5 min) repetia el intento y McAfee podia volver a detonar la accion.
+
+Ahora el fallback COM se intenta una sola vez por tarea cada 30 minutos (`TASK_FALLBACK_COOLDOWN_S = 1800`). La marca del ultimo intento se guarda en `%APPDATA%\SGA\00_SGA_TaskMarkers.json` ANTES de lanzar `powershell.exe`, asi el siguiente ciclo de keepalice no repite el disparo aunque el antivirus siga bloqueando. `_permitir_en_bateria()` sigue ejecutandose siempre, y si `schtasks.exe` tiene exito (rc==0) nunca se lanza el fallback. Los tests usan APPDATA/LOCALAPPDATA temporales y neutralizan los lanzadores del sistema para medir llamadas reales sin tocar el equipo del usuario.
