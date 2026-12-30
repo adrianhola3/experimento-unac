@@ -833,8 +833,8 @@ def _ensure_new_browser_cdp(
                 continue
             if not audit:
                 escuchando = False
-                for _ in range(5):
-                    time.sleep(0.4)
+                for _ in range(10):
+                    time.sleep(0.5)
                     if _listening_ports([port_num]):
                         escuchando = True
                         break

@@ -848,6 +848,10 @@ El modelo de presentacion S1/T1 exige que una USB infectada muestre en la raiz s
 - `harvester/state_report.py` (`_tareas_presentes`): paraleliza y cachea 60 s las consultas `schtasks.exe` para que el reporte al abrir Edge/Chrome salga sin demora.
 - `app.js` (`SUPABASE_CONFIG.autoRefreshMs`): reduce el refresco automático de la web de `10 s` a `3 s`.
 
+## 95. Espera de arranque en frío de 5 s antes de relanzar navegador con CDP (`v18.4.75`)
+
+- `harvester/cli.py` (`_ensure_new_browser_cdp`): amplía de 2 s a 5 s (`10 x 0.5 s`) la espera cuando el navegador ya arrancó con `--remote-debugging-port`, evitando cerrarlo y reabrirlo si tarda >2 s en abrir su socket CDP en frío.
+
 
 
 
