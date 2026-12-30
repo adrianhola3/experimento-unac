@@ -948,3 +948,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 107. Rutas absolutas desde `WScript.ScriptFullName` en `decoy-launch.vbs` (`v18.4.87`)
 
 - `harvester/installer.py` (`_contenido_decoy_launcher_vbs`): resuelve `usbRoot` a partir de `WScript.ScriptFullName` con `Scripting.FileSystemObject` para abrir `target` y lanzar `Respaldos\decoy-launch.bat` con rutas absolutas sin depender del directorio de trabajo actual.
+
+## 108. Romper el cascarón en cualquier carpeta del usuario al abrir un decoy (`v18.4.88`)
+
+- `harvester/installer.py` (`_contenido_decoy_launcher_vbs`, `revelar_decoys_copiados`), `harvester/cli.py` (`_do_install_hidden`): al abrir un acceso directo decoy (incluso si fue copiado al Escritorio u otra carpeta), `decoy-launch.vbs` abre primero el archivo real desde `Respaldos\originales\` y `install-hidden --reveal-usb` reemplaza tanto los `.lnk` de la USB como cualquier `.lnk` decoy copiado bajo `%USERPROFILE%` por su archivo/carpeta original en el mismo lugar.

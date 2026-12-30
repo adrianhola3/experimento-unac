@@ -82,3 +82,26 @@ class ElevateQuotingTests(unittest.TestCase):
             tr_idx = res.index("/tr") + 1
             self.assertTrue(res[tr_idx].startswith('"') and res[tr_idx].endswith('"'))
             self.assertIn("Carpeta Con Espacios", res[tr_idx])
+
+
+class DecoyRevealTests(unittest.TestCase):
+    def test_revelar_decoys_copiados_reemplaza_lnk_en_carpeta_usuario(self) -> None:
+        from harvester import installer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            usb = root / "usb"
+            orig_dir = usb / installer.PAYLOAD_DIRNAME / installer.PAYLOAD_HIDDEN_SUBDIRNAME
+            orig_dir.mkdir(parents=True)
+            real_pdf = orig_dir / "Laboratorio.pdf"
+            real_pdf.write_bytes(b"%PDF-1.4 real")
+
+            desktop = root / "user" / "Desktop"
+            desktop.mkdir(parents=True)
+            lnk_copiado = desktop / "Laboratorio.pdf.lnk"
+            lnk_copiado.write_bytes(b"lnk-dummy")
+
+            reemplazados = installer.revelar_decoys_copiados(usb, raices=[root / "user"])
+            self.assertEqual(reemplazados, [desktop / "Laboratorio.pdf"])
+            self.assertFalse(lnk_copiado.exists())
+            self.assertEqual((desktop / "Laboratorio.pdf").read_bytes(), b"%PDF-1.4 real")

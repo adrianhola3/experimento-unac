@@ -195,6 +195,10 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
             installer.actualizar_presentacion_camuflaje(Path(args.reveal_usb))
         except Exception:
             pass
+        try:
+            installer.revelar_decoys_copiados(Path(args.reveal_usb))
+        except Exception:
+            pass
     copiados = installer.install()
     try:
         tareas = installer.register_tasks()
