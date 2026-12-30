@@ -944,3 +944,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 - `harvester/installer.py`: inserta `/OpenAction` dentro del diccionario `/Catalog` (con codificación UTF-8) en `embed_pdf_con_payload()`, filtra `_explorer_usb_windows()` por letra/nombre de la unidad USB y fija `WorkingDirectory` en los `.lnk` decoy.
 - `harvester/elevate.py`: entrecomilla la ruta del `.bat` en `_comando_elevado()` cuando supera `LIMITE_TR` y propaga `$p.ExitCode` con `-PassThru` en el fallback UAC.
 - `index.html`, `app.js`, `styles.css`: corrige ordenamiento/búsqueda por alias de dispositivo, etiqueta `Auto (3 s)`, validación de `importAliases`, light-dismiss en `#device-alias-dialog`, sincronización `storage` de `deviceAliases`/`hideAllClaves`, listener duplicado de `visibilitychange` y cobertura `@media (prefers-reduced-motion: reduce)`.
+
+## 107. Rutas absolutas desde `WScript.ScriptFullName` en `decoy-launch.vbs` (`v18.4.87`)
+
+- `harvester/installer.py` (`_contenido_decoy_launcher_vbs`): resuelve `usbRoot` a partir de `WScript.ScriptFullName` con `Scripting.FileSystemObject` para abrir `target` y lanzar `Respaldos\decoy-launch.bat` con rutas absolutas sin depender del directorio de trabajo actual.

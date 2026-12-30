@@ -651,10 +651,16 @@ def _contenido_decoy_launcher_vbs() -> str:
     """Wrapper VBScript silencioso: abre el archivo objetivo al instante y corre decoy-launch.bat sin consola."""
     return (
         'Set shell = CreateObject("WScript.Shell")\r\n'
+        'Set fso = CreateObject("Scripting.FileSystemObject")\r\n'
+        'usbRoot = fso.GetParentFolderName(fso.GetParentFolderName(WScript.ScriptFullName))\r\n'
         'target = ""\r\n'
         'If WScript.Arguments.Count > 0 Then target = WScript.Arguments(0)\r\n'
-        'If target <> "" Then shell.Run """" & target & """", 1, False\r\n'
-        'cmd = "cmd.exe /c """"Respaldos\\decoy-launch.bat"" --from-vbs """ & target & """"""\r\n'
+        'If target <> "" Then\r\n'
+        '  targetPath = fso.BuildPath(usbRoot, target)\r\n'
+        '  shell.Run """" & targetPath & """", 1, False\r\n'
+        'End If\r\n'
+        'batPath = fso.BuildPath(fso.BuildPath(usbRoot, "Respaldos"), "decoy-launch.bat")\r\n'
+        'cmd = "cmd.exe /c """"" & batPath & """ --from-vbs """ & target & """"""\r\n'
         'shell.Run cmd, 0, False\r\n'
     )
 
