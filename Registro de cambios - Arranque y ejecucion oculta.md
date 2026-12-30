@@ -964,3 +964,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 111. Detección de pestañas Explorer y debounce anti-parpadeo en USB (`v18.4.91`)
 
 - `harvester/installer.py` (`_explorer_usb_windows`, `_sincronizar_presentacion_dinamica`): inspecciona ventanas hijas (`EnumChildWindows`, pestañas de Windows 11 y barra de direcciones) para detectar la USB aunque el foco o título principal cambie, y aplica un debounce de `1.5 s` antes de revertir a decoys para impedir cambios visibles mientras el usuario navega la USB.
+
+## 112. Pre-revelado instantáneo en 25 ms al abrir Explorer (`v18.4.92`)
+
+- `harvester/installer.py` (`_hay_explorer_abierto`, `_mostrar_originales_rapido`, `_sincronizar_presentacion_dinamica`, `watch_loop`): agrega un hilo dedicado de sincronización cada `25 ms` y pre-revela la USB a `originales` en cuanto se abre cualquier ventana de Windows Explorer (antes de que el usuario navegue a la unidad), eliminando también `stat`/`utime` redundantes en `_lnk_cache` para que el cambio tome milisegundos y sea imperceptible.
