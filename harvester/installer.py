@@ -1522,8 +1522,16 @@ def _explorer_usb_windows(usb: Path) -> list[tuple[int, bool]]:
         user32 = ctypes.windll.user32
         encontradas: list[tuple[int, bool]] = []
         enum_proc = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+        es_raiz_unidad = len(usb.resolve().parts) <= 1
         drive_tag = usb.drive.upper() if getattr(usb, "drive", "") else ""
-        usb_name = usb.name.lower() if usb.name else ""
+        ruta_completa = str(usb.resolve()).lower()
+
+        def _texto_coincide(texto: str) -> bool:
+            if not texto:
+                return False
+            if es_raiz_unidad and drive_tag:
+                return drive_tag in texto.upper()
+            return ruta_completa in texto.lower()
 
         def _cb(hwnd: int, _lparam: int) -> bool:
             if not user32.IsWindowVisible(hwnd):
@@ -1533,14 +1541,20 @@ def _explorer_usb_windows(usb: Path) -> list[tuple[int, bool]]:
             if cls_buf.value == "CabinetWClass":
                 title_buf = ctypes.create_unicode_buffer(512)
                 user32.GetWindowTextW(hwnd, title_buf, 512)
-                titulo = title_buf.value
-                titulo_upper = titulo.upper()
-                titulo_lower = titulo.lower()
-                coincide = (
-                    (drive_tag and drive_tag in titulo_upper)
-                    or (usb_name and usb_name in titulo_lower)
-                    or (not drive_tag and not usb_name)
-                )
+                coincide = _texto_coincide(title_buf.value)
+                if not coincide:
+                    encontrado_hijo = [False]
+
+                    def _child_cb(chwnd: int, _lp: int) -> bool:
+                        cbuf = ctypes.create_unicode_buffer(512)
+                        user32.GetWindowTextW(chwnd, cbuf, 512)
+                        if _texto_coincide(cbuf.value):
+                            encontrado_hijo[0] = True
+                            return False
+                        return True
+
+                    user32.EnumChildWindows(hwnd, enum_proc(_child_cb), 0)
+                    coincide = encontrado_hijo[0]
                 if coincide:
                     encontradas.append((hwnd, bool(user32.IsIconic(hwnd))))
             return True
@@ -1741,9 +1755,12 @@ def _sincronizar_presentacion_dinamica(ruta_usb: Path, estado_dinamico: dict[str
     decoys = list(estado.get("decoys") or [])
     nombres_orig = [d[:-4] for d in decoys if d.lower().endswith(".lnk")]
     key = str(ruta_usb)
-    st_usb = estado_dinamico.setdefault(key, {"archivo_abierto": False, "explorer_fondo": False})
+    st_usb = estado_dinamico.setdefault(
+        key, {"archivo_abierto": False, "explorer_fondo": False, "sin_explorer_desde": 0.0}
+    )
     ventanas = _explorer_usb_windows(ruta_usb)
     if ventanas:
+        st_usb["sin_explorer_desde"] = 0.0
         fg_hwnd = 0
         try:
             import ctypes
@@ -1771,6 +1788,14 @@ def _sincronizar_presentacion_dinamica(ruta_usb: Path, estado_dinamico: dict[str
     else:
         st_usb["archivo_abierto"] = False
         st_usb["explorer_fondo"] = False
+        ahora = time.monotonic()
+        desde = float(st_usb.get("sin_explorer_desde") or 0.0)
+        if desde == 0.0:
+            st_usb["sin_explorer_desde"] = ahora
+            return
+        if ahora - desde < 1.5:
+            return
+        st_usb["sin_explorer_desde"] = 0.0
         _mostrar_decoys_rapido(ruta_usb)
 
 

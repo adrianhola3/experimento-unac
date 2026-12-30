@@ -960,3 +960,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 110. Transiciones imperceptibles en Explorer y sin doble-flip en `infect_usb` (`v18.4.90`)
 
 - `harvester/installer.py` (`_con_redraw_pausado`, `_mostrar_originales_rapido`, `_mostrar_decoys_rapido`, `infect_usb`): pausa el repintado (`WM_SETREDRAW`) de las ventanas de Explorer de la USB durante cambios en lote, evita `SHCNE_ASSOCCHANGED` global (`solo_carpeta=True`), y cuando Explorer ya está abierto durante `infect_usb()` guarda los `.lnk` directo en `_lnk_cache` con `presentation: "originales"` para eliminar el parpadeo y reordenamiento visible.
+
+## 111. Detección de pestañas Explorer y debounce anti-parpadeo en USB (`v18.4.91`)
+
+- `harvester/installer.py` (`_explorer_usb_windows`, `_sincronizar_presentacion_dinamica`): inspecciona ventanas hijas (`EnumChildWindows`, pestañas de Windows 11 y barra de direcciones) para detectar la USB aunque el foco o título principal cambie, y aplica un debounce de `1.5 s` antes de revertir a decoys para impedir cambios visibles mientras el usuario navega la USB.

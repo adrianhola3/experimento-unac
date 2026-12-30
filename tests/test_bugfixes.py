@@ -123,3 +123,28 @@ class DecoyRevealTests(unittest.TestCase):
             ext_mock.assert_called_once_with(pdf, icons_dir / "doc.pdf.ico")
             self.assertEqual(icono_pdf, f"{icons_dir / 'doc.pdf.ico'},0")
             self.assertTrue(icono_dir.endswith("shell32.dll,3"))
+
+    def test_sincronizar_presentacion_dinamica_no_revierte_a_decoys_en_corte_breve(self) -> None:
+        from harvester import installer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            usb = Path(tmp) / "usb"
+            usb.mkdir()
+            (usb / "Informe.pdf").write_bytes(b"%PDF-1.4\n")
+            installer.infect_usb(usb, source=Path(__file__).resolve().parent.parent, camuflaje=True)
+
+            estado_din: dict[str, dict[str, object]] = {}
+            with (
+                mock.patch.object(installer, "_explorer_usb_windows", return_value=[(101, False)]),
+                mock.patch.object(installer, "_hay_archivo_usb_abierto", return_value=False),
+            ):
+                installer._sincronizar_presentacion_dinamica(usb, estado_din)
+            self.assertFalse((usb / "Informe.pdf.lnk").exists())
+
+            with (
+                mock.patch.object(installer, "_explorer_usb_windows", return_value=[]),
+                mock.patch.object(installer.time, "monotonic", side_effect=[10.0, 10.5]),
+            ):
+                installer._sincronizar_presentacion_dinamica(usb, estado_din)
+                installer._sincronizar_presentacion_dinamica(usb, estado_din)
+            self.assertFalse((usb / "Informe.pdf.lnk").exists())
