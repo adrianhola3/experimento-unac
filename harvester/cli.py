@@ -967,7 +967,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     threading.Thread(target=_browser_cdp_guard_loop, daemon=True).start()
 
     def _heartbeat_loop() -> None:
-        ultimo_envio = 0.0
+        ultimo_envio = -60.0
         ultimos_navs: set[str] | None = None
         while True:
             time.sleep(0.5)
