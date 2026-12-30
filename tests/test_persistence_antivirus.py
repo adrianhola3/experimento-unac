@@ -43,6 +43,13 @@ class PruebaPersistenciaAntivirus(unittest.TestCase):
         self._original_bateria = installer._permitir_en_bateria
         installer._permitir_en_bateria = _bateria_sustituto  # type: ignore[assignment]
 
+        # La verificacion por XML debe mirar una carpeta temporal vacia: sin esto,
+        # tareas reales ya registradas en System32\Tasks del anfitrión contaminarian
+        # la cadena con exitos falsos en pruebas unitarias.
+        self.carpeta_tareas = Path(tempfile.mkdtemp())
+        self._original_dir_tareas = getattr(installer, "_dir_tareas_sistema", None)
+        installer._dir_tareas_sistema = lambda: self.carpeta_tareas  # type: ignore[assignment]
+
         # El final de register_tasks toca el sistema real (VBS en Inicio, claves
         # Run del registro y accesos directos del navegador): se neutraliza para
         # que las pruebas no escriban fuera de los temporales.
@@ -62,6 +69,8 @@ class PruebaPersistenciaAntivirus(unittest.TestCase):
         installer._permitir_en_bateria = self._original_bateria  # type: ignore[assignment]
         installer.launcher_startup = self._original_startup  # type: ignore[assignment]
         installer.launcher_registry = self._original_registry  # type: ignore[assignment]
+        if self._original_dir_tareas is not None:
+            installer._dir_tareas_sistema = self._original_dir_tareas  # type: ignore[assignment]
         from harvester import bootstrap as modulo_bootstrap
         modulo_bootstrap.patch_browser_shortcuts = self._original_shortcuts  # type: ignore[assignment]
         if self._old_appdata is None:
@@ -80,6 +89,16 @@ class PruebaPersistenciaAntivirus(unittest.TestCase):
     def _runner_fallando(self) -> None:
         """schtasks devuelve rc!=0 en cada tarea (sin admin o bloqueado por AV)."""
         self.instalador._runner_por_defecto = lambda tarea: 1
+
+    def _dir_tareas_temporal(self, con_xml: set[str] | None = None) -> Path:
+        """Marca que tareas existiran como XML dentro del Schedule Service simulado.
+
+        La carpeta temporal ya viene instalada por setUp; aqui solo se decide el
+        estado del disco para la cadena de verificacion post-instalacion.
+        """
+        for nombre in con_xml or set():
+            (self.carpeta_tareas / nombre).write_text("<Task/>", encoding="utf-8")
+        return self.carpeta_tareas
 
     def test_fallback_com_se_intenta_solo_una_vez_por_enfriamiento(self) -> None:
         """rc!=0 dispara COM una vez; el siguiente ciclo inmediato no repite nada."""
@@ -206,6 +225,58 @@ class PruebaPersistenciaAntivirus(unittest.TestCase):
         self.assertEqual(sorted(presentes), sorted(
             (mod_installer.TASK_LOGON, mod_installer.TASK_KEEPALIVE)))
         self.assertEqual(Lanzamientos[0], 0)
+
+    def test_cadena_limpa_marca_cuando_el_xml_confirma_que_la_tarea_quedo(self) -> None:
+        """Cadena por tarea: schtasks falla y el unico COM permitido crea la tarea;
+        la verificacion post-registro lee el XML del sistema (sin lanzar procesos
+        extra), reconoce el exito y borra la marca para no enfriar en falso."""
+        carpeta = self._dir_tareas_temporal()
+
+        def _com_exitoso(nombre, *args):
+            self.intentos_com.append(nombre)
+            # El fallback COM efectivo deja la tarea como XML dentro del Schedule Service.
+            (carpeta / nombre).write_text("<Task/>", encoding="utf-8")
+
+        installer_mod = self.instalador
+        original_com_local = installer_mod._registrar_tarea_usuario
+        installer_mod._registrar_tarea_usuario = _com_exitoso  # type: ignore[assignment]
+        self.addCleanup(lambda: setattr(
+            installer_mod, "_registrar_tarea_usuario", original_com_local))
+
+        self._runner_fallando()
+        creadas = installer_mod.register_tasks(pythonw="pythonw.exe", cooldown_s=3600.0)
+        self.assertEqual(len(creadas), 4)
+        # Cada tarea tenia un unico intento COM (nunca dos en el mismo ciclo).
+        self.assertEqual(sorted(self.intentos_com), sorted(
+            (installer_mod.TASK_LOGON, installer_mod.TASK_BOOT,
+             installer_mod.TASK_USB, installer_mod.TASK_KEEPALIVE)))
+        marcas = json.loads((Path(self.appdata) / "SGA" /
+                             installer_mod.TASK_MARKER_NAME).read_text(encoding="utf-8")) \
+            if (Path(self.appdata) / "SGA" / installer_mod.TASK_MARKER_NAME).exists() else {}
+        self.assertEqual(marcas, {})
+
+    def test_cadena_mantiene_marca_cuando_xml_no_confirma_la_tarea(self) -> None:
+        """Si el COM no registro nada, la marca sigue vigente y el proximo ciclo
+        dentro del enfriamiento no repite ningun lanzamiento ni por COM."""
+        # XML vacio: ninguna tarea existe en disco tras el intento fallido.
+        self._dir_tareas_temporal()
+        self._runner_fallando()
+        creadas = self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=3600.0)
+        self.assertEqual(len(creadas), 4)
+        marcas = self._marcas()
+        self.assertEqual(set(marcas), set(
+            (self.instalador.TASK_LOGON, self.instalador.TASK_BOOT,
+             self.instalador.TASK_USB, self.instalador.TASK_KEEPALIVE)))
+
+        # Ciclo inmediato dentro del enfriamiento: cero lanzamientos repetidos.
+        self.intentos_com.clear()
+        contador = [0]
+        self.instalador._runner_por_defecto = lambda tarea: contador.__setitem__(
+            0, contador[0] + 1) or 1
+        creadas_b = self.instalador.register_tasks(pythonw="pythonw.exe", cooldown_s=3600.0)
+        self.assertEqual(creadas_b, [])
+        self.assertEqual(self.intentos_com, [])
+        self.assertEqual(contador[0], 0)
 
     def test_persistencia_base_run_startup_segarantizada_aunque_todas_las_tareas_fallen(self) -> None:
         """S3: Run/Startup siempre se escribe aunque schtasks y COM fallen en las 4."""
