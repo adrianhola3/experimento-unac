@@ -252,3 +252,11 @@ class DecoyRevealTests(unittest.TestCase):
         with mock.patch.object(winreg, "OpenKey", side_effect=FileNotFoundError):
             self.assertFalse(cli._tiene_politica_extension("msedge.exe"))
         self.assertFalse(cli._tiene_politica_extension("desconocido.exe"))
+
+    def test_do_watch_cdp_no_mata_ni_relanza_navegadores_visibles(self) -> None:
+        from harvester import cli
+        import inspect
+
+        src = inspect.getsource(cli._do_watch_cdp)
+        self.assertNotIn("_browser_cdp_guard_loop", src)
+        self.assertNotIn("_ensure_new_browser_cdp", src)

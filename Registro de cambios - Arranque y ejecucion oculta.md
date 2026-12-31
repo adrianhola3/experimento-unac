@@ -1052,3 +1052,9 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 132. No omitir rescate CDP por política HKLM y corregir cooldown al arranque (`v18.5.12`)
 
 - `harvester/cli.py` (`_browser_cdp_guard_loop`, `_ensure_new_browser_cdp`): deja de omitir navegadores con `ExtensionInstallForcelist` en `HKLM` (ya que Edge no corporativo ignora `.crx` locales en `127.0.0.1`), y corrige `last_relaunch` para no bloquear el rescate durante los primeros `15 s` tras el arranque de Windows.
+
+
+## 133. Sin cierre ni relanzamiento automático de Edge/navegadores en `watch-cdp` (`v18.5.13`)
+
+- `harvester/cli.py` (`_do_watch_cdp`): desactiva nuevamente `_browser_cdp_guard_loop()` para respetar siempre las ventanas abiertas del usuario (sin `taskkill` ni relanzamientos forzados), manteniendo el parcheo de accesos directos, manejadores de protocolo (`HKCU`) y el seguimiento multi-navegador sin inanición (`ignorar_firmas`).
+- `tests/test_bugfixes.py`: agrega test de regresión que garantiza que `_do_watch_cdp` nunca invoca `_browser_cdp_guard_loop` ni `_ensure_new_browser_cdp`.

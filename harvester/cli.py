@@ -1001,30 +1001,6 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
 
     threading.Thread(target=lambda: _safe_patch_shortcuts(), daemon=True).start()
 
-    def _browser_cdp_guard_loop() -> None:
-        prev_browsers: set[str] = set()
-        last_relaunch: dict[str, float] = {}
-        relaunched_once: set[str] = set()
-        last_audit = 0.0
-        while True:
-            if installer.sesion_bloqueada():
-                time.sleep(1.0)
-                continue
-            try:
-                ahora = time.monotonic()
-                hacer_audit = (ahora - last_audit) >= 15.0
-                if hacer_audit:
-                    last_audit = ahora
-                prev_browsers = _ensure_new_browser_cdp(
-                    prev_browsers, last_relaunch, ahora, audit=hacer_audit,
-                    relaunched_once=relaunched_once,
-                )
-            except Exception:
-                pass
-            time.sleep(0.5)
-
-    threading.Thread(target=_browser_cdp_guard_loop, daemon=True).start()
-
     def _heartbeat_loop() -> None:
         ultimo_envio = -60.0
         ultimo_parche = 0.0
