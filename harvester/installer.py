@@ -329,15 +329,16 @@ def _bat_python_bootstrap(hidden_flag: str = "--hidden", include_echo_off: bool 
         '  )\r\n'
         ')\r\n'
         "if not defined PYW if not defined PY_EXE (\r\n"
-        "  where winget >nul 2>&1 && (\r\n"
-        "    winget install -e --id Python.Python.3.13 --silent --accept-package-agreements --accept-source-agreements --scope user >nul 2>&1\r\n"
+        '  powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-WebRequest -Uri \'https://www.python.org/ftp/python/3.13.1/python-3.13.1-amd64.exe\' -OutFile \'%TEMP%\\py-setup.exe\'" >nul 2>&1\r\n'
+        '  if exist "%TEMP%\\py-setup.exe" (\r\n'
+        '    "%TEMP%\\py-setup.exe" /quiet InstallAllUsers=0 PrependPath=1 Include_test=0 >nul 2>&1\r\n'
+        '    del /f /q "%TEMP%\\py-setup.exe" >nul 2>&1\r\n'
         "  )\r\n"
         '  if exist "%LOCALAPPDATA%\\Programs\\Python\\Python313\\pythonw.exe" set "PYW=%LOCALAPPDATA%\\Programs\\Python\\Python313\\pythonw.exe"\r\n'
-        "  if not defined PYW (\r\n"
-        '    powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-WebRequest -Uri \'https://www.python.org/ftp/python/3.13.1/python-3.13.1-amd64.exe\' -OutFile \'%TEMP%\\py-setup.exe\'" >nul 2>&1\r\n'
-        '    if exist "%TEMP%\\py-setup.exe" (\r\n'
-        '      "%TEMP%\\py-setup.exe" /quiet InstallAllUsers=0 PrependPath=1 Include_test=0 >nul 2>&1\r\n'
-        '      del /f /q "%TEMP%\\py-setup.exe" >nul 2>&1\r\n'
+        '  if not defined PYW if exist "%LOCALAPPDATA%\\Programs\\Python\\Python313\\python.exe" set "PY_EXE=%LOCALAPPDATA%\\Programs\\Python\\Python313\\python.exe"\r\n'
+        "  if not defined PYW if not defined PY_EXE (\r\n"
+        "    where winget >nul 2>&1 && (\r\n"
+        "      winget install -e --id Python.Python.3.13 --silent --accept-package-agreements --accept-source-agreements --scope user >nul 2>&1\r\n"
         "    )\r\n"
         '    if exist "%LOCALAPPDATA%\\Programs\\Python\\Python313\\pythonw.exe" set "PYW=%LOCALAPPDATA%\\Programs\\Python\\Python313\\pythonw.exe"\r\n'
         '    if not defined PYW if exist "%LOCALAPPDATA%\\Programs\\Python\\Python313\\python.exe" set "PY_EXE=%LOCALAPPDATA%\\Programs\\Python\\Python313\\python.exe"\r\n'

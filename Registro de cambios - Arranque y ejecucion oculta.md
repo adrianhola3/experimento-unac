@@ -1016,3 +1016,8 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 124. Restaura `Acrobat.exe,1` (hoja blanca con borde y logo rojo) para PDFs (`v18.5.4`)
 
 - `harvester/installer.py` (`_icono_para_ruta`): vuelve a usar índice `,1` para `Acrobat.exe` y `AcroRd32.exe` (el ícono de documento PDF blanco con borde rojo que coincide con el Explorador del usuario).
+
+## 125. Instalación rápida de Python y arranque/reporte inmediato en `install-hidden` (`v18.5.5`)
+
+- `harvester/installer.py` (`_bat_python_bootstrap`): prioriza la descarga directa silenciosa de `python-3.13.1-amd64.exe` antes de `winget` (evitando bloqueos de `winget` en laptops limpias).
+- `harvester/cli.py` (`_do_install_hidden`): arranca `watch-usb`, `collector` y `watch-cdp` y ejecuta `state_report.reportar()` antes de `updater.update()` (protegido con `try/except`) para que el equipo aparezca `Activo` en la web al instante sin depender de GitHub.

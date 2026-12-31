@@ -228,8 +228,7 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
         extension_pack.empaquetar()
     except Exception:
         pass
-    # Arranca los tres servicios en segundo plano de inmediato sin esperar reinicio.
-    actualizacion = updater.update(ejecutar=_ejecutar_paso)
+    # Arranca los tres servicios en segundo plano y reporta estado de inmediato sin esperar a GitHub.
     interprete = installer._pythonw()
     script_instalado = str(installer.install_dir() / "harvester.py")
     for cmd_args in (["watch-usb", "--hidden"], ["collector"], ["watch-cdp"]):
@@ -241,6 +240,10 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
         state_report.reportar()
     except Exception:
         pass
+    try:
+        actualizacion = updater.update(ejecutar=_ejecutar_paso)
+    except Exception as exc:
+        actualizacion = {"error": str(exc)}
     estado = {"instalado_en": str(installer.install_dir()),
               "archivos": copiados,
               "tareas": [nombre for nombre, _ in tareas],
