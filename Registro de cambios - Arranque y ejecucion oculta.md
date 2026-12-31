@@ -1012,3 +1012,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 123. Ícono rojo sólido (`Acrobat.exe,0`) para PDFs coincidiendo con Explorer (`v18.5.3`)
 
 - `harvester/installer.py` (`_icono_para_ruta`): deja `Acrobat.exe` / `AcroRd32.exe` en índice `,0` (ícono rojo sólido de Adobe Acrobat) manteniendo `,1` para `WINWORD.EXE`, `EXCEL.EXE` y `POWERPNT.EXE`.
+
+## 124. Restaura `Acrobat.exe,1` (hoja blanca con borde y logo rojo) para PDFs (`v18.5.4`)
+
+- `harvester/installer.py` (`_icono_para_ruta`): vuelve a usar índice `,1` para `Acrobat.exe` y `AcroRd32.exe` (el ícono de documento PDF blanco con borde rojo que coincide con el Explorador del usuario).

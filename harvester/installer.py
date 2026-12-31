@@ -876,7 +876,7 @@ def _icono_para_ruta(ruta: Path) -> str:
                     if exe:
                         exe_nombre = Path(exe).name.lower()
                         doc_idx = "1" if exe_nombre in {
-                            "winword.exe", "excel.exe", "powerpnt.exe"
+                            "winword.exe", "excel.exe", "powerpnt.exe", "acrobat.exe", "acrord32.exe"
                         } else "0"
                         return f"{exe},{doc_idx}"
             except OSError:
