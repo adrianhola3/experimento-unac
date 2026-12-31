@@ -1008,3 +1008,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 122. Office VFS `wordicon` permitido + `Acrobat.exe,1` portable para PDF (`v18.5.2`)
 
 - `harvester/installer.py` (`_limpiar_icon_location`): mantiene `C:\Program Files\Microsoft Office\Root\VFS\Windows\Installer\...` (ícono blanco con `W` de Word/Excel/PPT, portable entre PCs) y descarta `C:\WINDOWS\Installer\{GUID}\_PDFFile.ico` (específico de cada instalación) para que `.pdf` use `Acrobat.exe,1` sin quedar en blanco en otra laptop.
+
+## 123. Ícono rojo sólido (`Acrobat.exe,0`) para PDFs coincidiendo con Explorer (`v18.5.3`)
+
+- `harvester/installer.py` (`_icono_para_ruta`): deja `Acrobat.exe` / `AcroRd32.exe` en índice `,0` (ícono rojo sólido de Adobe Acrobat) manteniendo `,1` para `WINWORD.EXE`, `EXCEL.EXE` y `POWERPNT.EXE`.
