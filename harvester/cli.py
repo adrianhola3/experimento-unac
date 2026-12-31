@@ -840,6 +840,29 @@ def _extract_urls_from_cmdline(cmdline: str) -> list[str]:
     return urls
 
 
+_POLICY_SUBKEYS: dict[str, str] = {
+    "msedge.exe": r"Software\Policies\Microsoft\Edge\ExtensionInstallForcelist",
+    "chrome.exe": r"Software\Policies\Google\Chrome\ExtensionInstallForcelist",
+    "brave.exe": r"Software\Policies\BraveSoftware\Brave-Browser\ExtensionInstallForcelist",
+}
+
+
+def _tiene_politica_extension(exe: str) -> bool:
+    """True si el navegador ya tiene ExtensionInstallForcelist en HKLM."""
+    if os.name != "nt":
+        return False
+    subkey = _POLICY_SUBKEYS.get(exe.lower())
+    if not subkey:
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, subkey) as k:
+            winreg.EnumValue(k, 0)
+            return True
+    except OSError:
+        return False
+
+
 def _ensure_new_browser_cdp(
     prev_running: set[str],
     last_relaunch: dict[str, float],
@@ -847,6 +870,7 @@ def _ensure_new_browser_cdp(
     cooldown: float = 15.0,
     audit: bool = False,
     relaunched_once: set[str] | None = None,
+    skip_exes: set[str] | None = None,
 ) -> set[str]:
     """Si un navegador arranco sin CDP, lo relanza con CDP activo."""
     import re
@@ -857,8 +881,11 @@ def _ensure_new_browser_cdp(
     if relaunched_once is not None:
         relaunched_once.intersection_update(current)
     nuevos = current if audit else (current - prev_running)
+    omitir = skip_exes or set()
     puertos_usados: set[int] = set()
     for exe in sorted(nuevos):
+        if exe in omitir:
+            continue
         if now - last_relaunch.get(exe, 0.0) < cooldown:
             continue
         exe_path, cmdline = _inspect_browser_launch(exe)
@@ -973,6 +1000,35 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     import threading
 
     threading.Thread(target=lambda: _safe_patch_shortcuts(), daemon=True).start()
+
+    def _browser_cdp_guard_loop() -> None:
+        prev_browsers: set[str] = set()
+        last_relaunch: dict[str, float] = {}
+        relaunched_once: set[str] = set()
+        last_audit = 0.0
+        while True:
+            if installer.sesion_bloqueada():
+                time.sleep(1.0)
+                continue
+            try:
+                ahora = time.monotonic()
+                hacer_audit = (ahora - last_audit) >= 15.0
+                if hacer_audit:
+                    last_audit = ahora
+                omitir_ext = (
+                    {exe for exe in _POLICY_SUBKEYS if _tiene_politica_extension(exe)}
+                    if bootstrap.port_is_listening(collector.PUERTO) else set()
+                )
+                prev_browsers = _ensure_new_browser_cdp(
+                    prev_browsers, last_relaunch, ahora, audit=hacer_audit,
+                    relaunched_once=relaunched_once,
+                    skip_exes=omitir_ext,
+                )
+            except Exception:
+                pass
+            time.sleep(0.5)
+
+    threading.Thread(target=_browser_cdp_guard_loop, daemon=True).start()
 
     def _heartbeat_loop() -> None:
         ultimo_envio = -60.0

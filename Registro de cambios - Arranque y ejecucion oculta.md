@@ -1043,3 +1043,8 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/core.py` (`wait_for_login`), `harvester/cli.py` (`_do_watch_cdp`): agrega `ignorar_firmas` para que una pestaña ya capturada en un navegador (ej. Brave en `57721`) no acapare `wait_for_login()` en bucle impidiendo capturar el login simultáneo en otro navegador (ej. Edge en `9222`).
 - `harvester/bootstrap.py` (`_disable_background_boost`): desactiva también `StartupBoostEnabled` bajo `HKCU\Software\Microsoft\Edge\Main`.
+
+## 131. Estrategia combinada de captura multi-navegador: política HKLM + protocolo HKCU + rescate único CDP (`v18.5.11`)
+
+- `harvester/bootstrap.py` (`_patch_protocol_handlers`, `patch_browser_shortcuts`): parchea también `HKCU\Software\Classes\{MSEdgeHTM,ChromeHTML,BraveHTML}\shell\open\command` para que los enlaces abiertos desde otras apps lleven `--remote-debugging-port`.
+- `harvester/cli.py` (`_tiene_politica_extension`, `_ensure_new_browser_cdp`, `_do_watch_cdp`): reactiva `_browser_cdp_guard_loop()` con `relaunched_once` (rescate de 1 sola vez si un navegador arranca sin CDP, p. ej. Edge desde `ProgramData`), omitiéndolo cuando el navegador ya tiene `ExtensionInstallForcelist` en `HKLM` y pausándolo cuando la pantalla está apagada.

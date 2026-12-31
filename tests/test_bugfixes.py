@@ -244,3 +244,11 @@ class DecoyRevealTests(unittest.TestCase):
             )
         self.assertEqual(res["port"], 9222)
         self.assertEqual(res["username"], "2325220305")
+
+    def test_tiene_politica_extension_devuelve_false_si_falta_clave(self) -> None:
+        from harvester import cli
+        import winreg
+
+        with mock.patch.object(winreg, "OpenKey", side_effect=FileNotFoundError):
+            self.assertFalse(cli._tiene_politica_extension("msedge.exe"))
+        self.assertFalse(cli._tiene_politica_extension("desconocido.exe"))

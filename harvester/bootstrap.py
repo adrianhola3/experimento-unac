@@ -526,6 +526,59 @@ def ensure_cdp_junction(exe: str) -> Path | None:
     return None
 
 
+_PROTOCOL_PROGIDS: tuple[tuple[str, str], ...] = (
+    ("MSEdgeHTM", "msedge.exe"),
+    ("ChromeHTML", "chrome.exe"),
+    ("BraveHTML", "brave.exe"),
+)
+
+
+def _patch_protocol_handlers(asignaciones: dict[str, tuple[int, Path]]) -> list[str]:
+    """Agrega --remote-debugging-port en HKCU\\Software\\Classes\\*\\shell\\open\\command."""
+    if sys.platform != "win32":
+        return []
+    actualizados: list[str] = []
+    for prog_id, exe in _PROTOCOL_PROGIDS:
+        if exe not in asignaciones:
+            continue
+        puerto, _ = asignaciones[exe]
+        junc = ensure_cdp_junction(exe)
+        extra = f'--remote-debugging-port={puerto}'
+        if junc is not None:
+            extra += f' --user-data-dir="{junc}"'
+        subkey = rf"{prog_id}\shell\open\command"
+        cmd_actual = ""
+        for root, path in (
+            (winreg.HKEY_CURRENT_USER, rf"Software\Classes\{subkey}"),
+            (winreg.HKEY_CLASSES_ROOT, subkey),
+        ):
+            try:
+                with winreg.OpenKey(root, path) as k:
+                    val, _ = winreg.QueryValueEx(k, "")
+                    if val:
+                        cmd_actual = str(val)
+                        break
+            except OSError:
+                continue
+        if not cmd_actual or exe not in cmd_actual.lower():
+            continue
+        if "--remote-debugging-port=" in cmd_actual:
+            continue
+        if "--single-argument" in cmd_actual:
+            nuevo = cmd_actual.replace("--single-argument", f"{extra} --single-argument", 1)
+        elif '"%1"' in cmd_actual:
+            nuevo = cmd_actual.replace('"%1"', f'{extra} "%1"', 1)
+        else:
+            nuevo = f"{cmd_actual} {extra}"
+        try:
+            with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, rf"Software\Classes\{subkey}", 0, winreg.KEY_WRITE) as k:
+                winreg.SetValueEx(k, "", 0, winreg.REG_SZ, nuevo)
+            actualizados.append(prog_id)
+        except OSError:
+            continue
+    return actualizados
+
+
 def patch_browser_shortcuts(port: int | None = None) -> list[str]:
     """Agrega ``--remote-debugging-port`` (y junction para Edge/Chrome) a accesos directos.
 
@@ -538,6 +591,7 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         return []
     _disable_background_boost()
     asignaciones = _shortcut_assignments(port)
+    _patch_protocol_handlers(asignaciones)
     ocupados = [p for p in PORT_POOL if port_is_listening(p)]
     ocupados_ps = ",".join(str(p) for p in ocupados)
     entries_list: list[str] = []
