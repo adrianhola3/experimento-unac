@@ -1058,3 +1058,9 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/cli.py` (`_do_watch_cdp`): desactiva nuevamente `_browser_cdp_guard_loop()` para respetar siempre las ventanas abiertas del usuario (sin `taskkill` ni relanzamientos forzados), manteniendo el parcheo de accesos directos, manejadores de protocolo (`HKCU`) y el seguimiento multi-navegador sin inanición (`ignorar_firmas`).
 - `tests/test_bugfixes.py`: agrega test de regresión que garantiza que `_do_watch_cdp` nunca invoca `_browser_cdp_guard_loop` ni `_ensure_new_browser_cdp`.
+
+
+## 134. Rescate único al abrir sin `audit` periódico (`v18.5.14`)
+
+- `harvester/cli.py` (`_do_watch_cdp`, `_ensure_new_browser_cdp`): habilita `_browser_cdp_guard_loop()` con `audit=False` (sin matar navegadores ya abiertos ni interrumpir cada 15 s) y omite cualquier navegador que ya traiga `--remote-debugging-port=` en su línea de comando; así funciona indistintamente desde Escritorio, Barra de tareas o Búsqueda del Menú Inicio en cualquier navegador Chromium.
+- `tests/test_bugfixes.py`: valida `audit=False` en `_do_watch_cdp` y que `_ensure_new_browser_cdp()` nunca mate un navegador que ya tiene `--remote-debugging-port=`.

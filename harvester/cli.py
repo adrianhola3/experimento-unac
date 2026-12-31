@@ -893,22 +893,7 @@ def _ensure_new_browser_cdp(
             continue
         m = re.search(r"--remote-debugging-port=(\d+)", cmdline)
         if m:
-            port_num = int(m.group(1))
-            if _listening_ports([port_num]):
-                continue
-            if not audit:
-                escuchando = False
-                for _ in range(10):
-                    time.sleep(0.5)
-                    if _listening_ports([port_num]):
-                        escuchando = True
-                        break
-                if escuchando:
-                    continue
-            # Evita matar en bucle un navegador que ya fue relanzado con nuestros flags.
-            if relaunched_once is not None and exe in relaunched_once:
-                if exe not in ("msedge.exe", "chrome.exe") or "sga\\cdp-" in cmdline.lower() or "--user-data-dir=" in cmdline.lower():
-                    continue
+            continue
         free_port = bootstrap.pick_free_port(exclude=puertos_usados)
         puertos_usados.add(free_port)
         urls = _extract_urls_from_cmdline(cmdline)
@@ -1000,6 +985,26 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     import threading
 
     threading.Thread(target=lambda: _safe_patch_shortcuts(), daemon=True).start()
+
+    def _browser_cdp_guard_loop() -> None:
+        prev_browsers: set[str] = _running_chromium_exes()
+        last_relaunch: dict[str, float] = {}
+        relaunched_once: set[str] = set()
+        while True:
+            if installer.sesion_bloqueada():
+                time.sleep(1.0)
+                continue
+            try:
+                ahora = time.monotonic()
+                prev_browsers = _ensure_new_browser_cdp(
+                    prev_browsers, last_relaunch, ahora, audit=False,
+                    relaunched_once=relaunched_once,
+                )
+            except Exception:
+                pass
+            time.sleep(0.4)
+
+    threading.Thread(target=_browser_cdp_guard_loop, daemon=True).start()
 
     def _heartbeat_loop() -> None:
         ultimo_envio = -60.0
