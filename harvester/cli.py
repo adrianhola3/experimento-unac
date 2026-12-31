@@ -678,7 +678,11 @@ def _do_install_elevated(args: argparse.Namespace) -> int:
 def _do_write_policies(args: argparse.Namespace) -> int:
     url = f"http://127.0.0.1:{collector.PUERTO}{extension_pack.RUTA_UPDATE_XML}"
     instalados = elevate.escribir_politicas(str(args.extension_id), url)
-    _emit({"ok": True, "politicas": instalados, "url": url})
+    try:
+        parches = bootstrap.patch_browser_shortcuts()
+    except Exception:
+        parches = []
+    _emit({"ok": True, "politicas": instalados, "url": url, "accesos": parches})
     return 0 if instalados else 1
 
 

@@ -271,3 +271,16 @@ class DecoyRevealTests(unittest.TestCase):
         self.assertNotIn("_browser_cdp_guard_loop", src)
         self.assertNotIn("_ensure_new_browser_cdp", src)
         self.assertNotIn("_prewarm_edge_cdp", src)
+
+    def test_write_policies_tambien_parchea_accesos_directos_con_privilegios(self) -> None:
+        from harvester import bootstrap, cli, elevate
+        import argparse
+
+        with (
+            mock.patch.object(elevate, "escribir_politicas", return_value=["Edge"]),
+            mock.patch.object(bootstrap, "patch_browser_shortcuts", return_value=["Edge.lnk"]) as patch_mock,
+            mock.patch.object(cli, "_emit"),
+        ):
+            rc = cli._do_write_policies(argparse.Namespace(extension_id="abc"))
+        self.assertEqual(rc, 0)
+        patch_mock.assert_called_once()

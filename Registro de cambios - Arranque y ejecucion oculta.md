@@ -1094,3 +1094,9 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 139. Limpieza automática de procesos `--no-startup-window` residuales en todos los equipos (`v18.5.19`)
 
 - `harvester/bootstrap.py` (`_disable_background_boost`): vuelve a cerrar cualquier `--no-startup-window` residual (incluidos los que traían `--remote-debugging-port=` de `v18.5.17`) cuando no hay ventanas visibles de Edge, garantizando que todos los dispositivos queden desbloqueados automáticamente al actualizar.
+
+
+## 140. Parcheo de accesos directos en `ProgramData` durante `write-policies` / `install-elevated` (`v18.5.20`)
+
+- `harvester/cli.py` (`_do_write_policies`): ejecuta `bootstrap.patch_browser_shortcuts()` dentro del proceso elevado para que `install-elevated` también parchee los `.lnk` protegidos de `C:\ProgramData\Microsoft\Windows\Start Menu\Programs\` (como `Microsoft Edge.lnk` de la Búsqueda).
+- `tests/test_bugfixes.py`: verifica que `_do_write_policies()` invoca `bootstrap.patch_browser_shortcuts()`.
