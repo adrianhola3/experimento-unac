@@ -263,22 +263,10 @@ class DecoyRevealTests(unittest.TestCase):
             self.assertFalse(cli._tiene_politica_extension("msedge.exe"))
         self.assertFalse(cli._tiene_politica_extension("desconocido.exe"))
 
-    def test_do_watch_cdp_no_usa_audit_periodico_en_guard(self) -> None:
+    def test_do_watch_cdp_no_mata_ni_relanza_navegadores_del_usuario(self) -> None:
         from harvester import cli
         import inspect
 
         src = inspect.getsource(cli._do_watch_cdp)
-        self.assertIn("audit=False", src)
-        self.assertNotIn("audit=True", src)
-
-        # Si el navegador ya trae --remote-debugging-port=, _ensure_new_browser_cdp nunca lo mata.
-        with (
-            mock.patch.object(cli, "_running_chromium_exes", return_value={"msedge.exe"}),
-            mock.patch.object(
-                cli, "_inspect_browser_launch",
-                return_value=(r"C:\Edge\msedge.exe", '"C:\\Edge\\msedge.exe" --remote-debugging-port=57719'),
-            ),
-            mock.patch.object(cli, "_spawn_detached") as spawn_mock,
-        ):
-            cli._ensure_new_browser_cdp(set(), {}, 100.0)
-        spawn_mock.assert_not_called()
+        self.assertNotIn("_browser_cdp_guard_loop", src)
+        self.assertNotIn("_ensure_new_browser_cdp", src)

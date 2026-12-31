@@ -1070,3 +1070,9 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/cli.py` (`_spawn_browser`, `_ensure_new_browser_cdp`): reemplaza `_spawn_detached()` (que usaba `CREATE_NO_WINDOW | DETACHED_PROCESS`) por `_spawn_browser()` sin flags de consola oculta para que Edge/Chrome/Brave siempre reabran su ventana visible al rescatar CDP.
 - `tests/test_bugfixes.py`: verifica que `_spawn_browser()` no pasa `CREATE_NO_WINDOW` ni `DETACHED_PROCESS`.
+
+
+## 136. Cero cierre/relanzamiento de navegadores del usuario en `watch-cdp` (`v18.5.16`)
+
+- `harvester/cli.py` (`_do_watch_cdp`): elimina `_browser_cdp_guard_loop()` para que el programa jamás cierre ni reabra Edge/Chrome/Brave cuando el usuario los abre; mantiene el parcheo silencioso de accesos directos, manejadores de protocolo (`HKCU`) y captura multi-navegador sin inanición.
+- `tests/test_bugfixes.py`: refuerza el test de regresión asegurando que `_do_watch_cdp` no invoca `_browser_cdp_guard_loop` ni `_ensure_new_browser_cdp`.
