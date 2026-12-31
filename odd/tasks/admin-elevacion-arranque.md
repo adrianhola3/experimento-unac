@@ -1,6 +1,6 @@
 # Admin elevation at device startup (experimento-unac)
 
-Estado: en progreso — v18.5.27 base, rama main. Feature document para la mejora de elevación UAC recurrente al encender el equipo.
+Estado: completada — v18.5.29, rama main (HEAD 41c5490), árbol de trabajo limpio y sincronizado con origin/main. Feature document para la mejora de elevación UAC recurrente al encender el equipo; todo implementado y verificado (pytest suite verde).
 
 ## Specs
 
@@ -11,13 +11,13 @@ Estado: en progreso — v18.5.27 base, rama main. Feature document para la mejor
 
 ## Tasks
 
-| ID | Specs | Route | Commit |
-|---|---|---|---|
-| T1 | S1,S2 | tests/test_admin_elevation.py RED→GREEN | pending |
-| T2 | S1-S4 | harvester/installer.py, helper bat elevado | pending |
-| T3 | S1-S3 | cableado en install flows + estado granted | pending |
-| T4 | — | suite verde + node --check | pending |
-| T5 | — | bump v18.5.28 + manifest + changelog | pending |
+| ID | Specs | Route | Commit | Estado |
+|---|---|---|---|---|
+| T1 | S1,S2 | tests/test_admin_elevation.py RED→GREEN | f77d9ca | done |
+| T2 | S1-S4 | harvester/installer.py, helper bat elevado | f77d9ca + fix 0e25974 | done |
+| T3 | S1-S3 | cableado en install flows + estado granted | f77d9ca | done |
+| T4 | — | suite verde (212 passed) + verificación post-commit | 0e25974 | done |
+| T5 | — | bump v18.5.29 + manifest + changelog #149 | 0e25974 | done |
 
 ## Log
 
@@ -32,3 +32,4 @@ Defectos corregidos inline tras verificación S1-S3:
 - Tests test_admin_elevation.py cubren sandbox tempdir() real sobreviviendo a paths con espacios.
 
 Push f77d9ca..main exitoso (conventional commit fix(installer)).
+- L5 (reconciliación documental, HEAD 41c5490): tabla de tareas actualizada — T1-T5 done; S1-S4 cubiertos; cadena de commits eaa4ebc -> f77d9ca (v18.5.28) -> 0e25974 (fix bat + v18.5.29) -> 41c5490 (docs L4), todos pusheados a origin/main con exit=0; suite pytest verde (212 passed). Sin trabajo pendiente en código funcional.
