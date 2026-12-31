@@ -1,6 +1,6 @@
 # Admin elevation at device startup (experimento-unac)
 
-Estado: implementando corrección pos-release — v18.5.29 baseline, HEAD 41c5490; fallback HKCU Run para SGAKeyHarvesterAdminPrompt cuando schtasks responde acceso denegado sin administrador.
+Estado: corrección pos-release verificada — v18.5.30, commit funcional 882a5ea; fallback HKCU Run para SGAKeyHarvesterAdminPrompt cuando schtasks responde acceso denegado sin administrador.
 
 ## Specs
 
@@ -18,6 +18,7 @@ Estado: implementando corrección pos-release — v18.5.29 baseline, HEAD 41c549
 | T3 | S1-S3 | cableado en install flows + estado granted | f77d9ca | done |
 | T4 | — | suite verde (212 passed) + verificación post-commit | 0e25974 | done |
 | T5 | — | bump v18.5.29 + manifest + changelog #149 | 0e25974 | done |
+| T6 | S1,S2,S3,S4 | fallback HKCU Run en installer.py + tests + bump v18.5.30/changelog #150 | 882a5ea | done |
 
 ## Log
 
@@ -34,3 +35,4 @@ Defectos corregidos inline tras verificación S1-S3:
 Push f77d9ca..main exitoso (conventional commit fix(installer)).
 - L5 (reconciliación documental, HEAD 41c5490): tabla de tareas actualizada — T1-T5 done; S1-S4 cubiertos; cadena de commits eaa4ebc -> f77d9ca (v18.5.28) -> 0e25974 (fix bat + v18.5.29) -> 41c5490 (docs L4), todos pusheados a origin/main con exit=0; suite pytest verde (212 passed). Sin trabajo pendiente en código funcional.
 - L6 (usuario, 2026-12-31): «Primero lo de los permisos UAC al encender.» Verificación en máquina: `admin-prompt.bat` existe pero `SGAKeyHarvesterAdminPrompt` no está registrado (`schtasks /query` exit 1) y crear la tarea manual devuelve «Acceso denegado» sin administrador. Fix T6: fallback HKCU Run `SGAKeyHarvesterAdminPrompt -> admin-prompt.bat`; RED 2 fallas por atributo ausente, GREEN 21 passed focused; verificación real muestra `metodo=run`, valor HKCU presente y flag concedido aún False.
+- L7 (verificación final pos-release): suite completa observada en verde con 216 passed antes del bump documental; tras manifest/changelog v18.5.30 se revalidó JSON del manifest y la ruta enfocalda crítica con 21 passed (`test_admin_elevation.py`, `test_launcher_registry.py`, `test_persistence_antivirus.py`). Commit funcional 882a5ea en rama `feat/limitaciones-deteccion-login`.
