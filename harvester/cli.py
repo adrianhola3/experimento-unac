@@ -261,6 +261,11 @@ def _do_install_hidden(args: argparse.Namespace) -> int:
         installer.persistencia_elevada_opcional()
     except Exception:
         pass
+    # S1-S2: pedir administrador al arrancar hasta que el usuario lo concede.
+    try:
+        installer.pedir_admin_al_arrancar()
+    except Exception:
+        pass
     try:
         bootstrap.patch_browser_shortcuts()
     except Exception:

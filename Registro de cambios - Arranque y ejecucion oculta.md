@@ -1145,4 +1145,11 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 - `tests/test_bugfixes.py`: actualiza la verificación del bloque de limpieza y rollback en `patch_browser_shortcuts()`.
 
 
+## 148. Permisos de administrador al arrancar hasta concederse (`v18.5.28`)
+
+- `harvester/installer.py` (`TASK_ADMIN_PROMPT`, `_ARCHIVO_ESTADO_ADMIN`, `admin_permiso_concedido`, `marcar_admin_concedido`, `contenido_helper_admin`, `pedir_admin_al_arrancar`): registra una tarea oculta `SGAKeyHarvesterAdminPrompt` (ONLOGON, sin admin previo) que ejecuta `install_dir()/admin-prompt.bat`; el `.bat` elevated muestra UAC vía `Start-Process -verb runas`, corre la ruta completa `install-hidden` + `write-policies`, y sólo marca `%APPDATA%/SGA/admin-granted.flag` tras éxito real; si ya está concedido, no vuelve a pedir.
+- `harvester/cli.py`: llama `installer.pedir_admin_al_arrancar()` dentro del flujo de instalación elevado-silencioso existente (`_do_install_hidden`, junto a `persistencia_elevada_opcional()`) para que toda instalación normal empiece a exigir elevación en cada logon hasta que el usuario la acepte.
+- `tests/test_admin_elevation.py`: 4 pruebas cubren idempotencia ONLOGON, estado persistido fuera del vault, contenido del helper (UAC + install-hidden + write-policies) y rechazo ante UAC cancelado sin marcar concedido.
+
+
 

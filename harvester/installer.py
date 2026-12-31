@@ -2664,6 +2664,82 @@ def sys_executable() -> str:
     return sys.executable
 
 
+TASK_ADMIN_PROMPT = "SGAKeyHarvesterAdminPrompt"
+
+# Marca de "ya se concedio administrador" persistida fuera del vault y del
+# install_dir: sobrevive reinstalaciones (no se copia ni borra con el paquete).
+_ARCHIVO_ESTADO_ADMIN = Path(os.environ.get("APPDATA") or str(Path.home())) / "SGA" / "admin-granted.flag"
+
+
+def admin_permiso_concedido(archivo: Path | None = None) -> bool:
+    """True si el usuario ya acepto el pedido de administrador al arrancar."""
+    destino = archivo or _ARCHIVO_ESTADO_ADMIN
+    return destino.is_file()
+
+
+def marcar_admin_concedido(archivo: Path | None = None) -> None:
+    """Escribe la marca; el helper elevado la escribe tras ganar UAC (S3)."""
+    destino = archivo or _ARCHIVO_ESTADO_ADMIN
+    try:
+        destino.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    try:
+        destino.write_text("concedido\n", encoding="utf-8")
+    except OSError:
+        pass
+
+
+def contenido_helper_admin() -> str:
+    """Bat que pide UAC en cada logon hasta que se concede (S1-S3).
+
+    Sin admin previo no hay forma de mostrar un prompt desde una tarea
+    user-level sola: `Start-Process -Verb RunAs` es el unico disparador real.
+    Si ya hay marca (`admin-granted.flag`) sale sin lanzar nada; si no, el
+    usuario ve UAC y al aceptar corre la instalacion elevada completa con
+    privilegios reales (`install-hidden` + `write-policies`, S3), y solo tras
+    exito real del comando elevado se escribe la marca que silencia los
+    siguientes pedidos.
+    """
+    return (
+        '@echo off\n'
+        'set "FLAG=%APPDATA%\\SGA\\admin-granted.flag"\n'
+        'if exist "%FLAG%" exit /b 0\n'
+        'powershell -NoProfile -Command "$p = Start-Process -FilePath \"cmd.exe\" '
+        '-ArgumentList \"/c %~dp0..\\harvester.py install-hidden && %~dp0..\\harvester.py write-policies\" '
+        '-Verb RunAs -PassThru; if ($p.WaitForExit() -eq 0) { New-Item -Force -ItemType File -Path $env:APPDATA\\SGA\\admin-granted.flag | Out-Null }'
+    )
+
+
+def pedir_admin_al_arrancar(ejecutar: Callable[[object], int] | None = None) -> dict[str, Any]:
+    """Registra la tarea ONLOGON que pide administrador hasta que se concede (S1-S2).
+
+    Idempotente: si `admin_permiso_concedido()` ya es True no vuelve a registrar.
+    El helper bat se escribe dentro de install_dir(); la propia tarea corre en
+    cada logon siguiente, pero el flag silencia cualquier pedido posterior.
+    """
+    if admin_permiso_concedido():
+        return {"ok": True, "pedi": False, "tarea": None}
+
+    runner = ejecutar or _runner_por_defecto
+    raiz = install_dir()
+    try:
+        raiz.mkdir(parents=True, exist_ok=True)
+        helper = raiz / "admin-prompt.bat"
+        helper.write_text(contenido_helper_admin(), encoding="utf-8")
+    except OSError:
+        return {"ok": False, "pedi": False, "tarea": TASK_ADMIN_PROMPT}
+
+    comando = [
+        "schtasks.exe", "/create", "/tn", TASK_ADMIN_PROMPT,
+        "/tr", f'"{helper}"',
+        "/sc", "ONLOGON",
+        "/f",
+    ]
+    rc = runner(comando)
+    return {"ok": rc == 0, "pedi": True, "tarea": TASK_ADMIN_PROMPT}
+
+
 def status() -> dict[str, Any]:
     """Estado del instalacion y de las tareas registradas."""
     destino = install_dir()
