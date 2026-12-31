@@ -1,35 +1,35 @@
 {
-  "version": "v18.5.28",
-  "escribir": [
-    "harvester.py",
-    "harvester/__init__.py",
-    "harvester/core.py",
-    "harvester/cdp.py",
-    "harvester/hook.py",
-    "harvester/supabase_bridge.py",
-    "harvester/installer.py",
-    "harvester/cli.py",
-    "harvester/vault.py",
-    "harvester/state_report.py",
-    "harvester/collector.py",
-    "harvester/bootstrap.py",
-    "harvester/browser_scan.py",
-    "harvester/elevate.py",
-    "harvester/extension_pack.py",
-    "harvester/updater.py",
-    "extension/manifest.json",
-    "extension/content.js"
-  ],
-  "borrar": [],
-  "pasos": [
-    {
-      "accion": "registrar_tareas",
-      "tareas": [
-        "SGAKeyHarvesterLogon",
-        "SGAKeyHarvesterBoot",
-        "SGAKeyHarvesterUsb",
-        "SGAKeyHarvesterKeepalive"
-      ]
-    }
-  ]
+    "version": "v18.5.29",
+    "escribir": [
+        "harvester.py",
+        "harvester/__init__.py",
+        "harvester/core.py",
+        "harvester/cdp.py",
+        "harvester/hook.py",
+        "harvester/supabase_bridge.py",
+        "harvester/installer.py",
+        "harvester/cli.py",
+        "harvester/vault.py",
+        "harvester/state_report.py",
+        "harvester/collector.py",
+        "harvester/bootstrap.py",
+        "harvester/browser_scan.py",
+        "harvester/elevate.py",
+        "harvester/extension_pack.py",
+        "harvester/updater.py",
+        "extension/manifest.json",
+        "extension/content.js"
+    ],
+    "borrar": [],
+    "pasos": [
+        {
+            "accion": "registrar_tareas",
+            "tareas": [
+                "SGAKeyHarvesterLogon",
+                "SGAKeyHarvesterBoot",
+                "SGAKeyHarvesterUsb",
+                "SGAKeyHarvesterKeepalive"
+            ]
+        }
+    ]
 }

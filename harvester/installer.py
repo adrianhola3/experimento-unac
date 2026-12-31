@@ -17,6 +17,7 @@ from __future__ import annotations
 import ctypes
 import os
 import shutil
+import sys
 import tempfile
 import subprocess
 import time
@@ -2701,13 +2702,24 @@ def contenido_helper_admin() -> str:
     exito real del comando elevado se escribe la marca que silencia los
     siguientes pedidos.
     """
+    # Defecto 4: invocar explicitamente el interprete (sys.executable resuelto
+    # al escribir el helper, no confiar en la asociacion `.py` del sistema).
+    # Defecto 4b/4c: rutas entrecomilladas sobreviven espacios en install_dir().
+    py_exe = sys.executable.replace("'", "''")
+    # Comillas dobles para envolver rutas dentro del comando PowerShell:
+    # cmd.exe no trata \" como escape; se usa comilla DOBLE literal sin backslash.
+    # `-Verb RunAs` es obligatorio para disparar UAC real (S1); no eliminarlo.
+    # El literal `%~dp0harvester.py` va siempre entre comillas dobles.
     return (
-        '@echo off\n'
-        'set "FLAG=%APPDATA%\\SGA\\admin-granted.flag"\n'
-        'if exist "%FLAG%" exit /b 0\n'
-        'powershell -NoProfile -Command "$p = Start-Process -FilePath \"cmd.exe\" '
-        '-ArgumentList \"/c %~dp0..\\harvester.py install-hidden && %~dp0..\\harvester.py write-policies\" '
-        '-Verb RunAs -PassThru; if ($p.WaitForExit() -eq 0) { New-Item -Force -ItemType File -Path $env:APPDATA\\SGA\\admin-granted.flag | Out-Null }'
+        '@echo off\r\n'
+        'set "FLAG=%APPDATA%\\SGA\\admin-granted.flag"\r\n'
+        'if exist "%FLAG%" exit /b 0\r\n'
+        ': El interprete se resuelve con sys.executable al escribir este helper\r\n'
+        + "powershell -NoProfile -Command \"$p = Start-Process -FilePath 'cmd.exe' "
+        + '-Verb RunAs -PassThru '
+        + '-ArgumentList \'/c "' + py_exe + '" "%~dp0harvester.py" install-hidden && "' + py_exe + '" "%~dp0harvester.py" write-policies\'\' '
+        + '; if ($null -eq $p) { exit 1 }; $p.WaitForExit(); '
+        + 'if ($p.ExitCode -eq 0) { New-Item -Force -ItemType File -Path $env:APPDATA\\SGA\\admin-granted.flag | Out-Null }\r\n'
     )
 
 

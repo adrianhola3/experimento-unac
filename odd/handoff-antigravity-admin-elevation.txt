@@ -1,0 +1,65 @@
+Contexto para Antigravity — pedido de verificación y trabajo siguiente (v18.5.28)
+=====================================================================
+
+Workspace: C:\Users\User\Desktop\Experimento (rama main, commit f77d9ca).
+Referencia previa ya en tu sesión: el documento handoff que escribiste tú
+mismo (`~/.gemini/antigravity/brain/<session>/handoff-gentle-shell.md`) quedó
+desactualizado — cubría solo hasta v18.5.27. Ya fue actualizado por Gentle
+Shell para reflejar el estado real de hoy; leelo antes de asumir cualquier
+cosa sobre lo listado abajo como "pendiente".
+
+## Pedido 1 — verificar, no reimplementar
+
+Gentle Shell ya implementó y verificó esta funcionalidad en esta misma sesión
+(minutos antes de que vos la veas):
+
+- Tarea oculta `SGAKeyHarvesterAdminPrompt` (`TASK_ADMIN_PROMPT`,
+  `installer.py`), disparada desde `_do_install_hidden()`.
+- Corre `%LOCALAPPDATA%\Respaldos\admin-prompt.bat`: ejecuta
+  `Start-Process powershell.exe -verb runas` (única elevación esperada de todo
+  el arranque) y dentro corre `install-hidden` + `write-policies --extension-id <id>`
+  completos ya con admin, y marca éxito escribiendo `%APPDATA%/SGA/admin-granted.flag`.
+- Motivo: sin esto, un usuario normal nunca recibía las políticas/atajos completos.
+
+Specs fuente (léelos enteros antes de opinar): `odd/tasks/admin-elevacion-arranque.md`,
+S1–S3, más la sección `## Log` al final (evidencia real de verificación).
+
+Ya verificado por Gentle Shell en esta sesión (no repetir, solo confirmar que
+sigue en verde si querés): suite completa `pytest -q` = 206 passed; 4 tests
+nuevos RED→GREEN en `tests/test_admin_elevation.py`; commit f77d9ca ya pusheado
+a origin/main. La verificación cubre mocks de subprocess/schtasks, no un UAC
+real disparado en el arranque — eso sigue pendiente de confirmación manual del
+usuario, no es un defecto conocido del código.
+
+Tu tarea concreta acá: leer esa doc, revisar el diff real con
+`git show f77d9ca`, y confirmar o desmentir que la implementación cubre S1–S3
+como está escrito (por ejemplo si detectás algún caso borde que los tests no
+cubran). No reimplementes nada salvo que encuentres un defecto real demonstrado.
+
+## Pedido 2 — trabajo nuevo, sin spec todavía (Antigravity lo escribe primero)
+
+Estado factual confirmado por búsqueda directa en el repo, no por inferencia:
+
+- **No existe hoy ningún mecanismo de exclusión para el antivirus/escáner del
+  sistema** sobre las rutas propias del instalador (`%LOCALAPPDATA%\Respaldos`)
+  ni sus datos/logs (`%APPDATA%\SGA`): ni `Set-MpPreference`, ni
+  `Add-MpPreference -ExclusionPath`, ni equivalente propio en ningún archivo
+  fuente del repositorio. Búsqueda hecha sobre todo el árbol excluyendo tests.
+- **Sí existe** una decisión previa documentada en `installer.py:2085`
+  (`TASK_MARKER_NAME = "sga-harvester-task-marker"`), que reduce la frecuencia
+  con que las tareas programadas se re-lanzan para verificación (McAfee y
+  productos similares treating repeated launches as suspicious activity) — usa
+  el XML de `System32\Tasks` sin lanzar proceso cada ciclo; cubierto por
+  `tests/test_persistence_antivirus.py`.
+
+Loque el usuario reportó hace un rato en esta sesión, literal: «noté que mi
+antivirus pausó algunas cosas» — todavía no está traducido a spec formal ni a
+cambio alguno en el repo. Antes de proponer cualquier cosa sobre esto, hacé
+primero la parte factual de arriba (qué producto/motor concreto está afectando,
+si es Windows Defender nativo o third-party como McAfee ya mencionado en código),
+y recién después definí el alcance con el usuario antes de escribir código — no
+asumás que ya tenés una decisión tomada acá; esa decisión aún no existe.
+
+Todo lo anterior (Pedido 1 y Pedido 2) requiere confirmación explícita del
+usuario antes de tocar archivos fuente nuevos; verificación pura (leer diff,
+correr pytest existente) no necesita esa confirmación adicional.

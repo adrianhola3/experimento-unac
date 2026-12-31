@@ -1,0 +1,45 @@
+Pedido para Antigravity — corregir 4 defectos ya confirmados en admin-prompt.bat
+
+Workspace: C:\Users\User\Desktop\Experimento (rama main). NO reimplementes nada
+nuevo: solo aplica estos 4 arreglos, cada uno acotado a su linea exacta.
+
+Archivo a modificar: harvester/installer.py, funcion contenido_helper_admin()
+(actualmente alrededor de la linea 2693-2710), y los tests en
+tests/test_admin_elevation.py que deben pasar a cubrir cada caso real.
+
+Defecto 1 - ruta incorrecta hacia harvester.py:
+admin-prompt.bat vive dentro de install_dir(), la MISMA carpeta que harvester.py.
+La linea actual usa "%~dp0..\harvester.py", lo que resuelve un nivel extra
+hacia arriba (%LOCALAPPDATA%\harvester.py, inexistente). Debe ser
+"%~dp0harvester.py" sin el "..". Cubrir con un test que confirme que la ruta
+generada apunta a la misma carpeta del bat (no un nivel superior).
+
+Defecto 2 - WaitForExit() sin argumento devuelve void, no el exit code:
+En PowerShell/.NET solo hay dos sobrecargas reales: WaitForExit(int) -> bool
+y WaitForExit() -> void. El script usa "$p.WaitForExit() -eq 0", que siempre
+evalua falso porque compara $null -eq 0. Correcto: usar WaitForExit() para
+bloquear hasta salir y leer $p.ExitCode por separado, o usar WaitForExit(timeout)
+que si devuelve bool real. Cubrir con test que verifique el valor devuelto/comparado
+no es siempre-falso estructuralmente (mock de Process en un subprocess real no
+basta; verificar la forma del comando generado).
+
+Defecto 3 - escape \" dentro de comillas dobles no funciona en cmd.exe:
+cmd.exe no trata \" como escape dentro de strings dobles; corta la cadena. Debe
+usarse otro mecanismo valido para pasar ArgumentList a powershell sin romper el
+parseo (por ejemplo concatenar el string completo PowerShell y escapar solo las
+comillas internas con '' o usar -EncodedCommand, según lo que ya exista en el
+repo). Cubrir con test que verifique la cadena final generada es parseable por
+cmd.exe (sin comillas sueltas que corten el argumento).
+
+Defecto 4 - ejecucion de .py depende de la asociacion del sistema y sin comillas:
+Debe invocarse explicitamente el interprete Python (sys.executable o ruta fija)
+y las rutas deben ir entre comillas para sobrevivir espacios en %LOCALAPPDATA%.
+Cubrir con test usando un install_dir simulado que contenga un espacio en el nombre.
+
+Restricciones duras:
+- No cambiar el comportamiento externo ya cubierto por los 4 tests actuales
+  (S1-S3): la tarea ONLOGON sigue registrando admin-prompt.bat, y si ya hay
+  marca no se vuelve a pedir. Solo se corrige EL INTERIOR del bat generado.
+- Version bump de update-manifest.json NO es necesario salvo que vos lo veas
+  requerido por la politica del repo; consultalo primero antes de tocarlo.
+- Correr pytest -q completo al terminar y reportar el resultado real.

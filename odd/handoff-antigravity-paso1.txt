@@ -1,0 +1,14 @@
+Pedido para Antigravity — verificación de código, un solo tema
+
+Workspace: C:\Users\User\Desktop\Experimento (rama main).
+
+Leé estos dos archivos del repo antes de opinar:
+- odd/tasks/admin-elevacion-arranque.md (secciones Specs y Log)
+- el diff real de commit f77d9ca (`git show f77d9ca`)
+
+Contexto factual ya verificado por Gentle Shell en esta sesión, no need repetir:
+pytest -q completo dio 206 passed; hay 4 tests nuevos en tests/test_admin_elevation.py.
+
+Tu única tarea acá: revisar si la implementación cubre las specs S1–S3 tal como
+están escritas en esa doc, señalando cualquier caso borde que los tests no cubran.
+No reimplementes nada salvo que encuentres un defecto real.
