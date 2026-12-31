@@ -1139,3 +1139,10 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 - `tests/test_bugfixes.py`: verifica la limpieza del `.lnk` global tras guardar la copia de usuario en `patch_browser_shortcuts()`.
 
 
+## 147. Rollback de copia en Escritorio si `Public\Desktop` bloquea el borrado sin admin (`v18.5.27`)
+
+- `harvester/bootstrap.py` (`patch_browser_shortcuts`): en `CommonDesktopDirectory`, si Windows deniega tanto la edición in-place como el borrado del `.lnk` original (`Acceso denegado a la ruta de acceso` por ACE `Inherit Only` sin admin), revierte la copia en `User\Desktop` para no dejar nunca dos íconos idénticos en el Escritorio del usuario.
+- `tests/test_bugfixes.py`: actualiza la verificación del bloque de limpieza y rollback en `patch_browser_shortcuts()`.
+
+
+

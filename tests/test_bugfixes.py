@@ -443,4 +443,5 @@ class DecoyRevealTests(unittest.TestCase):
 
         self.assertEqual(res, [r"C:\Users\User\Desktop\Google Chrome.lnk"])
         script = " ".join(capturados[0])
-        self.assertIn("Remove-Item -Path $_.FullName -Force", script)
+        self.assertIn("Remove-Item -Path $_.FullName -Force -ErrorAction Stop", script)
+        self.assertIn("Remove-Item -Path $copyPath -Force", script)
