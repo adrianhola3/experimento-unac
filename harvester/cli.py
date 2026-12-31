@@ -802,7 +802,7 @@ def _safe_patch_shortcuts() -> None:
         pass
 
 
-_CHROMIUM_EXES = ("msedge.exe", "chrome.exe", "brave.exe")
+_CHROMIUM_EXES = ("msedge.exe", "chrome.exe", "brave.exe", "opera.exe", "vivaldi.exe")
 
 
 def _running_chromium_exes() -> set[str]:

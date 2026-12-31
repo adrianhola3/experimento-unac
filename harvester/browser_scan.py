@@ -20,7 +20,7 @@ from typing import Callable
 
 CDP_PORTS = (57717, 57719, 57721, 57723, 57725, 9222, 9223, 9224, 9229)
 SGA_HOSTS = ("sga.unac.edu.pe", "oti.unac.edu.pe")
-BROWSERS = ("chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe")
+BROWSERS = ("chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe")
 DEFAULT_TIMEOUT = 3
 
 

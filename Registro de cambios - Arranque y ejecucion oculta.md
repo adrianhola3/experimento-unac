@@ -1112,3 +1112,8 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/elevate.py` (`elevuar`), `harvester/cli.py` (`_aplicar_politicas_y_accesos_si_posible`): agrega `permitir_uac=False` en llamadas automáticas desde `install-hidden`/`keepalive` para que, si `admin-cred.json` tiene credenciales inválidas o sin privilegios, aborte en silencio sin mostrar jamás el cuadro UAC (`Start-Process -Verb RunAs`).
 - `tests/test_bugfixes.py`: verifica que `elevuar(..., permitir_uac=False)` nunca invoca PowerShell/RunAs cuando `schtasks` falla.
+
+
+## 143. Sincroniza `opera.exe` y `vivaldi.exe` en `_CHROMIUM_EXES` y `BROWSERS` (`v18.5.23`)
+
+- `harvester/cli.py` (`_CHROMIUM_EXES`), `harvester/browser_scan.py` (`BROWSERS`): agrega `opera.exe` y `vivaldi.exe` para alinear la detección de procesos y reporte de estado con `bootstrap._shortcut_assignments()`.
