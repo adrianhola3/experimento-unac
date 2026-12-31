@@ -1083,3 +1083,9 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 - `harvester/cli.py` (`_find_edge_exe`, `_prewarm_edge_cdp`, `_do_watch_cdp`, `_heartbeat_loop`): cuando Edge está cerrado, lo pre-arranca de forma invisible (`--no-startup-window --remote-debugging-port=... --user-data-dir=cdp-edge`) para que cualquier apertura posterior (Escritorio, Barra de tareas o Búsqueda del Menú Inicio) herede el puerto CDP sin cerrar ni reiniciar ventanas.
 - `harvester/bootstrap.py` (`_disable_background_boost`): excluye del cierre de Startup Boost los `--no-startup-window` que ya tienen `--remote-debugging-port=`.
 - `tests/test_bugfixes.py`: verifica que `_prewarm_edge_cdp()` no actúa si Edge ya está abierto y sí pre-arranca con `--no-startup-window` + `--remote-debugging-port` cuando está cerrado.
+
+
+## 138. Elimina pre-arranque `--no-startup-window` que bloqueaba el inicio de Edge (`v18.5.18`)
+
+- `harvester/cli.py` (`_do_watch_cdp`, `_heartbeat_loop`): elimina `_prewarm_edge_cdp()`, ya que mantener `cdp-edge` abierto en segundo plano bloquea el `SingletonLock` cuando el usuario abre Edge desde la Búsqueda del Menú Inicio (que usa la ruta por defecto `User Data`), impidiendo que se abra la ventana.
+- `tests/test_bugfixes.py`: verifica que `_do_watch_cdp` no invoca `_prewarm_edge_cdp`.

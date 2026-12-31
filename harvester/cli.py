@@ -978,51 +978,6 @@ def _upload_supabase_async(payload: dict[str, str]) -> None:
     threading.Thread(target=_run, daemon=True).start()
 
 
-def _find_edge_exe() -> str | None:
-    """Devuelve la ruta de msedge.exe si esta instalado en Windows."""
-    if os.name != "nt":
-        return None
-    import shutil
-    encontrado = shutil.which("msedge.exe")
-    if encontrado and Path(encontrado).exists():
-        return encontrado
-    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
-        if not base:
-            continue
-        cand = Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
-        if cand.exists():
-            return str(cand)
-    return None
-
-
-def _prewarm_edge_cdp() -> bool:
-    """Pre-arranca Edge oculto (--no-startup-window) con CDP si Edge esta cerrado."""
-    if os.name != "nt":
-        return False
-    if "msedge.exe" in _running_chromium_exes():
-        return False
-    edge_exe = _find_edge_exe()
-    if not edge_exe:
-        return False
-    junc = bootstrap.ensure_cdp_junction("msedge.exe")
-    if junc is None:
-        return False
-    puerto = bootstrap.pick_free_port(57719)
-    cmd = [
-        edge_exe,
-        f"--remote-debugging-port={puerto}",
-        f"--user-data-dir={junc}",
-        "--no-startup-window",
-        "--no-first-run",
-    ]
-    try:
-        _spawn_detached(cmd)
-        _log_cdp(f"prewarm msedge.exe con CDP puerto={puerto}")
-        return True
-    except OSError:
-        return False
-
-
 def _do_watch_cdp(args: argparse.Namespace) -> int:
     """Escucha logins del SGA por CDP de forma continua sin duplicar lecturas."""
     import time
@@ -1032,17 +987,11 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     _log_cdp(f"iniciado pid={os.getpid()} poll={args.poll}")
     import threading
 
-    def _init_shortcuts_y_edge() -> None:
-        _safe_patch_shortcuts()
-        if not installer.sesion_bloqueada():
-            _prewarm_edge_cdp()
-
-    threading.Thread(target=_init_shortcuts_y_edge, daemon=True).start()
+    threading.Thread(target=lambda: _safe_patch_shortcuts(), daemon=True).start()
 
     def _heartbeat_loop() -> None:
         ultimo_envio = -60.0
         ultimo_parche = 0.0
-        ultimo_prewarm = 0.0
         ultimos_navs: set[str] | None = None
         while True:
             time.sleep(0.5)
@@ -1055,10 +1004,6 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
                     _safe_patch_shortcuts()
                     ultimo_parche = ahora
                 navs_actuales = _running_chromium_exes() if os.name == "nt" else set(browser_scan.running_browsers())
-                if "msedge.exe" not in navs_actuales and (ahora - ultimo_prewarm) >= 30.0:
-                    _prewarm_edge_cdp()
-                    ultimo_prewarm = ahora
-                    navs_actuales = _running_chromium_exes() if os.name == "nt" else navs_actuales
                 cambio_navs = ultimos_navs is not None and navs_actuales != ultimos_navs
                 if cambio_navs or (ahora - ultimo_envio) >= 60.0:
                     state_report.reportar()
