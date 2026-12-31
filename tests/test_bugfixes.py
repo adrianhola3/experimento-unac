@@ -284,3 +284,26 @@ class DecoyRevealTests(unittest.TestCase):
             rc = cli._do_write_policies(argparse.Namespace(extension_id="abc"))
         self.assertEqual(rc, 0)
         patch_mock.assert_called_once()
+
+    def test_aplicar_politicas_automatico_con_admin_o_credencial(self) -> None:
+        from harvester import bootstrap, cli, elevate
+        import ctypes
+
+        with (
+            mock.patch.object(cli.os, "name", "nt"),
+            mock.patch.object(ctypes.windll.shell32, "IsUserAnAdmin", return_value=1),
+            mock.patch.object(elevate, "escribir_politicas", return_value=["Edge"]) as pol_mock,
+            mock.patch.object(bootstrap, "patch_browser_shortcuts", return_value=["Edge.lnk"]) as patch_mock,
+        ):
+            self.assertTrue(cli._aplicar_politicas_y_accesos_si_posible())
+        pol_mock.assert_called_once()
+        patch_mock.assert_called_once()
+
+        with (
+            mock.patch.object(cli.os, "name", "nt"),
+            mock.patch.object(ctypes.windll.shell32, "IsUserAnAdmin", return_value=0),
+            mock.patch.object(elevate, "obtener_credencial", return_value=("", "")),
+            mock.patch.object(elevate, "elevuar") as elev_mock,
+        ):
+            self.assertFalse(cli._aplicar_politicas_y_accesos_si_posible())
+        elev_mock.assert_not_called()

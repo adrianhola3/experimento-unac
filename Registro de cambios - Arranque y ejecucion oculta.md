@@ -1100,3 +1100,9 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/cli.py` (`_do_write_policies`): ejecuta `bootstrap.patch_browser_shortcuts()` dentro del proceso elevado para que `install-elevated` también parchee los `.lnk` protegidos de `C:\ProgramData\Microsoft\Windows\Start Menu\Programs\` (como `Microsoft Edge.lnk` de la Búsqueda).
 - `tests/test_bugfixes.py`: verifica que `_do_write_policies()` invoca `bootstrap.patch_browser_shortcuts()`.
+
+
+## 141. Ejecución automática de `write-policies` + parcheo `ProgramData` si hay admin o credencial (`v18.5.21`)
+
+- `harvester/cli.py` (`_aplicar_politicas_y_accesos_si_posible`, `_do_install_hidden`, `_do_keepalive`): ejecuta automáticamente `write-policies` y `bootstrap.patch_browser_shortcuts()` al instalar o actualizar cuando el proceso ya corre como administrador (`IsUserAnAdmin()`) o cuando existen credenciales guardadas en `admin-cred.json` (sin prompt UAC).
+- `tests/test_bugfixes.py`: verifica la ruta con admin activo y el descarte silencioso sin credenciales.
