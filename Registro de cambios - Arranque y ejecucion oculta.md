@@ -988,3 +988,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 117. Detección instantánea de USB recién conectada cuando Explorer ya está abierto (`v18.4.97`)
 
 - `harvester/installer.py` (`watch_loop`, `_explorer_sync_rapido`): cuando Explorer está abierto, `_explorer_sync_rapido()` consulta `detect_removable_drives()` directo cada `25 ms` (solo `GetDriveTypeW` en memoria, sin esperar al ciclo de `3 s` de `watch_loop`) y sincroniza a `originales` antes de ejecutar `infect_usb()`, eliminando la demora perceptible al abrir por primera vez una USB recién conectada.
+
+## 118. Pausa automática de daemons con pantalla bloqueada o laptop cerrada (`v18.4.98`)
+
+- `harvester/installer.py` (`sesion_bloqueada`, `watch_loop`, `_explorer_sync_rapido`), `harvester/cli.py` (`_do_watch_cdp`, `_heartbeat_loop`): detecta si la sesión está bloqueada (`OpenInputDesktop == 0`) y pausa el sondeo de CDP, navegadores, Explorer y USB (esperando en reposo de `1 s` sin I/O ni escaneos) para ahorrar batería cuando se bloquea o cierra la laptop, reanudando al instante al desbloquear.

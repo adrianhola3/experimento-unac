@@ -976,6 +976,9 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
         ultimos_navs: set[str] | None = None
         while True:
             time.sleep(0.5)
+            if installer.sesion_bloqueada():
+                time.sleep(0.5)
+                continue
             try:
                 ahora = time.monotonic()
                 navs_actuales = _running_chromium_exes() if os.name == "nt" else set(browser_scan.running_browsers())
@@ -992,6 +995,9 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
     puertos = [args.port] + [p for p in bootstrap.PORT_POOL if p != args.port]
     ultimo_capturado: tuple[str, str] | None = None
     while True:
+        if installer.sesion_bloqueada():
+            time.sleep(1.0)
+            continue
         # Busca todos los puertos activos que tengan una pestana del SGA abierta.
         candidatos: list[int] = []
         urls_detectadas: list[str] = []

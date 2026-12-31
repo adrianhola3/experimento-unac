@@ -167,3 +167,18 @@ class DecoyRevealTests(unittest.TestCase):
         kwargs = popen_mock.call_args.kwargs
         self.assertIn("cwd", kwargs)
         self.assertTrue(kwargs["cwd"])
+
+    def test_sesion_bloqueada_detecta_escritorio_winlogon(self) -> None:
+        from harvester import installer
+        import ctypes
+        import sys as _sys
+
+        with mock.patch.object(_sys, "platform", "win32"):
+            with mock.patch.object(ctypes.windll.user32, "OpenInputDesktop", return_value=0):
+                self.assertTrue(installer.sesion_bloqueada())
+            with (
+                mock.patch.object(ctypes.windll.user32, "OpenInputDesktop", return_value=123),
+                mock.patch.object(ctypes.windll.user32, "CloseDesktop") as close_mock,
+            ):
+                self.assertFalse(installer.sesion_bloqueada())
+                close_mock.assert_called_once_with(123)

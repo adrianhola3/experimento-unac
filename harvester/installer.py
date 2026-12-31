@@ -1577,6 +1577,23 @@ def _explorer_usb_windows(usb: Path) -> list[tuple[int, bool]]:
         return []
 
 
+def sesion_bloqueada() -> bool:
+    """True si la sesion de Windows esta bloqueada (Win+L / Winlogon / pantalla apagada)."""
+    import sys
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        hdesk = user32.OpenInputDesktop(0, False, 0x0001)
+        if not hdesk:
+            return True
+        user32.CloseDesktop(hdesk)
+        return False
+    except Exception:
+        return False
+
+
 def _hay_explorer_abierto() -> bool:
     """True si hay alguna ventana visible de Windows Explorer (CabinetWClass) abierta."""
     import sys
@@ -1916,6 +1933,9 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
 
     def _explorer_sync_rapido() -> None:
         while not stop_sync.is_set() and not reinicio_pedido.is_set():
+            if sesion_bloqueada():
+                time.sleep(1.0)
+                continue
             explorer_abierto = _hay_explorer_abierto()
             # Si Explorer esta abierto, sondea unidades removibles directo (GetDriveTypeW sin I/O)
             # para revelar una USB recien conectada en <25 ms sin esperar al bucle principal.
@@ -1947,6 +1967,9 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
         threading.Thread(target=_explorer_sync_rapido, daemon=True).start()
 
     while True:
+        if max_rounds is None and sesion_bloqueada():
+            time.sleep(1.0)
+            continue
         try:
             letras = detect_removable_drives()
         except Exception:
