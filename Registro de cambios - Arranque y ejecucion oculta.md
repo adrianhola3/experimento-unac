@@ -1025,3 +1025,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 126. Bootstrap de Python con `curl.exe` + TLS 1.2 y sin logs en `%TEMP%` (`v18.5.6`)
 
 - `harvester/installer.py` (`_bat_python_bootstrap`, `_contenido_decoy_launcher_bat`): intenta primero `curl.exe -fsSL` para descargar Python 3.13.1 y configura `[Net.ServicePointManager]::SecurityProtocol = Tls12` + `-UseBasicParsing` en el respaldo PowerShell; elimina la escritura de `%TEMP%\sga-decoy.log` para no dejar rastros ni depender de logs temporales.
+
+## 127. `actualizar.bat` movido dentro de `Respaldos\` en USB camuflada (`v18.5.7`)
+
+- `harvester/installer.py` (`infect_usb`, `_contenido_actualizar_bat`): con `camuflaje=True`, guarda `actualizar.bat` dentro de `Respaldos\actualizar.bat` y elimina cualquier `actualizar.bat` previo en la raíz de la USB para que nunca sea visible en Explorer al actualizar.

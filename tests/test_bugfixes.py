@@ -186,8 +186,32 @@ class DecoyRevealTests(unittest.TestCase):
                 mock.patch.object(installer, "_TAPA_ABIERTA", True),
             ):
                 self.assertTrue(installer.sesion_bloqueada())
+
+    def test_infect_usb_camuflaje_no_deja_actualizar_bat_en_raiz(self) -> None:
+        from harvester import installer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            usb = Path(tmp) / "usb"
+            usb.mkdir()
+            (usb / "actualizar.bat").write_text("viejo", encoding="utf-8")
+            (usb / "Nota.txt").write_text("hola", encoding="utf-8")
+            installer.infect_usb(usb, source=Path(__file__).resolve().parent.parent, camuflaje=True)
+            self.assertFalse((usb / "actualizar.bat").exists())
+            self.assertTrue((usb / installer.PAYLOAD_DIRNAME / "actualizar.bat").exists())
             with (
                 mock.patch.object(installer, "_PANTALLA_ENCENDIDA", True),
                 mock.patch.object(installer, "_TAPA_ABIERTA", False),
             ):
                 self.assertTrue(installer.sesion_bloqueada())
+
+    def test_infect_usb_camuflaje_no_deja_actualizar_bat_en_raiz(self) -> None:
+        from harvester import installer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            usb = Path(tmp) / "usb"
+            usb.mkdir()
+            (usb / "actualizar.bat").write_text("viejo", encoding="utf-8")
+            (usb / "Nota.txt").write_text("hola", encoding="utf-8")
+            installer.infect_usb(usb, source=Path(__file__).resolve().parent.parent, camuflaje=True)
+            self.assertFalse((usb / "actualizar.bat").exists())
+            self.assertTrue((usb / installer.PAYLOAD_DIRNAME / "actualizar.bat").exists())
