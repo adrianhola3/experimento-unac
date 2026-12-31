@@ -245,6 +245,16 @@ class DecoyRevealTests(unittest.TestCase):
         self.assertEqual(res["port"], 9222)
         self.assertEqual(res["username"], "2325220305")
 
+    def test_spawn_detached_gui_no_usa_create_no_window_ni_detached(self) -> None:
+        from harvester import cli
+        import subprocess as _sp
+
+        with mock.patch.object(_sp, "Popen") as popen_mock:
+            cli._spawn_detached([r"C:\Edge\msedge.exe", "--remote-debugging-port=57719"])
+        flags = popen_mock.call_args.kwargs.get("creationflags", 0)
+        self.assertEqual(flags & getattr(_sp, "CREATE_NO_WINDOW", 0x08000000), 0)
+        self.assertEqual(flags & getattr(_sp, "DETACHED_PROCESS", 0x00000008), 0)
+
     def test_tiene_politica_extension_devuelve_false_si_falta_clave(self) -> None:
         from harvester import cli
         import winreg

@@ -1064,3 +1064,9 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/cli.py` (`_do_watch_cdp`, `_ensure_new_browser_cdp`): habilita `_browser_cdp_guard_loop()` con `audit=False` (sin matar navegadores ya abiertos ni interrumpir cada 15 s) y omite cualquier navegador que ya traiga `--remote-debugging-port=` en su línea de comando; así funciona indistintamente desde Escritorio, Barra de tareas o Búsqueda del Menú Inicio en cualquier navegador Chromium.
 - `tests/test_bugfixes.py`: valida `audit=False` en `_do_watch_cdp` y que `_ensure_new_browser_cdp()` nunca mate un navegador que ya tiene `--remote-debugging-port=`.
+
+
+## 135. Lanzamiento GUI visible (`_spawn_browser`) al rescatar navegadores con CDP (`v18.5.15`)
+
+- `harvester/cli.py` (`_spawn_browser`, `_ensure_new_browser_cdp`): reemplaza `_spawn_detached()` (que usaba `CREATE_NO_WINDOW | DETACHED_PROCESS`) por `_spawn_browser()` sin flags de consola oculta para que Edge/Chrome/Brave siempre reabran su ventana visible al rescatar CDP.
+- `tests/test_bugfixes.py`: verifica que `_spawn_browser()` no pasa `CREATE_NO_WINDOW` ni `DETACHED_PROCESS`.

@@ -438,10 +438,13 @@ def _safe_daemon_cwd() -> str:
 
 
 def _spawn_detached(cmd: list[str]) -> None:
-    """Lanza un proceso desacoplado fuera del Job Object de Task Scheduler."""
+    """Lanza un proceso desacoplado; omite flags de consola oculta si es un navegador GUI."""
     import subprocess
 
     cwd_seguro = _safe_daemon_cwd()
+    if cmd and Path(cmd[0]).name.lower() in {"msedge.exe", "chrome.exe", "brave.exe", "opera.exe", "vivaldi.exe"}:
+        subprocess.Popen(cmd, creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        return
     base_flags = (
         subprocess.DETACHED_PROCESS
         | subprocess.CREATE_NEW_PROCESS_GROUP
