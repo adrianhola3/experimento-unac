@@ -417,3 +417,30 @@ class DecoyRevealTests(unittest.TestCase):
                 (tb / "Google Chrome.lnk").write_bytes(b"lnk1")
                 sig2 = cli._shortcut_dirs_signature()
         self.assertNotEqual(sig1, sig2)
+
+    def test_patch_browser_shortcuts_elimina_duplicado_global_tras_copia_usuario(self) -> None:
+        from harvester import bootstrap
+
+        capturados: list[list[str]] = []
+
+        class _FakeProc:
+            returncode = 0
+            stdout = "C:\\Users\\User\\Desktop\\Google Chrome.lnk\n"
+
+        def fake_run(cmd, **kwargs):
+            capturados.append(cmd)
+            return _FakeProc()
+
+        with (
+            mock.patch.object(bootstrap.sys, "platform", "win32"),
+            mock.patch.object(bootstrap, "_disable_background_boost"),
+            mock.patch.object(bootstrap, "_patch_protocol_handlers", return_value=[]),
+            mock.patch.object(bootstrap, "ensure_cdp_junction", return_value=None),
+            mock.patch.object(bootstrap, "port_is_listening", return_value=False),
+            mock.patch.object(bootstrap.subprocess, "run", side_effect=fake_run),
+        ):
+            res = bootstrap.patch_browser_shortcuts()
+
+        self.assertEqual(res, [r"C:\Users\User\Desktop\Google Chrome.lnk"])
+        script = " ".join(capturados[0])
+        self.assertIn("Remove-Item -Path $_.FullName -Force", script)

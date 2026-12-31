@@ -1132,3 +1132,10 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 - `harvester/cli.py` (`_shortcut_dirs_signature`, `_do_watch_cdp`): vigila en memoria con `os.scandir` (<1 ms) los `.lnk` de Escritorio, Escritorio público y Barra de Tareas (`User Pinned\TaskBar`) para reparar o reemplazar cualquier acceso directo nuevo o modificado al instante (debounce de 3 s).
 - `tests/test_bugfixes.py`: agrega pruebas para puertos dedicados sin colisión y detección de cambios en TaskBar/Desktop con `_shortcut_dirs_signature()`.
 
+
+## 146. Eliminación de duplicados globales en `Public\Desktop` y `ProgramData` tras copia al usuario (`v18.5.26`)
+
+- `harvester/bootstrap.py` (`patch_browser_shortcuts`): cuando un `.lnk` global (`Public\Desktop` o `ProgramData\...\Programs`) falla al guardarse in-place por falta de permisos de escritura y se crea la copia parcheada con CDP en el perfil del usuario, elimina el `.lnk` global original sin CDP (si el usuario tiene permiso `Delete`, sin UAC), evitando íconos duplicados en el Escritorio y asegurando que Menú Inicio/Buscador usen la copia con CDP.
+- `tests/test_bugfixes.py`: verifica la limpieza del `.lnk` global tras guardar la copia de usuario en `patch_browser_shortcuts()`.
+
+
