@@ -1,6 +1,6 @@
 # Limitaciones de deteccion de inicios de sesion (experimento-unac)
 
-Estado: CERRADA — feature branch `feat/capturas-pendientes-cdp-extension` desde main (HEAD 3b39223). T1-T7 done; pendiente solo la decision del usuario sobre push/deploy a main.
+Estado: CERRADA — merge directo a main (`b9dee44`) + push ya ejecutado, mas el crx reempaquetado como commit aparte (`c5cfb1c`). T1-T7 done; sin pendientes.
 
 ## Specs
 
