@@ -1048,3 +1048,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/bootstrap.py` (`_patch_protocol_handlers`, `patch_browser_shortcuts`): parchea también `HKCU\Software\Classes\{MSEdgeHTM,ChromeHTML,BraveHTML}\shell\open\command` para que los enlaces abiertos desde otras apps lleven `--remote-debugging-port`.
 - `harvester/cli.py` (`_tiene_politica_extension`, `_ensure_new_browser_cdp`, `_do_watch_cdp`): reactiva `_browser_cdp_guard_loop()` con `relaunched_once` (rescate de 1 sola vez si un navegador arranca sin CDP, p. ej. Edge desde `ProgramData`), omitiéndolo cuando el navegador ya tiene `ExtensionInstallForcelist` en `HKLM` y pausándolo cuando la pantalla está apagada.
+
+## 132. No omitir rescate CDP por política HKLM y corregir cooldown al arranque (`v18.5.12`)
+
+- `harvester/cli.py` (`_browser_cdp_guard_loop`, `_ensure_new_browser_cdp`): deja de omitir navegadores con `ExtensionInstallForcelist` en `HKLM` (ya que Edge no corporativo ignora `.crx` locales en `127.0.0.1`), y corrige `last_relaunch` para no bloquear el rescate durante los primeros `15 s` tras el arranque de Windows.

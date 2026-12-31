@@ -886,7 +886,7 @@ def _ensure_new_browser_cdp(
     for exe in sorted(nuevos):
         if exe in omitir:
             continue
-        if now - last_relaunch.get(exe, 0.0) < cooldown:
+        if exe in last_relaunch and (now - last_relaunch[exe]) < cooldown:
             continue
         exe_path, cmdline = _inspect_browser_launch(exe)
         if not exe_path or not cmdline:
@@ -1015,14 +1015,9 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
                 hacer_audit = (ahora - last_audit) >= 15.0
                 if hacer_audit:
                     last_audit = ahora
-                omitir_ext = (
-                    {exe for exe in _POLICY_SUBKEYS if _tiene_politica_extension(exe)}
-                    if bootstrap.port_is_listening(collector.PUERTO) else set()
-                )
                 prev_browsers = _ensure_new_browser_cdp(
                     prev_browsers, last_relaunch, ahora, audit=hacer_audit,
                     relaunched_once=relaunched_once,
-                    skip_exes=omitir_ext,
                 )
             except Exception:
                 pass
