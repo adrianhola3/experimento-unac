@@ -1151,3 +1151,9 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 - `harvester/installer.py` (`contenido_helper_admin`, imports `sys`): resuelve el intérprete Python en tiempo de escritura con `sys.executable` (Defecto 4), comillas dobles sin backslash para cmd.exe válido como escape literal (Defecto 3), `-ArgumentList` correctamente balanceado y comilla interna sobre `%~dp0harvester.py` que sobrevive espacios en install_dir() (Defectos 4b/4c); termina líneas con CRLF real.
 - `tests/test_admin_elevation.py`: nuevas pruebas cubren ruta entrecomillada al ejecutar helper bajo directorio temporal real con espacios; eliminan dependencias mockeando env vars inexistentes.
 
+
+## 150. Fallback HKCU Run para el pedido de administrador al iniciar sesión (`v18.5.30`)
+
+- `harvester/installer.py` (`registrar_admin_en_run`, `pedir_admin_al_arrancar`): cuando la tarea programada ONLOGON no puede crearse porque `schtasks.exe` devuelve «Acceso denegado» sin administrador, escribe la clave `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\SGAKeyHarvesterAdminPrompt` apuntando al mismo helper elevado `admin-prompt.bat`; Windows inicia el pedido UAC en cada logon y el helper conserva `admin-granted.flag` para detenerlo tras concederse.
+- `tests/test_admin_elevation.py`: cubre el fallback HKCU Run cuando `schtasks` no tiene permisos y el fallo reportado cuando también se bloquea la escritura de Run.
+

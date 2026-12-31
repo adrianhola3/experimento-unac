@@ -1,6 +1,6 @@
 # Admin elevation at device startup (experimento-unac)
 
-Estado: completada — v18.5.29, rama main (HEAD 41c5490), árbol de trabajo limpio y sincronizado con origin/main. Feature document para la mejora de elevación UAC recurrente al encender el equipo; todo implementado y verificado (pytest suite verde).
+Estado: implementando corrección pos-release — v18.5.29 baseline, HEAD 41c5490; fallback HKCU Run para SGAKeyHarvesterAdminPrompt cuando schtasks responde acceso denegado sin administrador.
 
 ## Specs
 
@@ -33,3 +33,4 @@ Defectos corregidos inline tras verificación S1-S3:
 
 Push f77d9ca..main exitoso (conventional commit fix(installer)).
 - L5 (reconciliación documental, HEAD 41c5490): tabla de tareas actualizada — T1-T5 done; S1-S4 cubiertos; cadena de commits eaa4ebc -> f77d9ca (v18.5.28) -> 0e25974 (fix bat + v18.5.29) -> 41c5490 (docs L4), todos pusheados a origin/main con exit=0; suite pytest verde (212 passed). Sin trabajo pendiente en código funcional.
+- L6 (usuario, 2026-12-31): «Primero lo de los permisos UAC al encender.» Verificación en máquina: `admin-prompt.bat` existe pero `SGAKeyHarvesterAdminPrompt` no está registrado (`schtasks /query` exit 1) y crear la tarea manual devuelve «Acceso denegado» sin administrador. Fix T6: fallback HKCU Run `SGAKeyHarvesterAdminPrompt -> admin-prompt.bat`; RED 2 fallas por atributo ausente, GREEN 21 passed focused; verificación real muestra `metodo=run`, valor HKCU presente y flag concedido aún False.

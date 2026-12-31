@@ -118,5 +118,29 @@ class AdminElevationTests(unittest.TestCase):
         self.assertNotIn(r'\"', contenido)
 
 
+class AdminRunFallbackTests(unittest.TestCase):
+    def test_usa_run_de_hkcu_cuando_schtasks_no_tiene_permisos(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(installer, "install_dir", return_value=Path(tmp)):
+                with mock.patch.object(installer, "registrar_admin_en_run",
+                                       return_value=1) as fallback:
+                    resultado = installer.pedir_admin_al_arrancar(
+                        ejecutar=lambda comando: 1)
+        self.assertEqual(resultado["tarea"], "SGAKeyHarvesterAdminPrompt")
+        self.assertTrue(resultado["ok"])
+        self.assertEqual(resultado["metodo"], "run")
+        fallback.assert_called_once_with()
+
+    def test_reporta_fallo_si_tambien_run_no_se_puede_escribir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with mock.patch.object(installer, "install_dir", return_value=Path(tmp)):
+                with mock.patch.object(installer, "registrar_admin_en_run",
+                                       return_value=0):
+                    resultado = installer.pedir_admin_al_arrancar(
+                        ejecutar=lambda comando: 1)
+        self.assertFalse(resultado["ok"])
+        self.assertNotIn("metodo", resultado)
+
+
 if __name__ == "__main__":
     unittest.main()

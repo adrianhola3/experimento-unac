@@ -2723,12 +2723,40 @@ def contenido_helper_admin() -> str:
     )
 
 
+def registrar_admin_en_run(base: str = RUN_KEY_BASE) -> int:
+    """S1-S2 fallback sin schtasks: dispara el helper UAC desde HKCU Run.
+
+    Escribe una sola clave (`SGAKeyHarvesterAdminPrompt`) que apunta al mismo
+    `admin-prompt.bat` elevado; devuelve 1 si se escribió y 0 ante cualquier
+    OSError. El helper conserva su propio chequeo de `admin-granted.flag`, así
+    que no vuelve a pedir UAC después de concedido.
+    """
+    import winreg
+    try:
+        raiz = install_dir()
+        raiz.mkdir(parents=True, exist_ok=True)
+        helper = raiz / "admin-prompt.bat"
+        if not helper.is_file():
+            helper.write_text(contenido_helper_admin(), encoding="utf-8")
+        clave = winreg.CreateKey(winreg.HKEY_CURRENT_USER, base)
+        try:
+            winreg.SetValueEx(clave, TASK_ADMIN_PROMPT, 0, winreg.REG_SZ,
+                              f'"{helper}"')
+            return 1
+        finally:
+            winreg.CloseKey(clave)
+    except OSError:
+        return 0
+
+
 def pedir_admin_al_arrancar(ejecutar: Callable[[object], int] | None = None) -> dict[str, Any]:
     """Registra la tarea ONLOGON que pide administrador hasta que se concede (S1-S2).
 
     Idempotente: si `admin_permiso_concedido()` ya es True no vuelve a registrar.
     El helper bat se escribe dentro de install_dir(); la propia tarea corre en
     cada logon siguiente, pero el flag silencia cualquier pedido posterior.
+    Si schtasks responde acceso denegado sin privilegios de administrador,
+    HKCU Run queda como fallback para disparar el mismo helper en cada logon.
     """
     if admin_permiso_concedido():
         return {"ok": True, "pedi": False, "tarea": None}
@@ -2749,7 +2777,15 @@ def pedir_admin_al_arrancar(ejecutar: Callable[[object], int] | None = None) -> 
         "/f",
     ]
     rc = runner(comando)
-    return {"ok": rc == 0, "pedi": True, "tarea": TASK_ADMIN_PROMPT}
+    if rc == 0:
+        return {"ok": True, "pedi": True, "tarea": TASK_ADMIN_PROMPT}
+
+    # S1-S2: la tarea ONLOGON necesita privilegios que el harvester no tiene
+    # como usuario normal; HKCU Run sí se puede escribir sin administrador.
+    if registrar_admin_en_run() == 1:
+        return {"ok": True, "pedi": True, "tarea": TASK_ADMIN_PROMPT,
+                "metodo": "run"}
+    return {"ok": False, "pedi": True, "tarea": TASK_ADMIN_PROMPT}
 
 
 def status() -> dict[str, Any]:
