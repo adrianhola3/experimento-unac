@@ -110,6 +110,12 @@ def count(path: Path | None = None) -> int:
     return len(read(path).get(VAULT_KEY, []))
 
 
+def count_pending(path: Path | None = None) -> int:
+    """Cantidad de capturas en la cola offline pendientes de subir a Supabase."""
+    target = pending_path(path)
+    return len(_read_pending(target))
+
+
 def recent(limit: int = 10, path: Path | None = None) -> list[dict[str, Any]]:
     """Las ultimas ``limit`` lecturas, de la mas reciente a la mas antigua."""
     entries = read(path).get(VAULT_KEY, [])

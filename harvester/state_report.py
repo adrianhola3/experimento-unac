@@ -136,6 +136,7 @@ def estado_actual() -> dict[str, Any]:
         "lanzador": installer.launcher_startup().exists(),
         "usbs_infectadas": usbs,
         "capturas": int(vault.count()),
+        "capturas_pendientes": int(vault.count_pending()),
         "navegadores": browser_scan.running_browsers(),
         "puertos_cdp": browser_scan.scan_cdp_ports(),
         "instalado_en": str(installer.install_dir()),

@@ -87,6 +87,21 @@ class FormaDePayloadTests(unittest.TestCase):
             self.assertEqual(enviados, ["ana", "luis"])
             self.assertFalse(cola.exists())
 
+    def test_cuantas_capturas_quedan_pendientes_en_la_cola_offline(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from harvester import vault
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cola = Path(tmp) / "pending.json"
+            self.assertEqual(vault.count_pending(path=cola), 0)
+            vault.enqueue_pending({"username": "ana"}, path=cola)
+            vault.enqueue_pending({"username": "luis"}, path=cola)
+            self.assertEqual(vault.count_pending(path=cola), 2)
+            vault.flush_pending(sender=lambda item: None, path=cola)
+            self.assertFalse(cola.exists())
+            self.assertEqual(vault.count_pending(path=cola), 0)
+
     def test_rechaza_content_length_invalido_con_400(self) -> None:
         import http.client
         import threading
