@@ -1000,3 +1000,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 120. Íconos de documento (`,1`) para Office/Acrobat y `.txt`/`.md`/`.bat` nativos (`v18.5.0`)
 
 - `harvester/installer.py` (`_icono_para_ruta`): usa índice `,1` (ícono de documento) en lugar de `,0` (ícono de app) para `WINWORD.EXE`, `EXCEL.EXE`, `POWERPNT.EXE`, `Acrobat.exe` y `AcroRd32.exe`, y ajusta `.txt`/`.log`/`.csv` a `imageres.dll,-102`, `.md` a `shell32.dll,0` y `.bat`/`.cmd` a `imageres.dll,-68` para coincidir con los íconos nativos de Explorer.
+
+## 121. Íconos `DefaultIcon` de `Installer` y refresco inmediato de `cache_version` en `watch_loop` (`v18.5.1`)
+
+- `harvester/installer.py` (`_limpiar_icon_location`, `watch_loop`): permite rutas `DefaultIcon` bajo `\Windows\Installer\` cuando existen en disco (`_PDFFile.ico,0`, `wordicon.exe,13`, `xlicons.exe,1`, `pptico.exe,10`) para mostrar los íconos exactos de documento, y recalcula `cache_version` en cada revisión de `watch_loop` limpiando `ya_procesadas` si cambia el código local.

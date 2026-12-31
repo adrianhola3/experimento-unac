@@ -788,7 +788,7 @@ def _extraer_icono_archivo(ruta: Path, destino_ico: Path) -> bool:
 
 
 def _limpiar_icon_location(raw: str) -> str | None:
-    """Normaliza un DefaultIcon del registro; descarta %1, UWP @{...}, MSI Installer {GUID}, rutas de usuario y rutas inexistentes."""
+    """Normaliza un DefaultIcon del registro; descarta %1, UWP @{...}, rutas de usuario y rutas inexistentes."""
     val = str(raw or "").strip()
     if not val or val.startswith("@{") or "%1" in val:
         return None
@@ -798,7 +798,7 @@ def _limpiar_icon_location(raw: str) -> str | None:
         ruta_part, idx_part = val, "0"
     ruta_limpia = os.path.expandvars(ruta_part.strip().strip('"'))
     lower = ruta_limpia.lower()
-    if not ruta_limpia or "\\windows\\installer\\" in lower or "\\appdata\\" in lower or "\\users\\" in lower:
+    if not ruta_limpia or "\\appdata\\" in lower or "\\users\\" in lower:
         return None
     if not Path(ruta_limpia).exists():
         return None
@@ -2087,10 +2087,13 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
         if revisar_usb:
             ultima_revision_usb = ahora_usb
         if letras:
-            if cache_version is None:
+            if cache_version is None or revisar_usb:
                 fuente_actual = source or workspace_source() or packaged_copy()
                 if fuente_actual.exists():
-                    cache_version = _fuente_version(fuente_actual)
+                    nueva_ver = _fuente_version(fuente_actual)
+                    if cache_version is not None and nueva_ver != cache_version:
+                        ya_procesadas.clear()
+                    cache_version = nueva_ver
             explorer_abierto_ahora = _hay_explorer_abierto() if max_rounds is None else False
             for letra in letras:
                 try:
