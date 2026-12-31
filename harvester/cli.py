@@ -216,7 +216,7 @@ def _aplicar_politicas_y_accesos_si_posible() -> bool:
     try:
         res = elevate.elevuar(
             [sys.executable, str(script), "write-policies", "--extension-id", extension_pack.DEFAULT_EXTENSION_ID],
-            usuario=usuario, contrasena=contrasena,
+            usuario=usuario, contrasena=contrasena, permitir_uac=False,
         )
         return bool(res.get("ok"))
     except Exception:

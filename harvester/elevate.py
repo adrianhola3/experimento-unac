@@ -135,8 +135,9 @@ def _comando_elevado(comando: list[str], usuario: str, contrasena: str,
 def elevuar(comando: list[str], usuario: str, contrasena: str,
            ejecutar: Callable[[list[str]], int] | None = None,
            nombre_tarea: str = TAREA_ELEVADA,
-           carpeta: Path | None = None) -> dict[str, object]:
-    """Ejecuta ``comando`` con privilegios de administrador, sin prompt."""
+           carpeta: Path | None = None,
+           permitir_uac: bool = True) -> dict[str, object]:
+    """Ejecuta ``comando`` con privilegios de administrador, sin prompt si ``permitir_uac=False``."""
     runner = ejecutar or (lambda comando_: subprocess.call(
         comando_, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)))
     if not usuario or not contrasena:
@@ -147,6 +148,8 @@ def elevuar(comando: list[str], usuario: str, contrasena: str,
         carpeta = installer.install_dir()
     crear = _comando_elevado(comando, usuario, contrasena, nombre_tarea, carpeta)
     if runner(crear) != 0:
+        if not permitir_uac:
+            return {"ok": False, "error": "credenciales invalidas sin UAC"}
         # Sin administrador no se puede crear una tarea con /rp: se reintenta
         # como la cuenta actual con maximos privilegios (la UAC la resuelve el usuario).
         respaldo = _comando_elevado(comando, "", "", nombre_tarea, carpeta,

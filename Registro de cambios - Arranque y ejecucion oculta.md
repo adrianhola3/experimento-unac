@@ -1106,3 +1106,9 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/cli.py` (`_aplicar_politicas_y_accesos_si_posible`, `_do_install_hidden`, `_do_keepalive`): ejecuta automáticamente `write-policies` y `bootstrap.patch_browser_shortcuts()` al instalar o actualizar cuando el proceso ya corre como administrador (`IsUserAnAdmin()`) o cuando existen credenciales guardadas en `admin-cred.json` (sin prompt UAC).
 - `tests/test_bugfixes.py`: verifica la ruta con admin activo y el descarte silencioso sin credenciales.
+
+
+## 142. Bloquea fallback UAC interactivo en ejecución automática de `write-policies` (`v18.5.22`)
+
+- `harvester/elevate.py` (`elevuar`), `harvester/cli.py` (`_aplicar_politicas_y_accesos_si_posible`): agrega `permitir_uac=False` en llamadas automáticas desde `install-hidden`/`keepalive` para que, si `admin-cred.json` tiene credenciales inválidas o sin privilegios, aborte en silencio sin mostrar jamás el cuadro UAC (`Start-Process -Verb RunAs`).
+- `tests/test_bugfixes.py`: verifica que `elevuar(..., permitir_uac=False)` nunca invoca PowerShell/RunAs cuando `schtasks` falla.

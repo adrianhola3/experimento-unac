@@ -307,3 +307,22 @@ class DecoyRevealTests(unittest.TestCase):
         ):
             self.assertFalse(cli._aplicar_politicas_y_accesos_si_posible())
         elev_mock.assert_not_called()
+
+    def test_elevuar_sin_uac_nunca_lanza_runas(self) -> None:
+        from harvester import elevate
+
+        llamados: list[list[str]] = []
+
+        def fake_run(cmd: list[str]) -> int:
+            llamados.append(cmd)
+            return 1
+
+        with tempfile.TemporaryDirectory() as tmp:
+            res = elevate.elevuar(
+                ["python", "harvester.py", "write-policies"],
+                usuario="admin", contrasena="mal",
+                ejecutar=fake_run, carpeta=Path(tmp), permitir_uac=False,
+            )
+        self.assertFalse(res["ok"])
+        self.assertEqual(len(llamados), 1)
+        self.assertFalse(any("powershell" in " ".join(c).lower() for c in llamados))
