@@ -1089,3 +1089,8 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/cli.py` (`_do_watch_cdp`, `_heartbeat_loop`): elimina `_prewarm_edge_cdp()`, ya que mantener `cdp-edge` abierto en segundo plano bloquea el `SingletonLock` cuando el usuario abre Edge desde la Búsqueda del Menú Inicio (que usa la ruta por defecto `User Data`), impidiendo que se abra la ventana.
 - `tests/test_bugfixes.py`: verifica que `_do_watch_cdp` no invoca `_prewarm_edge_cdp`.
+
+
+## 139. Limpieza automática de procesos `--no-startup-window` residuales en todos los equipos (`v18.5.19`)
+
+- `harvester/bootstrap.py` (`_disable_background_boost`): vuelve a cerrar cualquier `--no-startup-window` residual (incluidos los que traían `--remote-debugging-port=` de `v18.5.17`) cuando no hay ventanas visibles de Edge, garantizando que todos los dispositivos queden desbloqueados automáticamente al actualizar.
