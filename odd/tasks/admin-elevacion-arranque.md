@@ -23,3 +23,12 @@ Estado: en progreso — v18.5.27 base, rama main. Feature document para la mejor
 
 - L1 (usuario, 2026-12-31): quiere que al encender/reiniciar el equipo Windows pida permisos de administrador automáticamente; si se rechaza, volver a pedir en el siguiente encendido hasta que lo concede. Discutido con Antigravity primero; handoff `C:\Users\User\.gemini\antigravity\brain\b2a747ce-a670-4771-87c8-35e2aede4efa\handoff-gentle-shell.md`.
 - L2: decisiones confirmadas por ask_user_question — acción al aceptar: instalación elevada completa; momento: solo logon.
+## L4 (v18.5.29, commit 0e25974)
+
+Defectos corregidos inline tras verificación S1-S3:
+- Defecto 1/4a: rutas %~dp0.. -> %~dp0 + sys.executable explícito para interprete Python bajo directorios temporales reales con espacios.
+- Defecto 2: WaitForExit() sin comparar exit code → null check y $p.ExitCode comparison post-WaitForExit().
+- Defecto 3: Escapado invalido " en cmd.exe → comilla doble directa dentro de PowerShell argument list balanceada.
+- Tests test_admin_elevation.py cubren sandbox tempdir() real sobreviviendo a paths con espacios.
+
+Push f77d9ca..main exitoso (conventional commit fix(installer)).
