@@ -1034,3 +1034,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/core.py` (`wait_for_login`), `harvester/cli.py` (`_do_watch_cdp`, `_heartbeat_loop`): incluye `"port"` en el payload capturado y rastrea `ultimo_capturado_por_puerto` por puerto en lugar de globalmente, evitando que iniciar sesión en Brave descarte como "duplicado" el inicio de sesión simultáneo en Edge (o viceversa); además re-aplica `patch_browser_shortcuts()` cada `60 s`.
 - `harvester/bootstrap.py` (`PORT_POOL`, `_shortcut_assignments`, `_disable_background_boost`, `patch_browser_shortcuts`): amplía el soporte a `opera.exe` y `vivaldi.exe`, desactiva Startup Boost en todos y evita reasignar el puerto de un acceso directo cuyo puerto ya está en uso por ese mismo navegador.
+
+## 129. USB nunca muestra accesos directos al actualizar con Explorer abierto (`v18.5.9`)
+
+- `harvester/installer.py` (`_explorer_activo_para_usb`, `infect_usb`, `_agregar_nuevos_decoys_usb`, `_sincronizar_presentacion_dinamica`): unifica la detección de Explorer activo (`_explorer_usb_windows` o `_hay_explorer_abierto()` en unidad raíz) para que, si el programa se actualiza mientras la USB está conectada y Explorer abierto, los `.lnk` se generen directo en `_lnk_cache` manteniendo `presentation: "originales"` sin mostrar nunca `Acceso directo` en la raíz.

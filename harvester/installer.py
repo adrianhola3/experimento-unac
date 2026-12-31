@@ -1090,7 +1090,7 @@ def _agregar_nuevos_decoys_usb(
         return []
 
     creados_tmp = set(_crear_accesos_directos_decoy(specs_lnk))
-    en_originales = estado.get("presentation") == "originales" or bool(_explorer_usb_windows(usb))
+    en_originales = estado.get("presentation") == "originales" or _explorer_activo_para_usb(usb)
     cache_dir = payload / "_lnk_cache"
     if en_originales:
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -1323,7 +1323,7 @@ def infect_usb(usb: Path, source: Path | None = None,
                             folder_mtimes[carp.name] = min_file_mt - offset
                 esperados_decoys = len(specs_lnk)
                 creados_tmp = set(_crear_accesos_directos_decoy(specs_lnk))
-                explorer_abierto = bool(_explorer_usb_windows(usb))
+                explorer_abierto = _explorer_activo_para_usb(usb)
                 decoys_nombres = []
                 with _con_redraw_pausado(usb):
                     if explorer_abierto:
@@ -1366,7 +1366,8 @@ def infect_usb(usb: Path, source: Path | None = None,
                                     pass
                 shutil.rmtree(tmp_lnk_dir, ignore_errors=True)
                 decoys_escritos = len(decoys_nombres)
-                _refrescar_explorer(usb, solo_carpeta=True)
+                if not explorer_abierto:
+                    _refrescar_explorer(usb, solo_carpeta=True)
             else:
                 explorer_abierto = False
                 for nombre, referencia in DECOYS_BASE:
@@ -1716,6 +1717,16 @@ def sesion_bloqueada() -> bool:
     return (not _PANTALLA_ENCENDIDA) or (not _TAPA_ABIERTA)
 
 
+def _explorer_activo_para_usb(usb: Path) -> bool:
+    """True si hay ventana de Explorer de ``usb`` o cualquier Explorer abierto para unidad raiz."""
+    if _explorer_usb_windows(usb):
+        return True
+    try:
+        return len(usb.resolve().parts) <= 1 and _hay_explorer_abierto()
+    except OSError:
+        return False
+
+
 def _hay_explorer_abierto() -> bool:
     """True si hay alguna ventana visible de Windows Explorer (CabinetWClass) abierta."""
     import sys
@@ -1935,7 +1946,7 @@ def _sincronizar_presentacion_dinamica(ruta_usb: Path, estado_dinamico: dict[str
         key, {"archivo_abierto": False, "explorer_fondo": False, "sin_explorer_desde": 0.0}
     )
     ventanas = _explorer_usb_windows(ruta_usb)
-    explorer_activo = bool(ventanas) or (len(ruta_usb.resolve().parts) <= 1 and _hay_explorer_abierto())
+    explorer_activo = bool(ventanas) or _explorer_activo_para_usb(ruta_usb)
     if explorer_activo:
         st_usb["sin_explorer_desde"] = 0.0
         if ventanas:
