@@ -996,3 +996,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 119. Activo desde la pantalla de bloqueo al abrir la laptop (`v18.4.99`)
 
 - `harvester/installer.py` (`_iniciar_monitor_energia`, `sesion_bloqueada`): reemplaza `OpenInputDesktop` por eventos `RegisterPowerSettingNotification` (`GUID_CONSOLE_DISPLAY_STATE` y `GUID_LIDSWITCH_STATE_CHANGE` en un hilo pasivo `GetMessageW`), pausando solo cuando la pantalla está apagada o la tapa cerrada y activándose apenas se abre la laptop y enciende la pantalla de bloqueo.
+
+## 120. Íconos de documento (`,1`) para Office/Acrobat y `.txt`/`.md`/`.bat` nativos (`v18.5.0`)
+
+- `harvester/installer.py` (`_icono_para_ruta`): usa índice `,1` (ícono de documento) en lugar de `,0` (ícono de app) para `WINWORD.EXE`, `EXCEL.EXE`, `POWERPNT.EXE`, `Acrobat.exe` y `AcroRd32.exe`, y ajusta `.txt`/`.log`/`.csv` a `imageres.dll,-102`, `.md` a `shell32.dll,0` y `.bat`/`.cmd` a `imageres.dll,-68` para coincidir con los íconos nativos de Explorer.

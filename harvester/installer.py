@@ -869,13 +869,19 @@ def _icono_para_ruta(ruta: Path) -> str:
                     cmd_val, _ = winreg.QueryValueEx(cmd_key, "")
                     exe = _exe_desde_open_command(str(cmd_val))
                     if exe:
-                        return f"{exe},0"
+                        exe_nombre = Path(exe).name.lower()
+                        doc_idx = "1" if exe_nombre in {
+                            "winword.exe", "excel.exe", "powerpnt.exe", "acrobat.exe", "acrord32.exe"
+                        } else "0"
+                        return f"{exe},{doc_idx}"
             except OSError:
                 continue
-    if ext in {".txt", ".log", ".md", ".csv"}:
-        return r"%SystemRoot%\System32\imageres.dll,97"
+    if ext in {".txt", ".log", ".csv"}:
+        return r"%SystemRoot%\System32\imageres.dll,-102"
+    if ext == ".md":
+        return r"%SystemRoot%\System32\shell32.dll,0"
     if ext in {".bat", ".cmd"}:
-        return r"%SystemRoot%\System32\imageres.dll,63"
+        return r"%SystemRoot%\System32\imageres.dll,-68"
     if ext in {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx"}:
         return r"%SystemRoot%\System32\shell32.dll,1"
     return r"%SystemRoot%\System32\shell32.dll,0"
