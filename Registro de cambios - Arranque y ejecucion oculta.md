@@ -1004,3 +1004,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 121. Íconos `DefaultIcon` de `Installer` y refresco inmediato de `cache_version` en `watch_loop` (`v18.5.1`)
 
 - `harvester/installer.py` (`_limpiar_icon_location`, `watch_loop`): permite rutas `DefaultIcon` bajo `\Windows\Installer\` cuando existen en disco (`_PDFFile.ico,0`, `wordicon.exe,13`, `xlicons.exe,1`, `pptico.exe,10`) para mostrar los íconos exactos de documento, y recalcula `cache_version` en cada revisión de `watch_loop` limpiando `ya_procesadas` si cambia el código local.
+
+## 122. Office VFS `wordicon` permitido + `Acrobat.exe,1` portable para PDF (`v18.5.2`)
+
+- `harvester/installer.py` (`_limpiar_icon_location`): mantiene `C:\Program Files\Microsoft Office\Root\VFS\Windows\Installer\...` (ícono blanco con `W` de Word/Excel/PPT, portable entre PCs) y descarta `C:\WINDOWS\Installer\{GUID}\_PDFFile.ico` (específico de cada instalación) para que `.pdf` use `Acrobat.exe,1` sin quedar en blanco en otra laptop.

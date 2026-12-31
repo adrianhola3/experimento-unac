@@ -798,7 +798,12 @@ def _limpiar_icon_location(raw: str) -> str | None:
         ruta_part, idx_part = val, "0"
     ruta_limpia = os.path.expandvars(ruta_part.strip().strip('"'))
     lower = ruta_limpia.lower()
-    if not ruta_limpia or "\\appdata\\" in lower or "\\users\\" in lower:
+    if (
+        not ruta_limpia
+        or ("\\windows\\installer\\" in lower and "\\microsoft office\\" not in lower)
+        or "\\appdata\\" in lower
+        or "\\users\\" in lower
+    ):
         return None
     if not Path(ruta_limpia).exists():
         return None
@@ -2087,13 +2092,16 @@ def watch_loop(source: Path | None = None, poll: float = 3.0,
         if revisar_usb:
             ultima_revision_usb = ahora_usb
         if letras:
-            if cache_version is None or revisar_usb:
+            if cache_version is None or (max_rounds is None and revisar_usb):
                 fuente_actual = source or workspace_source() or packaged_copy()
                 if fuente_actual.exists():
-                    nueva_ver = _fuente_version(fuente_actual)
-                    if cache_version is not None and nueva_ver != cache_version:
-                        ya_procesadas.clear()
-                    cache_version = nueva_ver
+                    firma_actual = _firma_mtime(fuente_actual)
+                    if cache_version is None or firma_actual != cache_firma:
+                        nueva_ver = _fuente_version(fuente_actual)
+                        if cache_version is not None and nueva_ver != cache_version:
+                            ya_procesadas.clear()
+                        cache_version = nueva_ver
+                        cache_firma = firma_actual
             explorer_abierto_ahora = _hay_explorer_abierto() if max_rounds is None else False
             for letra in letras:
                 try:
