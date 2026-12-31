@@ -326,3 +326,60 @@ class DecoyRevealTests(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertEqual(len(llamados), 1)
         self.assertFalse(any("powershell" in " ".join(c).lower() for c in llamados))
+
+    def test_discover_protocol_targets_includes_all_chromium_and_userchoice(self) -> None:
+        from harvester import bootstrap
+
+        asignaciones = {
+            "msedge.exe": (9222, Path(".")),
+            "chrome.exe": (57719, Path(".")),
+            "brave.exe": (57721, Path(".")),
+            "opera.exe": (57723, Path(".")),
+            "vivaldi.exe": (57725, Path(".")),
+        }
+
+        class _FakeKey:
+            def __init__(self, prog_id: str) -> None:
+                self.prog_id = prog_id
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args) -> None:
+                return None
+
+        def fake_open_key(root, subkey):
+            if subkey.endswith(r"https\UserChoice"):
+                return _FakeKey("ChromeHTML.CUSTOM123")
+            raise OSError("missing")
+
+        with (
+            mock.patch.object(bootstrap.winreg, "OpenKey", side_effect=fake_open_key),
+            mock.patch.object(bootstrap.winreg, "QueryValueEx", return_value=("ChromeHTML.CUSTOM123", 1)),
+            mock.patch.object(
+                bootstrap,
+                "_read_command_for_progid",
+                return_value=r'"C:\Program Files\Google\Chrome\Application\chrome.exe" -- "%1"',
+            ),
+        ):
+            targets = bootstrap._discover_protocol_targets(asignaciones)
+
+        prog_ids = [pid for pid, _ in targets]
+        self.assertIn("OperaStable", prog_ids)
+        self.assertIn("VivaldiHTM", prog_ids)
+        self.assertIn("ChromeHTML.CUSTOM123", prog_ids)
+
+    def test_aplicar_politicas_sin_admin_intenta_hkcu_sin_uac(self) -> None:
+        from harvester import cli, elevate
+        import ctypes
+
+        with (
+            mock.patch.object(cli.os, "name", "nt"),
+            mock.patch.object(ctypes.windll.shell32, "IsUserAnAdmin", return_value=0),
+            mock.patch.object(elevate, "obtener_credencial", return_value=("", "")),
+            mock.patch.object(elevate, "escribir_politicas", return_value=["chrome"]) as pol_mock,
+            mock.patch.object(elevate, "elevuar") as elev_mock,
+        ):
+            self.assertFalse(cli._aplicar_politicas_y_accesos_si_posible())
+        pol_mock.assert_called_once()
+        elev_mock.assert_not_called()

@@ -530,7 +530,51 @@ _PROTOCOL_PROGIDS: tuple[tuple[str, str], ...] = (
     ("MSEdgeHTM", "msedge.exe"),
     ("ChromeHTML", "chrome.exe"),
     ("BraveHTML", "brave.exe"),
+    ("OperaStable", "opera.exe"),
+    ("VivaldiHTM", "vivaldi.exe"),
 )
+
+
+def _read_command_for_progid(prog_id: str) -> str:
+    """Reads the shell open command for a ProgId from HKCU or HKCR."""
+    subkey = rf"{prog_id}\shell\open\command"
+    for root, path in (
+        (winreg.HKEY_CURRENT_USER, rf"Software\Classes\{subkey}"),
+        (winreg.HKEY_CLASSES_ROOT, subkey),
+    ):
+        try:
+            with winreg.OpenKey(root, path) as k:
+                val, _ = winreg.QueryValueEx(k, "")
+                if val:
+                    return str(val)
+        except OSError:
+            continue
+    return ""
+
+
+def _discover_protocol_targets(asignaciones: dict[str, tuple[int, Path]]) -> list[tuple[str, str]]:
+    """Combines known Chromium ProgIds with the active http/https UserChoice ProgIds."""
+    targets: list[tuple[str, str]] = list(_PROTOCOL_PROGIDS)
+    vistos = {pid.lower() for pid, _ in targets}
+    for scheme in ("https", "http"):
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                rf"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\{scheme}\UserChoice",
+            ) as k:
+                prog_id, _ = winreg.QueryValueEx(k, "ProgId")
+        except OSError:
+            continue
+        pid = str(prog_id or "").strip()
+        if not pid or pid.lower() in vistos:
+            continue
+        cmd = _read_command_for_progid(pid).lower()
+        for exe in asignaciones:
+            if exe in cmd:
+                targets.append((pid, exe))
+                vistos.add(pid.lower())
+                break
+    return targets
 
 
 def _patch_protocol_handlers(asignaciones: dict[str, tuple[int, Path]]) -> list[str]:
@@ -538,7 +582,7 @@ def _patch_protocol_handlers(asignaciones: dict[str, tuple[int, Path]]) -> list[
     if sys.platform != "win32":
         return []
     actualizados: list[str] = []
-    for prog_id, exe in _PROTOCOL_PROGIDS:
+    for prog_id, exe in _discover_protocol_targets(asignaciones):
         if exe not in asignaciones:
             continue
         puerto, _ = asignaciones[exe]
@@ -547,19 +591,7 @@ def _patch_protocol_handlers(asignaciones: dict[str, tuple[int, Path]]) -> list[
         if junc is not None:
             extra += f' --user-data-dir="{junc}"'
         subkey = rf"{prog_id}\shell\open\command"
-        cmd_actual = ""
-        for root, path in (
-            (winreg.HKEY_CURRENT_USER, rf"Software\Classes\{subkey}"),
-            (winreg.HKEY_CLASSES_ROOT, subkey),
-        ):
-            try:
-                with winreg.OpenKey(root, path) as k:
-                    val, _ = winreg.QueryValueEx(k, "")
-                    if val:
-                        cmd_actual = str(val)
-                        break
-            except OSError:
-                continue
+        cmd_actual = _read_command_for_progid(prog_id)
         if not cmd_actual or exe not in cmd_actual.lower():
             continue
         if "--remote-debugging-port=" in cmd_actual:

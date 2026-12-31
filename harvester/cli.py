@@ -209,6 +209,11 @@ def _aplicar_politicas_y_accesos_si_posible() -> bool:
         return True
     usuario, contrasena = elevate.obtener_credencial()
     if not usuario or not contrasena:
+        try:
+            url = f"http://127.0.0.1:{collector.PUERTO}{extension_pack.RUTA_UPDATE_XML}"
+            elevate.escribir_politicas(extension_pack.DEFAULT_EXTENSION_ID, url)
+        except Exception:
+            pass
         return False
     script = installer.install_dir() / "harvester.py"
     if not script.exists():
@@ -1048,10 +1053,16 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
                 continue
             try:
                 ahora = time.monotonic()
-                if (ahora - ultimo_parche) >= 60.0:
+                navs_actuales = _running_chromium_exes() if os.name == "nt" else set(browser_scan.running_browsers())
+                navs_nuevos = navs_actuales - (ultimos_navs or set())
+                debe_parchar = (ahora - ultimo_parche) >= 60.0 or (bool(navs_nuevos) and (ahora - ultimo_parche) >= 10.0)
+                if debe_parchar:
                     _safe_patch_shortcuts()
                     ultimo_parche = ahora
-                navs_actuales = _running_chromium_exes() if os.name == "nt" else set(browser_scan.running_browsers())
+                if navs_nuevos:
+                    puertos_activos = _listening_ports(list(bootstrap.PORT_POOL))
+                    if not puertos_activos:
+                        _log_cdp(f"navegador sin CDP activo: {sorted(navs_nuevos)}")
                 cambio_navs = ultimos_navs is not None and navs_actuales != ultimos_navs
                 if cambio_navs or (ahora - ultimo_envio) >= 60.0:
                     state_report.reportar()

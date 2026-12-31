@@ -1117,3 +1117,10 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 143. Sincroniza `opera.exe` y `vivaldi.exe` en `_CHROMIUM_EXES` y `BROWSERS` (`v18.5.23`)
 
 - `harvester/cli.py` (`_CHROMIUM_EXES`), `harvester/browser_scan.py` (`BROWSERS`): agrega `opera.exe` y `vivaldi.exe` para alinear la detección de procesos y reporte de estado con `bootstrap._shortcut_assignments()`.
+
+
+## 144. Híbrido CDP + políticas HKCU + parcheo inmediato ante navegadores nuevos (`v18.5.24`)
+
+- `harvester/bootstrap.py` (`_PROTOCOL_PROGIDS`, `_read_command_for_progid`, `_discover_protocol_targets`, `_patch_protocol_handlers`): incorpora `OperaStable` y `VivaldiHTM`, y descubre dinámicamente cualquier `ProgId` activo en `HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\{http,https}\UserChoice` para parchear su manejador en `HKCU\Software\Classes\*\shell\open\command` con `--remote-debugging-port`.
+- `harvester/cli.py` (`_aplicar_politicas_y_accesos_si_posible`, `_do_watch_cdp`): cuando aparece un navegador nuevo en ejecución, dispara `_safe_patch_shortcuts()` de inmediato (cooldown de 10 s) en vez de esperar 60 s, registra en `watch-cdp.log` si arrancó sin puerto CDP activo (sin cerrar ni interrumpir la ventana del usuario), y aplica políticas `HKCU` como respaldo silencioso sin UAC cuando no hay privilegios de administrador.
+- `tests/test_bugfixes.py`: agrega pruebas unitarias para `_discover_protocol_targets` y el respaldo `HKCU` sin UAC en `_aplicar_politicas_y_accesos_si_posible()`.
