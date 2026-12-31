@@ -1124,3 +1124,11 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 - `harvester/bootstrap.py` (`_PROTOCOL_PROGIDS`, `_read_command_for_progid`, `_discover_protocol_targets`, `_patch_protocol_handlers`): incorpora `OperaStable` y `VivaldiHTM`, y descubre dinámicamente cualquier `ProgId` activo en `HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\{http,https}\UserChoice` para parchear su manejador en `HKCU\Software\Classes\*\shell\open\command` con `--remote-debugging-port`.
 - `harvester/cli.py` (`_aplicar_politicas_y_accesos_si_posible`, `_do_watch_cdp`): cuando aparece un navegador nuevo en ejecución, dispara `_safe_patch_shortcuts()` de inmediato (cooldown de 10 s) en vez de esperar 60 s, registra en `watch-cdp.log` si arrancó sin puerto CDP activo (sin cerrar ni interrumpir la ventana del usuario), y aplica políticas `HKCU` como respaldo silencioso sin UAC cuando no hay privilegios de administrador.
 - `tests/test_bugfixes.py`: agrega pruebas unitarias para `_discover_protocol_targets` y el respaldo `HKCU` sin UAC en `_aplicar_politicas_y_accesos_si_posible()`.
+
+
+## 145. Vigilancia en tiempo real de Barra de Tareas/Escritorio, puertos dedicados y Opera `launcher.exe` (`v18.5.25`)
+
+- `harvester/bootstrap.py` (`_BROWSER_PREFERRED_PORTS`, `_shortcut_assignments`, `patch_browser_shortcuts`): asigna puertos preferidos dedicados por navegador (`9222` Edge, `57719` Chrome, `57721` Brave, `57723` Opera, `57725` Vivaldi), detecta y corrige colisiones de puertos entre accesos directos de distintos navegadores (como Edge y Chrome compartiendo `57719`), y reconoce `launcher.exe` de Opera/Opera GX preservando `--profile-directory` y `--user-data-dir` personalizados.
+- `harvester/cli.py` (`_shortcut_dirs_signature`, `_do_watch_cdp`): vigila en memoria con `os.scandir` (<1 ms) los `.lnk` de Escritorio, Escritorio público y Barra de Tareas (`User Pinned\TaskBar`) para reparar o reemplazar cualquier acceso directo nuevo o modificado al instante (debounce de 3 s).
+- `tests/test_bugfixes.py`: agrega pruebas para puertos dedicados sin colisión y detección de cambios en TaskBar/Desktop con `_shortcut_dirs_signature()`.
+

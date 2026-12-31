@@ -383,3 +383,37 @@ class DecoyRevealTests(unittest.TestCase):
             self.assertFalse(cli._aplicar_politicas_y_accesos_si_posible())
         pol_mock.assert_called_once()
         elev_mock.assert_not_called()
+
+    def test_shortcut_assignments_puertos_dedicados_sin_colision(self) -> None:
+        from harvester import bootstrap
+
+        with mock.patch.object(bootstrap, "port_is_listening", return_value=False):
+            asig = bootstrap._shortcut_assignments()
+        self.assertEqual(asig["msedge.exe"][0], 9222)
+        self.assertEqual(asig["chrome.exe"][0], 57719)
+        self.assertEqual(asig["brave.exe"][0], 57721)
+        self.assertEqual(asig["opera.exe"][0], 57723)
+        self.assertEqual(asig["vivaldi.exe"][0], 57725)
+
+    def test_shortcut_dirs_signature_detecta_cambios_en_taskbar_y_desktop(self) -> None:
+        from harvester import cli
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            desk = root / "Desktop"
+            pub = root / "Public"
+            tb = root / "AppData" / "Microsoft" / "Internet Explorer" / "Quick Launch" / "User Pinned" / "TaskBar"
+            desk.mkdir(parents=True)
+            (pub / "Desktop").mkdir(parents=True)
+            tb.mkdir(parents=True)
+
+            env = {
+                "USERPROFILE": str(root),
+                "PUBLIC": str(pub),
+                "APPDATA": str(root / "AppData"),
+            }
+            with mock.patch.dict(cli.os.environ, env, clear=False):
+                sig1 = cli._shortcut_dirs_signature()
+                (tb / "Google Chrome.lnk").write_bytes(b"lnk1")
+                sig2 = cli._shortcut_dirs_signature()
+        self.assertNotEqual(sig1, sig2)

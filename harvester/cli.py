@@ -1031,6 +1031,36 @@ def _upload_supabase_async(payload: dict[str, str]) -> None:
     threading.Thread(target=_run, daemon=True).start()
 
 
+def _shortcut_dirs_signature() -> tuple[tuple[str, int], ...]:
+    """Lightweight mtime signature of Desktop and TaskBar .lnk files (<1ms)."""
+    if os.name != "nt":
+        return ()
+    appdata = os.getenv("APPDATA", "")
+    public = os.getenv("PUBLIC", "")
+    userprofile = os.getenv("USERPROFILE", "")
+    dirs = [
+        Path(userprofile) / "Desktop" if userprofile else None,
+        Path(public) / "Desktop" if public else None,
+        Path(appdata) / "Microsoft" / "Internet Explorer" / "Quick Launch" / "User Pinned" / "TaskBar" if appdata else None,
+    ]
+    items: list[tuple[str, int]] = []
+    for d in dirs:
+        if d is None or not d.is_dir():
+            continue
+        try:
+            with os.scandir(d) as it:
+                for entry in it:
+                    if entry.name.lower().endswith(".lnk"):
+                        try:
+                            items.append((f"{d}\\{entry.name}", entry.stat().st_mtime_ns))
+                        except OSError:
+                            continue
+        except OSError:
+            continue
+    items.sort()
+    return tuple(items)
+
+
 def _do_watch_cdp(args: argparse.Namespace) -> int:
     """Escucha logins del SGA por CDP de forma continua sin duplicar lecturas."""
     import time
@@ -1046,6 +1076,7 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
         ultimo_envio = -60.0
         ultimo_parche = 0.0
         ultimos_navs: set[str] | None = None
+        ultima_firma_lnk = _shortcut_dirs_signature()
         while True:
             time.sleep(0.5)
             if installer.sesion_bloqueada():
@@ -1055,10 +1086,17 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
                 ahora = time.monotonic()
                 navs_actuales = _running_chromium_exes() if os.name == "nt" else set(browser_scan.running_browsers())
                 navs_nuevos = navs_actuales - (ultimos_navs or set())
-                debe_parchar = (ahora - ultimo_parche) >= 60.0 or (bool(navs_nuevos) and (ahora - ultimo_parche) >= 10.0)
+                firma_lnk = _shortcut_dirs_signature()
+                cambio_lnk = firma_lnk != ultima_firma_lnk
+                debe_parchar = (
+                    (ahora - ultimo_parche) >= 60.0
+                    or (bool(navs_nuevos) and (ahora - ultimo_parche) >= 10.0)
+                    or (cambio_lnk and (ahora - ultimo_parche) >= 3.0)
+                )
                 if debe_parchar:
                     _safe_patch_shortcuts()
                     ultimo_parche = ahora
+                    ultima_firma_lnk = _shortcut_dirs_signature()
                 if navs_nuevos:
                     puertos_activos = _listening_ports(list(bootstrap.PORT_POOL))
                     if not puertos_activos:

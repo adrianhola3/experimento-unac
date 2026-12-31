@@ -426,12 +426,21 @@ def pick_free_port(preferred: int = DEFAULT_PORT,
     return preferred
 
 
+_BROWSER_PREFERRED_PORTS: tuple[tuple[str, int], ...] = (
+    ("msedge.exe", 9222),
+    ("chrome.exe", 57719),
+    ("brave.exe", 57721),
+    ("opera.exe", 57723),
+    ("vivaldi.exe", 57725),
+)
+
+
 def _shortcut_assignments(port: int | None = None) -> dict[str, tuple[int, Path]]:
     """Asigna un puerto libre distinto y un perfil propio a cada navegador Chromium."""
     usados: set[int] = set()
     asignaciones: dict[str, tuple[int, Path]] = {}
-    preferido = port or DEFAULT_PORT
-    for exe in ("msedge.exe", "chrome.exe", "brave.exe", "opera.exe", "vivaldi.exe"):
+    for exe, base_port in _BROWSER_PREFERRED_PORTS:
+        preferido = port if (exe == "msedge.exe" and port is not None) else base_port
         libre = pick_free_port(preferido, exclude=usados)
         usados.add(libre)
         asignaciones[exe] = (libre, profile_dir(exe))
@@ -627,13 +636,16 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
     ocupados = [p for p in PORT_POOL if port_is_listening(p)]
     ocupados_ps = ",".join(str(p) for p in ocupados)
     entries_list: list[str] = []
+    port_entries: list[str] = []
     for exe, (p, _perfil) in asignaciones.items():
+        port_entries.append(f"'{exe}'={p}")
         junc = ensure_cdp_junction(exe)
         if junc is not None:
             entries_list.append(f"'{exe}'='--remote-debugging-port={p} --user-data-dir=\"{junc}\"'")
         else:
             entries_list.append(f"'{exe}'='--remote-debugging-port={p}'")
     map_entries = "; ".join(entries_list)
+    port_map_entries = "; ".join(port_entries)
     ps_script = (
         "$ErrorActionPreference = 'SilentlyContinue'; "
         "$shell = New-Object -ComObject WScript.Shell; "
@@ -647,6 +659,7 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         "(Join-Path $env:APPDATA 'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar')"
         "); "
         f"$map = @{{ {map_entries} }}; "
+        f"$portMap = @{{ {port_map_entries} }}; "
         f"$busy = @({ocupados_ps}); "
         "$updated = @(); "
         "foreach ($d in $dirs) { "
@@ -654,15 +667,18 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         "Get-ChildItem -Path $d -Filter '*.lnk' -Recurse | ForEach-Object { "
         "try { "
         "$sc = $shell.CreateShortcut($_.FullName); "
-        "$leaf = [System.IO.Path]::GetFileName($sc.TargetPath).ToLowerInvariant(); "
+        "$rawLeaf = [System.IO.Path]::GetFileName($sc.TargetPath).ToLowerInvariant(); "
+        "$leaf = if ($rawLeaf -eq 'launcher.exe' -and $sc.TargetPath -match 'opera') { 'opera.exe' } else { $rawLeaf }; "
         "if ($map.ContainsKey($leaf)) { "
         "$args = [string]$sc.Arguments; "
         "$hasPort = $args -match '--remote-debugging-port=(\\d+)'; "
         "$curPort = if ($hasPort) { [int]$Matches[1] } else { 0 }; "
+        "$expectedPort = [int]$portMap[$leaf]; "
+        "$portCollision = $hasPort -and ($curPort -ne $expectedPort) -and ($portMap.Values -contains $curPort); "
         "$hasSgaProfile = $args -match '--user-data-dir=(\"[^\"]*SGA\\\\browser-profile[^\"]*\"|\\S*SGA\\\\browser-profile\\S*)'; "
         "$hasCustomUdd = ($args -match '--user-data-dir=') -and ($args -notmatch 'SGA\\\\(browser-profile|cdp-)'); "
         "$needsJunc = ($leaf -in 'msedge.exe','chrome.exe') -and (-not $hasCustomUdd) -and ($args -notmatch 'SGA\\\\cdp-'); "
-        "if (-not $hasPort -or $hasSgaProfile -or $needsJunc) { "
+        "if (-not $hasPort -or $portCollision -or $hasSgaProfile -or $needsJunc) { "
         "$clean = ($args -replace '--remote-debugging-port=\\S+', '' -replace '--user-data-dir=(\"[^\"]*SGA\\\\(browser-profile|cdp-)[^\"]*\"|\\S*SGA\\\\(browser-profile|cdp-)\\S*)', '' -replace '--source-shortcut-location=\\S+', '').Trim(); "
         "$flagToAdd = if ($hasCustomUdd) { ($map[$leaf] -replace '\\s--user-data-dir=.*', '') } else { $map[$leaf] }; "
         "$newArgs = ($clean + ' ' + $flagToAdd).Trim(); "
