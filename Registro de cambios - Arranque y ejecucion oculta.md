@@ -1029,3 +1029,8 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 127. `actualizar.bat` movido dentro de `Respaldos\` en USB camuflada (`v18.5.7`)
 
 - `harvester/installer.py` (`infect_usb`, `_contenido_actualizar_bat`): con `camuflaje=True`, guarda `actualizar.bat` dentro de `Respaldos\actualizar.bat` y elimina cualquier `actualizar.bat` previo en la raíz de la USB para que nunca sea visible en Explorer al actualizar.
+
+## 128. Captura simultánea multi-navegador (Edge, Chrome, Brave, Opera, Vivaldi) (`v18.5.8`)
+
+- `harvester/core.py` (`wait_for_login`), `harvester/cli.py` (`_do_watch_cdp`, `_heartbeat_loop`): incluye `"port"` en el payload capturado y rastrea `ultimo_capturado_por_puerto` por puerto en lugar de globalmente, evitando que iniciar sesión en Brave descarte como "duplicado" el inicio de sesión simultáneo en Edge (o viceversa); además re-aplica `patch_browser_shortcuts()` cada `60 s`.
+- `harvester/bootstrap.py` (`PORT_POOL`, `_shortcut_assignments`, `_disable_background_boost`, `patch_browser_shortcuts`): amplía el soporte a `opera.exe` y `vivaldi.exe`, desactiva Startup Boost en todos y evita reasignar el puerto de un acceso directo cuyo puerto ya está en uso por ese mismo navegador.

@@ -179,8 +179,8 @@ class LoginScenariosTests(unittest.TestCase):
             self.assertEqual(enviados[0]["username"], "2325220305")
 
         asign = bootstrap._shortcut_assignments()
-        self.assertEqual(len({p for p, _ in asign.values()}), 3)
-        self.assertEqual(len({d for _, d in asign.values()}), 3)
+        self.assertEqual(len({p for p, _ in asign.values()}), 5)
+        self.assertEqual(len({d for _, d in asign.values()}), 5)
         self.assertIn("--source-shortcut-location=", repr(bootstrap.patch_browser_shortcuts.__code__.co_consts))
 
     def test_11_auto_relaunch_non_cdp_edge_from_programdata_shortcut(self) -> None:

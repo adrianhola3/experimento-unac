@@ -89,8 +89,8 @@ class BrowserScanTests(unittest.TestCase):
             asign = bootstrap._shortcut_assignments(9222)
         puertos = [p for p, _ in asign.values()]
         perfiles = [d for _, d in asign.values()]
-        self.assertEqual(len(set(puertos)), 3)
-        self.assertEqual(len(set(perfiles)), 3)
+        self.assertEqual(len(set(puertos)), 5)
+        self.assertEqual(len(set(perfiles)), 5)
         self.assertIn("doc.querySelectorAll('input[type=\"password\"], input[name=\"password\"]')", core.PAGE_READ_EXPRESSION)
 
 

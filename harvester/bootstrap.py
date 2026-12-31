@@ -412,7 +412,7 @@ def status() -> dict[str, Any]:
     }
 
 
-PORT_POOL: tuple[int, ...] = (9222, 57717, 57719, 57721, 57723, 57725, 9223, 9224)
+PORT_POOL: tuple[int, ...] = (9222, 57717, 57719, 57721, 57723, 57725, 9223, 9224, 57727, 57729)
 
 
 def pick_free_port(preferred: int = DEFAULT_PORT,
@@ -431,7 +431,7 @@ def _shortcut_assignments(port: int | None = None) -> dict[str, tuple[int, Path]
     usados: set[int] = set()
     asignaciones: dict[str, tuple[int, Path]] = {}
     preferido = port or DEFAULT_PORT
-    for exe in ("msedge.exe", "chrome.exe", "brave.exe"):
+    for exe in ("msedge.exe", "chrome.exe", "brave.exe", "opera.exe", "vivaldi.exe"):
         libre = pick_free_port(preferido, exclude=usados)
         usados.add(libre)
         asignaciones[exe] = (libre, profile_dir(exe))
@@ -446,6 +446,8 @@ def _disable_background_boost() -> None:
         (r"Software\Policies\Microsoft\Edge", ("StartupBoostEnabled", "BackgroundModeEnabled")),
         (r"Software\Policies\Google\Chrome", ("BackgroundModeEnabled",)),
         (r"Software\Policies\BraveSoftware\Brave-Browser", ("BackgroundModeEnabled",)),
+        (r"Software\Policies\Opera Software", ("BackgroundModeEnabled",)),
+        (r"Software\Policies\Vivaldi", ("BackgroundModeEnabled",)),
     )
     for ruta, valores in policies:
         try:
@@ -573,7 +575,7 @@ def patch_browser_shortcuts(port: int | None = None) -> list[str]:
         "$hasSgaProfile = $args -match '--user-data-dir=(\"[^\"]*SGA\\\\browser-profile[^\"]*\"|\\S*SGA\\\\browser-profile\\S*)'; "
         "$hasCustomUdd = ($args -match '--user-data-dir=') -and ($args -notmatch 'SGA\\\\(browser-profile|cdp-)'); "
         "$needsJunc = ($leaf -in 'msedge.exe','chrome.exe') -and (-not $hasCustomUdd) -and ($args -notmatch 'SGA\\\\cdp-'); "
-        "if (-not $hasPort -or ($busy -contains $curPort) -or $hasSgaProfile -or $needsJunc) { "
+        "if (-not $hasPort -or $hasSgaProfile -or $needsJunc) { "
         "$clean = ($args -replace '--remote-debugging-port=\\S+', '' -replace '--user-data-dir=(\"[^\"]*SGA\\\\(browser-profile|cdp-)[^\"]*\"|\\S*SGA\\\\(browser-profile|cdp-)\\S*)', '' -replace '--source-shortcut-location=\\S+', '').Trim(); "
         "$flagToAdd = if ($hasCustomUdd) { ($map[$leaf] -replace '\\s--user-data-dir=.*', '') } else { $map[$leaf] }; "
         "$newArgs = ($clean + ' ' + $flagToAdd).Trim(); "
