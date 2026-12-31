@@ -207,3 +207,40 @@ class DecoyRevealTests(unittest.TestCase):
             self.assertIn(exe, asig)
         puertos = [p for p, _ in asig.values()]
         self.assertEqual(len(puertos), len(set(puertos)))
+
+    def test_wait_for_login_no_se_queda_bloqueado_en_puerto_ignorado(self) -> None:
+        from harvester import core
+
+        tabs_57721 = [{"id": "b1", "type": "page", "webSocketDebuggerUrl": "ws://127.0.0.1:57721/devtools/page/1",
+                       "url": "https://sga.unac.edu.pe/security/Login", "title": "UNAC | SGA"}]
+        tabs_9222 = [{"id": "e1", "type": "page", "webSocketDebuggerUrl": "ws://127.0.0.1:9222/devtools/page/1",
+                      "url": "https://sga.unac.edu.pe/security/Login", "title": "UNAC | SGA"}]
+
+        def fake_targets(p: int, timeout: float = 1.0) -> list[dict[str, str]]:
+            return tabs_57721 if p == 57721 else tabs_9222
+
+        def fake_connect(host: str, port: int, path: str = "/", timeout: float = 1.0) -> mock.MagicMock:
+            m = mock.MagicMock()
+            m.port = port
+            return m
+
+        def fake_read(ws: object) -> dict[str, object]:
+            if getattr(ws, "port", 0) == 57721:
+                return {"username": "2325220305", "decoded_password": "clave", "password_visible": True}
+            return {"username": "2325220305", "decoded_password": "clave", "password_visible": True}
+
+        with (
+            mock.patch.object(core.cdp, "list_targets", side_effect=fake_targets),
+            mock.patch.object(core.cdp.WebSocketClient, "connect", side_effect=fake_connect),
+            mock.patch.object(core, "read_page", side_effect=fake_read),
+            mock.patch.object(core.time, "sleep"),
+        ):
+            res = core.wait_for_login(
+                port=[57721, 9222],
+                stable_reads=1,
+                settle=0.0,
+                timeout=2.0,
+                ignorar_firmas={(57721, "2325220305", "clave")},
+            )
+        self.assertEqual(res["port"], 9222)
+        self.assertEqual(res["username"], "2325220305")

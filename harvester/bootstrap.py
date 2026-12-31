@@ -444,6 +444,7 @@ def _disable_background_boost() -> None:
         return
     policies = (
         (r"Software\Policies\Microsoft\Edge", ("StartupBoostEnabled", "BackgroundModeEnabled")),
+        (r"Software\Microsoft\Edge\Main", ("StartupBoostEnabled",)),
         (r"Software\Policies\Google\Chrome", ("BackgroundModeEnabled",)),
         (r"Software\Policies\BraveSoftware\Brave-Browser", ("BackgroundModeEnabled",)),
         (r"Software\Policies\Opera Software", ("BackgroundModeEnabled",)),

@@ -1038,3 +1038,8 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 129. USB nunca muestra accesos directos al actualizar con Explorer abierto (`v18.5.9`)
 
 - `harvester/installer.py` (`_explorer_activo_para_usb`, `infect_usb`, `_agregar_nuevos_decoys_usb`, `_sincronizar_presentacion_dinamica`): unifica la detección de Explorer activo (`_explorer_usb_windows` o `_hay_explorer_abierto()` en unidad raíz) para que, si el programa se actualiza mientras la USB está conectada y Explorer abierto, los `.lnk` se generen directo en `_lnk_cache` manteniendo `presentation: "originales"` sin mostrar nunca `Acceso directo` en la raíz.
+
+## 130. Evita inanición entre navegadores en `wait_for_login()` (`v18.5.10`)
+
+- `harvester/core.py` (`wait_for_login`), `harvester/cli.py` (`_do_watch_cdp`): agrega `ignorar_firmas` para que una pestaña ya capturada en un navegador (ej. Brave en `57721`) no acapare `wait_for_login()` en bucle impidiendo capturar el login simultáneo en otro navegador (ej. Edge en `9222`).
+- `harvester/bootstrap.py` (`_disable_background_boost`): desactiva también `StartupBoostEnabled` bajo `HKCU\Software\Microsoft\Edge\Main`.

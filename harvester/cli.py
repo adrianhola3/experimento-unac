@@ -1039,9 +1039,10 @@ def _do_watch_cdp(args: argparse.Namespace) -> int:
             continue
         _log_cdp(f"vigilando puertos={candidatos} urls={urls_detectadas}")
         try:
+            ignoradas = {(p, u, c) for p, (u, c) in ultimo_capturado_por_puerto.items()}
             payload = core.wait_for_login(
                 candidatos, timeout=300.0, poll=0.04, settle=0.45, grace_polls=1,
-                idle_timeout=2.5,
+                idle_timeout=2.5, ignorar_firmas=ignoradas,
             )
         except Exception as exc:
             _log_cdp(f"wait_for_login puertos={candidatos} err={exc}")

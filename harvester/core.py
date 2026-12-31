@@ -231,7 +231,8 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
                    poll: float = 1.0, read_timeout: float = 5.0,
                    stable_reads: int = 2, settle: float = 1.5,
                    grace_polls: int = 3,
-                   idle_timeout: float | None = None) -> dict[str, str]:
+                   idle_timeout: float | None = None,
+                   ignorar_firmas: set[tuple[int, str, str]] | None = None) -> dict[str, str]:
     """Espera a que el login del SGA exponga la contrasena tipeada y la lee.
 
     La contrasena real solo existe en el DOM mientras el formulario de login
@@ -240,6 +241,7 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
     del widget, asi que este bucle sondea hasta que el campo tenga valor.
     """
     ports = [port] if isinstance(port, int) else list(port)
+    ignoradas = ignorar_firmas or set()
     start = _now()
     deadline = None if timeout is None else start + timeout
     idle_deadline = None if idle_timeout is None else start + idle_timeout
@@ -307,18 +309,26 @@ def wait_for_login(port: int | list[int] | tuple[int, ...] = cdp.DEFAULT_PORT,
                 _safe_close(ws)
                 continue
             password = str(values.get("decoded_password") or "")
-            if password and values.get("password_visible") and len(password) > len(st["longest"]):
-                st["longest"] = password
             usuario = str(values.get("username") or "")
             if usuario:
                 st["last_username"] = usuario
+            user_eff = usuario or st["last_username"]
             enviado = values.get("submitted_value")
             if isinstance(enviado, str) and enviado:
                 _safe_close(ws)
+                if (st["port"], user_eff, enviado) in ignoradas:
+                    st["stable"] = 0
+                    continue
                 res = build_payload({**values, "decoded_password": enviado,
-                                     "username": usuario or st["last_username"]})
+                                     "username": user_eff})
                 res["port"] = st["port"]
                 return res
+            if password and (st["port"], user_eff, password) in ignoradas:
+                _safe_close(ws)
+                st["stable"] = 0
+                continue
+            if password and values.get("password_visible") and len(password) > len(st["longest"]):
+                st["longest"] = password
             if not (password and values.get("password_visible")):
                 _safe_close(ws)
                 st["grace"] += 1
