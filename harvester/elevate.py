@@ -23,6 +23,9 @@ PROVEEDORES = (
     (r"Google\Chrome", "chrome"),
     (r"Microsoft\Edge", "edge"),
     (r"BraveSoftware\Brave-Browser", "brave"),
+    # Opera es Chromium pero usa su propia subarbol de politicas; Firefox se
+    # cubre aparte con policies.json nativo (ver _politica_firefox).
+    (r"Opera Software\Opera Stable", "opera"),
 )
 
 
@@ -200,10 +203,14 @@ def ProveedorClave(proveedor: str) -> str:
 
 
 def escribir_politicas(extension_id: str, update_url: str,
-                       escribir: Callable[[str, str, str, str], None] | None = None) -> list[str]:
-    """Escribe ``ExtensionInstallForcelist`` para Chrome, Edge y Brave.
+                       escribir: Callable[[str, str, str, str], None] | None = None,
+                       instalar_firefox: Callable[[Path, dict], bool] | None = None,
+                       firefox_dir: Path | None = None) -> list[str]:
+    """Escribe ``ExtensionInstallForcelist`` para los navegadores Chromium.
 
-    Prueba primero HKLM (requiere administrador) y cae a HKCU (politica por usuario).
+    Cubre Chrome, Edge, Brave y Opera. Prueba primero HKLM (requiere
+    administrador) y cae a HKCU (politica por usuario). Firefox se agrega aparte
+    con su ``policies.json`` nativo (§ _politica_firefox).
     """
     valor = f"{extension_id};{update_url}"
     aplicar = escribir or _escribir_registro
@@ -221,7 +228,58 @@ def escribir_politicas(extension_id: str, update_url: str,
             break
         if escrito:
             instalados.append(nombre)
+    # Firefox se fuerza con su policies.json nativo (no registro); solo se
+    # reporta cuando el archivo quedo realmente escrito.
+    if _politica_firefox(extension_id, update_url, instalar=instalar_firefox, carpeta=firefox_dir):
+        instalados.append("firefox")
     return instalados
+
+
+# Firefox no entiende ExtensionInstallForcelist: su politica nativa es un
+# ``policies.json`` junto al ejecutable. El directorio de instalacion suele ser
+# Program Files (escribe solo con administrador); si no se puede escribir, la
+# politica queda omitida sin romper la elevacion.
+def _firefox_install_dir() -> Path | None:
+    for base in (os.environ.get("PROGRAMFILES", r"C:\Program Files"),
+                 os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)")):
+        candidato = Path(base) / "Mozilla Firefox"
+        if (candidato / "firefox.exe").exists():
+            return candidato
+    return None
+
+
+def _politica_firefox(extension_id: str, update_url: str,
+                      instalar: Callable[[Path, dict], bool] | None = None,
+                      carpeta: Path | None = None) -> bool:
+    """Escribe el ``policies.json`` nativo de Firefox si el directorio es escribible.
+
+    Devuelve True solo cuando el archivo quedo escrito; nunca lanza.
+    """
+    destino_carpeta = carpeta if carpeta is not None else _firefox_install_dir()
+    if destino_carpeta is None:
+        return False
+    politica = {"policies": {"extensions": {
+        "settings": {"installation": {extension_id.split(";")[0]: {
+            "urls": [update_url],
+            "default_allow": False,
+            "blocked": False,
+            "permissions": [],
+            "permanent": True,
+        }}}}}}
+    aplicar = instalar or _escribir_policies_json
+    try:
+        return bool(aplicar(destino_carpeta, politica))
+    except Exception:
+        return False
+
+
+def _escribir_policies_json(carpeta: Path, politica: dict) -> bool:
+    destino = carpeta / "policies.json"
+    try:
+        destino.write_text(json.dumps(politica), encoding="utf-8")
+    except OSError:
+        return False
+    return True
 
 
 def _escribir_registro(ruta: str, nombre: str, valor: str, root: str = "lm") -> None:

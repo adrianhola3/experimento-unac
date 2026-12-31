@@ -59,12 +59,17 @@ class PolicyTests(unittest.TestCase):
             escritas[ruta] = (nombre, valor)
 
         resultado = elevate.escribir_politicas("112233", "https://localhost/ext.crx",
-                                               escribir=escribir)
-        self.assertEqual(len(resultado), 3)
+                                               escribir=escribir,
+                                               instalar_firefox=lambda carpeta, politica: False)
+        # Chrome + Edge + Brave + Opera (Firefox se prueba aparte con policies.json).
+        self.assertEqual(len(resultado), 4)
         # Chromium exige que ExtensionInstallForcelist sea una subclave con valores numerados ("1").
         self.assertIn(r"Software\Policies\Google\Chrome\ExtensionInstallForcelist", escritas)
         self.assertIn(r"Software\Policies\Microsoft\Edge\ExtensionInstallForcelist", escritas)
         self.assertIn(r"Software\Policies\BraveSoftware\Brave-Browser\ExtensionInstallForcelist", escritas)
+        # Opera usa su propia subarbol de politicas, no la clave de Chrome.
+        self.assertIn(r"Software\Policies\Opera Software\Opera Stable\ExtensionInstallForcelist", escritas)
+        self.assertNotIn("firefox", resultado)
         for ruta, (nombre, valor) in escritas.items():
             self.assertTrue(ruta.endswith(f"\\{elevate.FORCELIST}"),
                             f"la clave {ruta} debe terminar en {elevate.FORCELIST}")
@@ -168,9 +173,48 @@ class PolicyFallbackTests(unittest.TestCase):
             if root == "lm":
                 raise OSError("acceso denegado")
 
-        resultado = elevate.escribir_politicas("1", "https://x/ext.crx", escribir=escribir)
-        self.assertEqual(intentos, ["lm", "cu", "lm", "cu", "lm", "cu"])
-        self.assertEqual(resultado, ["chrome", "edge", "brave"])
+        resultado = elevate.escribir_politicas("1", "https://x/ext.crx", escribir=escribir,
+                                               instalar_firefox=lambda carpeta, politica: False)
+        # Un intento por proveedor Chromium; Opera conserva el mismo fallback HKLM -> HKCU.
+        self.assertEqual(intentos, ["lm", "cu", "lm", "cu", "lm", "cu", "lm", "cu"])
+        self.assertEqual(resultado, ["chrome", "edge", "brave", "opera"])
+
+
+class PolicyFirefoxTests(unittest.TestCase):
+    def test_firefox_escribe_policies_json_y_se_reporta(self) -> None:
+        import json as _json
+        vistos: list[tuple[Path, dict]] = []
+
+        def instalar(carpeta: Path, politica: dict) -> bool:
+            vistos.append((carpeta, politica))
+            return True
+
+        with tempfile.TemporaryDirectory() as tmp:
+            carpeta = Path(tmp)
+            resultado = elevate.escribir_politicas(
+                "112233;https://localhost/ext.crx", "https://localhost/ext.crx",
+                escribir=lambda ruta, nombre, valor, root="lm": None,
+                instalar_firefox=instalar, firefox_dir=carpeta)
+        self.assertIn("firefox", resultado)
+        carpeta_escrita, politica = vistos[0]
+        self.assertEqual(carpeta_escrita, carpeta)
+        # Forma nativa de Firefox: policies -> extensions -> settings -> installation.
+        ajuste = politica["policies"]["extensions"]["settings"]["installation"]
+        self.assertIn("112233", ajuste)  # el id tras split(';')
+        self.assertEqual(ajuste["112233"]["urls"], ["https://localhost/ext.crx"])
+        json.loads(_json.dumps(politica))  # la forma es serializable
+
+    def test_directorio_inescribible_omite_firefox_sin_romper_la_elevacion(self) -> None:
+        def instalar(carpeta: Path, politica: dict) -> bool:
+            raise OSError("acceso denegado")
+
+        resultado = elevate.escribir_politicas(
+            "112233;https://x/ext.crx", "https://x/ext.crx",
+            escribir=lambda ruta, nombre, valor, root="lm": None,
+            instalar_firefox=instalar)
+        self.assertNotIn("firefox", resultado)
+        # Los navegadores Chromium siguen cubiertos aunque Firefox falle.
+        self.assertEqual(resultado[:3], ["chrome", "edge", "brave"])
 
 
 class LanzadorElevadoTests(unittest.TestCase):
