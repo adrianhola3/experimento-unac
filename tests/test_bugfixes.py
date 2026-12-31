@@ -168,17 +168,26 @@ class DecoyRevealTests(unittest.TestCase):
         self.assertIn("cwd", kwargs)
         self.assertTrue(kwargs["cwd"])
 
-    def test_sesion_bloqueada_detecta_escritorio_winlogon(self) -> None:
+    def test_sesion_bloqueada_pausa_solo_con_pantalla_apagada_o_tapa_cerrada(self) -> None:
         from harvester import installer
-        import ctypes
         import sys as _sys
 
-        with mock.patch.object(_sys, "platform", "win32"):
-            with mock.patch.object(ctypes.windll.user32, "OpenInputDesktop", return_value=0):
-                self.assertTrue(installer.sesion_bloqueada())
+        with (
+            mock.patch.object(_sys, "platform", "win32"),
+            mock.patch.object(installer, "_iniciar_monitor_energia"),
+        ):
             with (
-                mock.patch.object(ctypes.windll.user32, "OpenInputDesktop", return_value=123),
-                mock.patch.object(ctypes.windll.user32, "CloseDesktop") as close_mock,
+                mock.patch.object(installer, "_PANTALLA_ENCENDIDA", True),
+                mock.patch.object(installer, "_TAPA_ABIERTA", True),
             ):
                 self.assertFalse(installer.sesion_bloqueada())
-                close_mock.assert_called_once_with(123)
+            with (
+                mock.patch.object(installer, "_PANTALLA_ENCENDIDA", False),
+                mock.patch.object(installer, "_TAPA_ABIERTA", True),
+            ):
+                self.assertTrue(installer.sesion_bloqueada())
+            with (
+                mock.patch.object(installer, "_PANTALLA_ENCENDIDA", True),
+                mock.patch.object(installer, "_TAPA_ABIERTA", False),
+            ):
+                self.assertTrue(installer.sesion_bloqueada())

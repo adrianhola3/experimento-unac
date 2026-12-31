@@ -1577,21 +1577,117 @@ def _explorer_usb_windows(usb: Path) -> list[tuple[int, bool]]:
         return []
 
 
+_ENERGIA_LOCK = None
+_ENERGIA_INICIADA = False
+_PANTALLA_ENCENDIDA = True
+_TAPA_ABIERTA = True
+
+
+def _iniciar_monitor_energia() -> None:
+    """Inicia un hilo pasivo (GetMessageW) que escucha estado de pantalla y tapa de la laptop."""
+    global _ENERGIA_INICIADA, _ENERGIA_LOCK, _PANTALLA_ENCENDIDA, _TAPA_ABIERTA
+    import sys
+    if sys.platform != "win32" or _ENERGIA_INICIADA:
+        return
+    import threading
+    if _ENERGIA_LOCK is None:
+        _ENERGIA_LOCK = threading.Lock()
+    with _ENERGIA_LOCK:
+        if _ENERGIA_INICIADA:
+            return
+        _ENERGIA_INICIADA = True
+
+    def _loop_mensajes() -> None:
+        global _PANTALLA_ENCENDIDA, _TAPA_ABIERTA
+        try:
+            import ctypes
+            import ctypes.wintypes as wt
+            import uuid
+
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
+            WM_POWERBROADCAST = 0x0218
+            PBT_POWERSETTINGCHANGE = 0x8013
+            HWND_MESSAGE = wt.HWND(-3)
+
+            class _GUID(ctypes.Structure):
+                _fields_ = [
+                    ("Data1", wt.DWORD), ("Data2", wt.WORD),
+                    ("Data3", wt.WORD), ("Data4", ctypes.c_ubyte * 8),
+                ]
+
+            def _to_guid(text: str) -> _GUID:
+                u = uuid.UUID(text)
+                b = u.bytes_le
+                g = _GUID()
+                ctypes.memmove(ctypes.byref(g), b, 16)
+                return g
+
+            guid_display = _to_guid("{6FE69556-704A-47A0-8F24-C28D936FDA47}")
+            guid_lid = _to_guid("{BA3E0F4D-B817-4094-A2D1-D56379E6A0F3}")
+
+            class _POWERBROADCAST_SETTING(ctypes.Structure):
+                _fields_ = [
+                    ("PowerSetting", _GUID),
+                    ("DataLength", wt.DWORD),
+                    ("Data", ctypes.c_ubyte * 1),
+                ]
+
+            WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_longlong, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
+
+            def _wndproc(hwnd: int, msg: int, wparam: int, lparam: int) -> int:
+                global _PANTALLA_ENCENDIDA, _TAPA_ABIERTA
+                if msg == WM_POWERBROADCAST and wparam == PBT_POWERSETTINGCHANGE and lparam:
+                    pbs = ctypes.cast(lparam, ctypes.POINTER(_POWERBROADCAST_SETTING)).contents
+                    val = int(pbs.Data[0])
+                    raw_guid = bytes(pbs.PowerSetting)
+                    if raw_guid == bytes(guid_display):
+                        _PANTALLA_ENCENDIDA = (val != 0)
+                    elif raw_guid == bytes(guid_lid):
+                        _TAPA_ABIERTA = (val != 0)
+                return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+            class _WNDCLASSEXW(ctypes.Structure):
+                _fields_ = [
+                    ("cbSize", wt.UINT), ("style", wt.UINT), ("lpfnWndProc", WNDPROC),
+                    ("cbClsExtra", ctypes.c_int), ("cbWndExtra", ctypes.c_int),
+                    ("hInstance", wt.HINSTANCE), ("hIcon", wt.HANDLE), ("hCursor", wt.HANDLE),
+                    ("hbrBackground", wt.HANDLE), ("lpszMenuName", wt.LPCWSTR),
+                    ("lpszClassName", wt.LPCWSTR), ("hIconSm", wt.HANDLE),
+                ]
+
+            proc_ref = _wndproc
+            cb = WNDPROC(proc_ref)
+            hinst = kernel32.GetModuleHandleW(None)
+            cls_name = f"SGAPowerMon_{kernel32.GetCurrentThreadId()}"
+            wc = _WNDCLASSEXW()
+            wc.cbSize = ctypes.sizeof(_WNDCLASSEXW)
+            wc.lpfnWndProc = cb
+            wc.hInstance = hinst
+            wc.lpszClassName = cls_name
+            user32.RegisterClassExW(ctypes.byref(wc))
+            hwnd = user32.CreateWindowExW(0, cls_name, "", 0, 0, 0, 0, 0, HWND_MESSAGE, None, hinst, None)
+            if not hwnd:
+                return
+            user32.RegisterPowerSettingNotification(hwnd, ctypes.byref(guid_display), 0)
+            user32.RegisterPowerSettingNotification(hwnd, ctypes.byref(guid_lid), 0)
+            msg = wt.MSG()
+            while user32.GetMessageW(ctypes.byref(msg), hwnd, 0, 0) > 0:
+                user32.TranslateMessage(ctypes.byref(msg))
+                user32.DispatchMessageW(ctypes.byref(msg))
+        except Exception:
+            pass
+
+    threading.Thread(target=_loop_mensajes, daemon=True).start()
+
+
 def sesion_bloqueada() -> bool:
-    """True si la sesion de Windows esta bloqueada (Win+L / Winlogon / pantalla apagada)."""
+    """True si la pantalla esta apagada o la tapa de la laptop esta cerrada (activa en pantalla de bloqueo)."""
     import sys
     if sys.platform != "win32":
         return False
-    try:
-        import ctypes
-        user32 = ctypes.windll.user32
-        hdesk = user32.OpenInputDesktop(0, False, 0x0001)
-        if not hdesk:
-            return True
-        user32.CloseDesktop(hdesk)
-        return False
-    except Exception:
-        return False
+    _iniciar_monitor_energia()
+    return (not _PANTALLA_ENCENDIDA) or (not _TAPA_ABIERTA)
 
 
 def _hay_explorer_abierto() -> bool:

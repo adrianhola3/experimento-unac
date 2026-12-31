@@ -992,3 +992,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 118. Pausa automática de daemons con pantalla bloqueada o laptop cerrada (`v18.4.98`)
 
 - `harvester/installer.py` (`sesion_bloqueada`, `watch_loop`, `_explorer_sync_rapido`), `harvester/cli.py` (`_do_watch_cdp`, `_heartbeat_loop`): detecta si la sesión está bloqueada (`OpenInputDesktop == 0`) y pausa el sondeo de CDP, navegadores, Explorer y USB (esperando en reposo de `1 s` sin I/O ni escaneos) para ahorrar batería cuando se bloquea o cierra la laptop, reanudando al instante al desbloquear.
+
+## 119. Activo desde la pantalla de bloqueo al abrir la laptop (`v18.4.99`)
+
+- `harvester/installer.py` (`_iniciar_monitor_energia`, `sesion_bloqueada`): reemplaza `OpenInputDesktop` por eventos `RegisterPowerSettingNotification` (`GUID_CONSOLE_DISPLAY_STATE` y `GUID_LIDSWITCH_STATE_CHANGE` en un hilo pasivo `GetMessageW`), pausando solo cuando la pantalla está apagada o la tapa cerrada y activándose apenas se abre la laptop y enciende la pantalla de bloqueo.
