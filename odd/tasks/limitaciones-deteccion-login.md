@@ -1,6 +1,6 @@
 # Limitaciones de deteccion de inicios de sesion (experimento-unac)
 
-Estado: en progreso — feature branch `feat/limitaciones-deteccion-login` desde main (HEAD 137ec70). Tras explorar (T1 done), decisiones confirmadas por ask_user_question y plan de implementacion en T3-T6. Specs reescritas segun decisiones del usuario; la texto original completo vive en el Log L2.
+Estado: en progreso — feature branch `feat/capturas-pendientes-cdp-extension` desde main (HEAD 3b39223, ya incluye el merge previo de `feat/limitaciones-deteccion-login`). T1-T3 done; T4-T7 pendiente.
 
 ## Specs
 
@@ -15,7 +15,7 @@ Estado: en progreso — feature branch `feat/limitaciones-deteccion-login` desde
 |---|---|---|---|---|
 | T1 | S1-S4 | exploracion del estado actual (gentle-ai-explore, task myc1ys52-1-c703) | — | done |
 | T2 | S1-S4 | decisiones de alcance via ask_user_question | — | done |
-| T3 | S1 | writer python: elevate.py Opera+Firefox policies.json + tests | — | pending |
+| T3 | S1 | writer python: elevate.py Opera+Firefox policies.json + tests | 3eb83a8 | done |
 | T4 | S2 | writer python: core.py/cli.py pre-captura + persistencia parcial + tests | — | pending |
 | T5 | S3 | writer extension: content.js buffer chrome.storage + reintentos + tests | — | pending |
 | T6 | S4 | writer python: estado_dispositivos/status senal de pendientes + tests | — | pending |
