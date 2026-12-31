@@ -984,3 +984,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 116. Íconos portables independientes de la letra de unidad USB (`v18.4.96`)
 
 - `harvester/installer.py` (`_resolver_icono_para_decoy`, `_limpiar_icon_location`, `_exe_desde_open_command`): evita fijar rutas `E:\Respaldos\icons\*.ico` (que se rompen al cambiar de letra en otra PC, p. ej. `D:\`, mostrando hoja en blanco) y descarta rutas específicas de perfil (`\Users\`, `\AppData\`). Prioriza `_icono_para_ruta()` con rutas portables de Windows/programas (`imageres.dll`, `wmploc.dll`, `Acrobat.exe`, `WINWORD.EXE`, etc.) y solo usa `_extraer_icono_archivo()` como respaldo ante `shell32.dll,0`.
+
+## 117. Detección instantánea de USB recién conectada cuando Explorer ya está abierto (`v18.4.97`)
+
+- `harvester/installer.py` (`watch_loop`, `_explorer_sync_rapido`): cuando Explorer está abierto, `_explorer_sync_rapido()` consulta `detect_removable_drives()` directo cada `25 ms` (solo `GetDriveTypeW` en memoria, sin esperar al ciclo de `3 s` de `watch_loop`) y sincroniza a `originales` antes de ejecutar `infect_usb()`, eliminando la demora perceptible al abrir por primera vez una USB recién conectada.
