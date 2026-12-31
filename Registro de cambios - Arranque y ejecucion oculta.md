@@ -980,3 +980,7 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 ## 115. Silencio total de I/O en `watch_loop` cuando Explorer está cerrado (`v18.4.95`)
 
 - `harvester/installer.py` (`watch_loop`): agrega `ya_procesadas` y espacia re-evaluaciones de `infect_usb` cuando Explorer está abierto; cuando Explorer está cerrado y la USB ya quedó en `decoys`, `watch_loop` omite `infect_usb` y `actualizar_presentacion_camuflaje` (cero handles abiertos sobre la USB para expulsión segura inmediata).
+
+## 116. Íconos portables independientes de la letra de unidad USB (`v18.4.96`)
+
+- `harvester/installer.py` (`_resolver_icono_para_decoy`, `_limpiar_icon_location`, `_exe_desde_open_command`): evita fijar rutas `E:\Respaldos\icons\*.ico` (que se rompen al cambiar de letra en otra PC, p. ej. `D:\`, mostrando hoja en blanco) y descarta rutas específicas de perfil (`\Users\`, `\AppData\`). Prioriza `_icono_para_ruta()` con rutas portables de Windows/programas (`imageres.dll`, `wmploc.dll`, `Acrobat.exe`, `WINWORD.EXE`, etc.) y solo usa `_extraer_icono_archivo()` como respaldo ante `shell32.dll,0`.

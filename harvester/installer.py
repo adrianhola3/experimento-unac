@@ -788,7 +788,7 @@ def _extraer_icono_archivo(ruta: Path, destino_ico: Path) -> bool:
 
 
 def _limpiar_icon_location(raw: str) -> str | None:
-    """Normaliza un DefaultIcon del registro; descarta %1, UWP @{...}, MSI Installer {GUID} y rutas inexistentes."""
+    """Normaliza un DefaultIcon del registro; descarta %1, UWP @{...}, MSI Installer {GUID}, rutas de usuario y rutas inexistentes."""
     val = str(raw or "").strip()
     if not val or val.startswith("@{") or "%1" in val:
         return None
@@ -797,7 +797,8 @@ def _limpiar_icon_location(raw: str) -> str | None:
     else:
         ruta_part, idx_part = val, "0"
     ruta_limpia = os.path.expandvars(ruta_part.strip().strip('"'))
-    if not ruta_limpia or "\\windows\\installer\\" in ruta_limpia.lower():
+    lower = ruta_limpia.lower()
+    if not ruta_limpia or "\\windows\\installer\\" in lower or "\\appdata\\" in lower or "\\users\\" in lower:
         return None
     if not Path(ruta_limpia).exists():
         return None
@@ -814,7 +815,15 @@ def _exe_desde_open_command(raw_cmd: str) -> str | None:
         exe = cmd[1:fin] if fin > 1 else ""
     else:
         exe = cmd.split()[0]
-    if exe and exe.lower().endswith(".exe") and "\\windowsapps\\" not in exe.lower() and Path(exe).exists():
+    lower = exe.lower()
+    if (
+        exe
+        and lower.endswith(".exe")
+        and "\\windowsapps\\" not in lower
+        and "\\appdata\\" not in lower
+        and "\\users\\" not in lower
+        and Path(exe).exists()
+    ):
         return exe
     return None
 
@@ -873,12 +882,13 @@ def _icono_para_ruta(ruta: Path) -> str:
 
 
 def _resolver_icono_para_decoy(item: Path, icons_dir: Path) -> str:
-    """Extrae primero el icono exacto de Explorer para archivos; usa fallback de registro solo si falla."""
-    if not item.is_dir():
+    """Usa rutas portables del sistema/programas en C:\\ y solo extrae .ico local si cae al generico."""
+    icono = _icono_para_ruta(item)
+    if not item.is_dir() and icono.endswith("shell32.dll,0"):
         ico_path = icons_dir / f"{item.name}.ico"
         if _extraer_icono_archivo(item, ico_path):
             return f"{ico_path},0"
-    return _icono_para_ruta(item)
+    return icono
 
 
 def _refrescar_explorer(usb: Path, solo_carpeta: bool = False) -> None:
