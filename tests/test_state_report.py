@@ -11,8 +11,8 @@ class StateReportTests(unittest.TestCase):
         estado = state_report.estado_actual()
         self.assertTrue(estado["dispositivo_id"])
         for clave in ("version", "tareas", "lanzador", "usbs_infectadas", "capturas",
-                      "navegadores", "puertos_cdp", "colector_vivo", "activo",
-                      "infectado_por", "admin_granted"):
+                      "capturas_pendientes", "navegadores", "puertos_cdp", "colector_vivo",
+                      "activo", "infectado_por", "admin_granted"):
             self.assertIn(clave, estado)
 
     def test_estado_actual_reporta_permiso_admin(self) -> None:
@@ -25,6 +25,17 @@ class StateReportTests(unittest.TestCase):
             self.assertIs(state_report.estado_actual()["admin_granted"], False)
         finally:
             state_report.installer.admin_permiso_concedido = original
+
+    def test_estado_actual_reporta_capturas_pendientes(self) -> None:
+        """La web ve cuantas capturas estan en la cola offline pendientes."""
+        original = state_report.vault.count_pending
+        try:
+            state_report.vault.count_pending = lambda path=None: 3
+            self.assertEqual(state_report.estado_actual()["capturas_pendientes"], 3)
+            state_report.vault.count_pending = lambda path=None: 0
+            self.assertEqual(state_report.estado_actual()["capturas_pendientes"], 0)
+        finally:
+            state_report.vault.count_pending = original
 
     def test_reportar_envia_a_la_tabla_de_estados(self) -> None:
         vistos: list[tuple[str, dict]] = []

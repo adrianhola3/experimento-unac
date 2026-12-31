@@ -1069,6 +1069,7 @@ h1 {
   --label-7: "Estado";
   --label-8: "Permisos admin";
   --label-9: "Actualizado";
+  --label-10: "Capturas pendientes";
 }
 
 .data-table thead {
@@ -2092,6 +2093,10 @@ th[aria-sort="descending"] .arrow-up {
 
   .data-table--devices tbody td:nth-child(9)::before {
     content: var(--label-9);
+  }
+
+  .data-table--devices tbody td:nth-child(10)::before {
+    content: var(--label-10);
   }
 }
 

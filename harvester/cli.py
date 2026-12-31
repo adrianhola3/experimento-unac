@@ -786,6 +786,7 @@ def _do_status(args: argparse.Namespace) -> int:
     state = bootstrap.status()
     state["hook"] = hook.snapshot(args.port)
     state["vault_entries"] = vault.count()
+    state["capturas_pendientes"] = vault.count_pending()
     _emit(state)
     return 0
 

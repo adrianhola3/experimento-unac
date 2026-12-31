@@ -1164,3 +1164,13 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 - `app.js` (`createDeviceTableRow`), `index.html` y `styles.css`: agrega la columna "Permisos admin" en las tablas `.data-table--devices` (dispositivos asignados y sin asignar) con una píldora `status-pill--active/--inactive` ("Concedido"/"Sin conceder"), o "—" si el campo todavía no existe en filas antiguas; ajusta `--label-N` responsivas y el modo apilado para la nueva columna.
 - `tests/test_state_report.py`: cubre la nueva clave `admin_granted` en `estado_actual()`.
 
+
+## 152. Capturas pendientes: cola offline en estado/status y columna visual en la web (`v18.5.32`)
+
+- `harvester/vault.py` (`count_pending`): expone como entero cuantas capturas quedan en la cola offline (`00_SGA_Pending.json`) pendiente de subir a Supabase.
+- `harvester/state_report.py` (`estado_actual`): incluye `"capturas_pendientes": int(vault.count_pending())` junto a `"capturas"`, para que la tabla `public.estado_dispositivos` reporten si un equipo tiene capturas sin sincronizar.
+- `harvester/cli.py` (`_do_status`): el comando `status` agrega la misma clave `capturas_pendientes` al JSON que imprime.
+- `app.js` (`createDeviceTableRow`), `index.html` y `styles.css`: agrega la columna "Capturas pendientes" en las tablas `.data-table--devices` (dispositivos asignados y sin asignar) con una píldora `status-pill--active/--inactive` ("Al día" cuando es 0, el conteo concreto cuando > 0), o "—" si el campo todavía no existe en filas antiguas; ajusta `--label-N` responsivas para la nueva columna.
+- `extension/content.js`: persiste cada captura en `chrome.storage.local` antes del POST al collector y reintenta cada 5s hasta que `respuesta.ok` sea true (detalle completo en la feature doc `odd/tasks/limitaciones-deteccion-login.md`, S3/T5).
+- `tests/test_state_report.py` (`test_estado_actual_reporta_capturas_pendientes`) y `tests/test_collector.py` (`test_cuantas_capturas_quedan_pendientes_en_la_cola_offline`): cubren la nueva senal de capturas pendientes en estado/status.
+
