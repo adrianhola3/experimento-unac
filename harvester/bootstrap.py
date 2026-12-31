@@ -466,7 +466,7 @@ def _disable_background_boost() -> None:
         "Where-Object { $_.CommandLine -notmatch '--type=' }; "
         "$visibles = @($procs | Where-Object { $_.CommandLine -notmatch '--no-startup-window' }); "
         "if ($visibles.Count -eq 0) { "
-        "$procs | Where-Object { $_.CommandLine -match '--no-startup-window' } | "
+        "$procs | Where-Object { $_.CommandLine -match '--no-startup-window' -and $_.CommandLine -notmatch '--remote-debugging-port=' } | "
         "ForEach-Object { Stop-Process -Id $_.ProcessId -Force } "
         "} "
         "}"

@@ -270,3 +270,27 @@ class DecoyRevealTests(unittest.TestCase):
         src = inspect.getsource(cli._do_watch_cdp)
         self.assertNotIn("_browser_cdp_guard_loop", src)
         self.assertNotIn("_ensure_new_browser_cdp", src)
+
+    def test_prewarm_edge_cdp_solo_si_edge_no_esta_corriendo(self) -> None:
+        from harvester import bootstrap, cli
+
+        with (
+            mock.patch.object(cli.os, "name", "nt"),
+            mock.patch.object(cli, "_running_chromium_exes", return_value={"msedge.exe"}),
+            mock.patch.object(cli, "_spawn_detached") as spawn_mock,
+        ):
+            self.assertFalse(cli._prewarm_edge_cdp())
+        spawn_mock.assert_not_called()
+
+        with (
+            mock.patch.object(cli.os, "name", "nt"),
+            mock.patch.object(cli, "_running_chromium_exes", return_value=set()),
+            mock.patch.object(cli, "_find_edge_exe", return_value=r"C:\Edge\msedge.exe"),
+            mock.patch.object(bootstrap, "ensure_cdp_junction", return_value=Path(r"C:\SGA\cdp-edge")),
+            mock.patch.object(bootstrap, "pick_free_port", return_value=57719),
+            mock.patch.object(cli, "_spawn_detached") as spawn_mock2,
+        ):
+            self.assertTrue(cli._prewarm_edge_cdp())
+        cmd = spawn_mock2.call_args.args[0]
+        self.assertIn("--no-startup-window", cmd)
+        self.assertIn("--remote-debugging-port=57719", cmd)

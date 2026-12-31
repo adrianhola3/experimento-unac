@@ -1076,3 +1076,10 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 
 - `harvester/cli.py` (`_do_watch_cdp`): elimina `_browser_cdp_guard_loop()` para que el programa jamás cierre ni reabra Edge/Chrome/Brave cuando el usuario los abre; mantiene el parcheo silencioso de accesos directos, manejadores de protocolo (`HKCU`) y captura multi-navegador sin inanición.
 - `tests/test_bugfixes.py`: refuerza el test de regresión asegurando que `_do_watch_cdp` no invoca `_browser_cdp_guard_loop` ni `_ensure_new_browser_cdp`.
+
+
+## 137. Pre-arranque silencioso de Edge con CDP (`--no-startup-window`) sin cerrar ventanas (`v18.5.17`)
+
+- `harvester/cli.py` (`_find_edge_exe`, `_prewarm_edge_cdp`, `_do_watch_cdp`, `_heartbeat_loop`): cuando Edge está cerrado, lo pre-arranca de forma invisible (`--no-startup-window --remote-debugging-port=... --user-data-dir=cdp-edge`) para que cualquier apertura posterior (Escritorio, Barra de tareas o Búsqueda del Menú Inicio) herede el puerto CDP sin cerrar ni reiniciar ventanas.
+- `harvester/bootstrap.py` (`_disable_background_boost`): excluye del cierre de Startup Boost los `--no-startup-window` que ya tienen `--remote-debugging-port=`.
+- `tests/test_bugfixes.py`: verifica que `_prewarm_edge_cdp()` no actúa si Edge ya está abierto y sí pre-arranca con `--no-startup-window` + `--remote-debugging-port` cuando está cerrado.
