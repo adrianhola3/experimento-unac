@@ -1429,7 +1429,19 @@ function createDeviceTableRow(row) {
       ? formatTimestamp(row.fecha_actualizacion).text
       : "—";
 
-  tr.append(thDevice, tdLocation, tdVersion, tdTasks, tdCaptures, tdBrowsers, tdActive, tdAdmin, tdUpdated);
+    const tdPending = document.createElement("td");
+    if (typeof estado.capturas_pendientes === "number") {
+      const pendingPill = document.createElement("span");
+      pendingPill.className = `status-pill ${estado.capturas_pendientes > 0 ? "status-pill--inactive" : "status-pill--active"}`;
+      pendingPill.textContent = estado.capturas_pendientes > 0
+        ? `${estado.capturas_pendientes} pendiente(s)`
+        : "Al dia";
+      tdPending.appendChild(pendingPill);
+    } else {
+      tdPending.textContent = "—";
+    }
+
+  tr.append(thDevice, tdLocation, tdVersion, tdTasks, tdCaptures, tdBrowsers, tdActive, tdAdmin, tdUpdated, tdPending);
   return tr;
 }
 
