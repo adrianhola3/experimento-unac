@@ -47,7 +47,7 @@ El frontend es estático (HTML + CSS + JS sin bundler) y se despliega automátic
 - **Tabla `public.registros`**:
   - Consulta `id, dispositivo_id, usuario_sga, clave_sga, fecha_captura` vía API REST de Supabase usando la `publishableKey`.
   - Decodifica `clave_sga` desde Base64 UTF-8 en `decodeClave()`.
-  - Soporta búsqueda instantánea, ordenamiento por columna, actualización automática cada 10 s y gestión de alias locales (`localStorage`).
+  - Soporta búsqueda instantánea, ordenamiento por columna, actualización automática cada 3 s y gestión de alias locales (`localStorage`).
 - **Mapa espacial y estado de dispositivos (`public.estado_dispositivos`)**:
   - Permite distribuir cada `dispositivo_id` entre **Casa (`HOME-01`)** y la **Facultad FIIS — UNAC** (pabellón de 5 pisos en Av. Juan Pablo II 306, Bellavista).
   - Incluye fachada SVG interactiva de los 5 niveles (`P1`–`P5`) y plano interno por piso con códigos reales (`FIIS1A01`, `FIIS1A02`, `CEFFIS`, Auditorio *Florencio L. Llanos Moncada*, `FIIS2L01`, `FIIS2L02`, `SL01LA41`–`43`, OTIC FIIS, Decanato en `P3`, Labs de Cómputo `A`–`D`, Escuelas en `P4` y Posgrado en `P5`).
