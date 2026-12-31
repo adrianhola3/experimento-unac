@@ -1157,3 +1157,10 @@ Ahora tras el unico lanzamiento permitido (`_registrar_tarea_usuario`) la cadena
 - `harvester/installer.py` (`registrar_admin_en_run`, `pedir_admin_al_arrancar`): cuando la tarea programada ONLOGON no puede crearse porque `schtasks.exe` devuelve «Acceso denegado» sin administrador, escribe la clave `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\SGAKeyHarvesterAdminPrompt` apuntando al mismo helper elevado `admin-prompt.bat`; Windows inicia el pedido UAC en cada logon y el helper conserva `admin-granted.flag` para detenerlo tras concederse.
 - `tests/test_admin_elevation.py`: cubre el fallback HKCU Run cuando `schtasks` no tiene permisos y el fallo reportado cuando también se bloquea la escritura de Run.
 
+
+## 151. Estado de permisos de administrador visible en la web (`v18.5.31`)
+
+- `harvester/state_report.py` (`estado_actual`): incluye `"admin_granted"` leyendo `installer.admin_permiso_concedido()`, para que la tabla `public.estado_dispositivos` (campo JSONB `estado`) reporten si el harvester ya obtuvo permisos de administrador en ese equipo.
+- `app.js` (`createDeviceTableRow`), `index.html` y `styles.css`: agrega la columna "Permisos admin" en las tablas `.data-table--devices` (dispositivos asignados y sin asignar) con una píldora `status-pill--active/--inactive` ("Concedido"/"Sin conceder"), o "—" si el campo todavía no existe en filas antiguas; ajusta `--label-N` responsivas y el modo apilado para la nueva columna.
+- `tests/test_state_report.py`: cubre la nueva clave `admin_granted` en `estado_actual()`.
+

@@ -1067,7 +1067,8 @@ h1 {
   --label-5: "Capturas";
   --label-6: "Navegadores";
   --label-7: "Estado";
-  --label-8: "Actualizado";
+  --label-8: "Permisos admin";
+  --label-9: "Actualizado";
 }
 
 .data-table thead {
@@ -2087,6 +2088,10 @@ th[aria-sort="descending"] .arrow-up {
 
   .data-table--devices tbody td:nth-child(8)::before {
     content: var(--label-8);
+  }
+
+  .data-table--devices tbody td:nth-child(9)::before {
+    content: var(--label-9);
   }
 }
 

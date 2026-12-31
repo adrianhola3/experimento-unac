@@ -143,6 +143,7 @@ def estado_actual() -> dict[str, Any]:
         "colector_vivo": vivo,
         "activo": bool(vivo or browser_scan.running_browsers()),
         "infectado_por": installer.infectado_por(),
+        "admin_granted": bool(installer.admin_permiso_concedido()),
     }
 
 

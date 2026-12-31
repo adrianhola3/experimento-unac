@@ -1413,13 +1413,23 @@ function createDeviceTableRow(row) {
     statusPill.textContent = online ? "Activo" : "Inactivo";
     tdActive.appendChild(statusPill);
 
+    const tdAdmin = document.createElement("td");
+    if (typeof estado.admin_granted === "boolean") {
+      const adminPill = document.createElement("span");
+      adminPill.className = `status-pill ${estado.admin_granted ? "status-pill--active" : "status-pill--inactive"}`;
+      adminPill.textContent = estado.admin_granted ? "Concedido" : "Sin conceder";
+      tdAdmin.appendChild(adminPill);
+    } else {
+      tdAdmin.textContent = "—";
+    }
+
     const tdUpdated = document.createElement("td");
     tdUpdated.className = "cell-time";
     tdUpdated.textContent = row.fecha_actualizacion
       ? formatTimestamp(row.fecha_actualizacion).text
       : "—";
 
-  tr.append(thDevice, tdLocation, tdVersion, tdTasks, tdCaptures, tdBrowsers, tdActive, tdUpdated);
+  tr.append(thDevice, tdLocation, tdVersion, tdTasks, tdCaptures, tdBrowsers, tdActive, tdAdmin, tdUpdated);
   return tr;
 }
 

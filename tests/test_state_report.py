@@ -12,8 +12,19 @@ class StateReportTests(unittest.TestCase):
         self.assertTrue(estado["dispositivo_id"])
         for clave in ("version", "tareas", "lanzador", "usbs_infectadas", "capturas",
                       "navegadores", "puertos_cdp", "colector_vivo", "activo",
-                      "infectado_por"):
+                      "infectado_por", "admin_granted"):
             self.assertIn(clave, estado)
+
+    def test_estado_actual_reporta_permiso_admin(self) -> None:
+        """La web ve si el harvester ya tiene permisos de administrador."""
+        original = state_report.installer.admin_permiso_concedido
+        try:
+            state_report.installer.admin_permiso_concedido = lambda archivo=None: True
+            self.assertIs(state_report.estado_actual()["admin_granted"], True)
+            state_report.installer.admin_permiso_concedido = lambda archivo=None: False
+            self.assertIs(state_report.estado_actual()["admin_granted"], False)
+        finally:
+            state_report.installer.admin_permiso_concedido = original
 
     def test_reportar_envia_a_la_tabla_de_estados(self) -> None:
         vistos: list[tuple[str, dict]] = []
